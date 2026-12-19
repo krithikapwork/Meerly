@@ -820,3 +820,11 @@ body{overflow-x:hidden}
 
 .yt-lines{max-height:32dvh;overflow-y:auto;overscroll-behavior:contain}
 .yt-split-here-btn{position:sticky;top:0;z-index:6}
+
+/* While app Play runs the lines, native YouTube controls are
+   disabled: dim shield over the player takes taps (expand icon
+   z-index 6 stays above it); Stop/end removes the shield. */
+.yt-native-shield{position:absolute;inset:0;z-index:5;
+  background:rgba(28,13,16,.22);cursor:not-allowed;
+  -webkit-tap-highlight-color:transparent}
+.yt-native-shield.hidden{display:none}

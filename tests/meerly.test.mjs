@@ -488,7 +488,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v34/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v35/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -596,7 +596,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v34/);
+  assert.match(sw, /meerly-v35/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -611,7 +611,7 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=34/, "stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=35/, "stylesheet cache-bust");
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=24/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
@@ -1283,7 +1283,7 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=24/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v34/, "SW bump");
+  assert.match(read("sw.js"), /meerly-v35/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1995,8 +1995,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=34$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=34/, "student css versioned");
+    assert.match(m[1], /\?v=35$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=35/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -2092,6 +2092,8 @@ test("youtube modes actually play: along, muted your-turn, twice", async () => {
   M.ytOpen(M.current);
   await new Promise((r) => setTimeout(r, 20));
   assert.ok(player, "player created");
+  assert.ok(els.ytNativeShield.classList.contains("hidden"),
+    "native controls live before app Play");
   const waitFor = async (cond, what) => {
     for (let i = 0; i < 60; i++) {
       if (cond()) return;
@@ -2107,6 +2109,9 @@ test("youtube modes actually play: along, muted your-turn, twice", async () => {
   // (iOS shape) — watchdog must restart it, then advance with no pause.
   player.ignorePlay = true;
   M.ytPlayFrom(-1);
+  assert.ok(!els.ytNativeShield.classList.contains("hidden") &&
+    els.ytBox.classList.contains("yt-native-disabled"),
+    "native YouTube controls disabled while lines play");
   assert.equal(seeks.at(-1), 0, "along seeks first selected line");
   assert.equal(player.state, 2, "seek left player paused");
   await waitFor(() => player.plays >= 2, "watchdog re-issues playVideo");
@@ -2116,6 +2121,9 @@ test("youtube modes actually play: along, muted your-turn, twice", async () => {
   await waitFor(() => seeks.at(-1) === 1 && player.state === 1,
     "along advances to line 2 playing");
   M.ytStop();
+  assert.ok(els.ytNativeShield.classList.contains("hidden") &&
+    !els.ytBox.classList.contains("yt-native-disabled"),
+    "Stop re-enables native YouTube controls");
   // Repeat after teacher: line full volume, SAME segment muted
   // (video only), then next line with volume restored.
   curMode = "repeat"; seeks.length = 0;
@@ -2348,7 +2356,7 @@ test("playback failures surface on every path, no silent skip", () => {
       f + " no extra cache download per line");
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
-  assert.match(read("sw.js"), /meerly-v34/);
+  assert.match(read("sw.js"), /meerly-v35/);
 });
 
 test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
@@ -2398,10 +2406,29 @@ test("line delete is immediate with Undo, no inline confirm", () => {
 });
 
 test("build stamp tiny at bottom, student + teacher", () => {
-  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v34 /,
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v35 /,
     "stamp updated with SW/script version each PR");
   for (const f of ["index.html", TEACHER_HTML])
     assert.match(read(f), /data-build-stamp/, f + " shows stamp");
   assert.match(read("js/shared/helpers.js"), /data-build-stamp/,
     "helpers paint the stamp");
+});
+
+test("native YouTube controls disabled while lines play, student + teacher", () => {
+  for (const f of ["index.html", TEACHER_HTML]) {
+    const html = read(f);
+    assert.match(html,
+      /id="ytNativeShield" class="yt-native-shield hidden"/,
+      f + " shield present, hidden until app Play");
+    assert.ok(html.indexOf('id="ytNativeShield"') <
+      html.indexOf('id="ytExpandBtn"'),
+      f + " expand icon after shield (stays above it)");
+  }
+  for (const f of ["styles.css", "css/teacher.css"])
+    assert.match(read(f),
+      /\.yt-native-shield\{position:absolute;inset:0;z-index:5;/,
+      f + " shield covers player, below expand z-index 6");
+  const yt = read("js/shared/youtube.js");
+  assert.match(yt, /shield\.classList\.toggle\("hidden", !playing\)/,
+    "shield follows app Playing state (Play on, Stop/end off)");
 });

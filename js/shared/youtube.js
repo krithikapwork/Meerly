@@ -253,6 +253,19 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       b.classList.toggle("is-playing", playing);
       b.setAttribute("aria-pressed", String(playing));
       el("playLabel").textContent = playing ? "Playing" : "Play";
+      /* While the app is playing lines, the native YouTube
+         controls are disabled: a dim shield over the player
+         takes the taps, so native play/pause/seek cannot
+         fight the line playback. Stop/end removes it and
+         native play resumes from its cursor, as before.
+         The expand icon stays above the shield. */
+      var shield = el("ytNativeShield");
+      if (shield) shield.classList.toggle("hidden", !playing);
+      var box = el("ytBox");
+      if (box) {
+        box.classList.toggle("yt-native-disabled", playing);
+        box.setAttribute("aria-disabled", String(playing));
+      }
     }
     function clearMarks() {
       document.querySelectorAll(".playing-now,.waiting").forEach(function (e) {
@@ -267,6 +280,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     YT.wireExpand("ytExpandBtn", "ytBox");
     M.ytOpen = function (lesson) {
       M.ytStop(true);
+      setUi(false); /* native controls live until app Play */
       var box = el("ytBox");
       if (!box) return;
       if (!lesson || lesson.type !== "youtube") { box.classList.add("hidden"); return }

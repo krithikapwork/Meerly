@@ -447,3 +447,11 @@ body{overflow-x:hidden}
 .body{padding-top:10px;padding-bottom:12px}
 .state-legend{display:none!important}
 .build-stamp{padding-top:6px}
+
+/* While app Play runs the lines, native YouTube controls are
+   disabled: dim shield over the player takes taps (expand icon
+   z-index 6 stays above it); Stop/end removes the shield. */
+.yt-native-shield{position:absolute;inset:0;z-index:5;
+  background:rgba(28,13,16,.22);cursor:not-allowed;
+  -webkit-tap-highlight-color:transparent}
+.yt-native-shield.hidden{display:none}

@@ -68,6 +68,11 @@ practise those portions from the embedded player.
   under the line, now-playing highlight — all as in
   [playback](playback.md).
 - While the app says Playing, a watchdog restarts the player if a seek or mode change left it paused, so no mode sits stopped.
+- While lines are playing, the native YouTube controls are
+  disabled: a dim shield over the player takes taps so native
+  play/pause/seek cannot fight line playback (the ⛶ expand icon
+  stays usable above it). Stop/end removes the shield and native
+  play resumes from its cursor. Student and teacher practice.
 - Segment timing guards against stale player time after a seek, so
   a line never finishes early or loops on itself.
 - A video that blocks embedding shows plain words —
