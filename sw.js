@@ -1,7 +1,7 @@
 /* Meerly offline: app shell + bundled lesson cached, so the
    home-screen app opens and plays Hare Rama without a network.
    Bump CACHE when shipping changes so old shells are dropped. */
-var CACHE="meerly-v5";
+var CACHE="meerly-v6";
 var SHELL=[
   "./","index.html","teacher-596998.html",
   "styles.css","css/teacher.css","config.js",
@@ -57,20 +57,20 @@ self.addEventListener("fetch",function(e){
     }).catch(function(){return caches.match(req)}));
     return;
   }
-  if(req.mode==="navigate"){
-    e.respondWith(fetch(req).then(function(r){
-      var copy=r.clone();
-      caches.open(CACHE).then(function(c){c.put(req,copy)});
-      return r;
-    }).catch(function(){return caches.match(req)}));
-    return;
-  }
   if(/\.(css|html|js)(\?|$)/.test(url.pathname+url.search)){
     e.respondWith(fetch(req).then(function(r){
       if(r&&r.ok){var copy=r.clone();
         caches.open(CACHE).then(function(c){c.put(req,copy)});}
       return r;
     }).catch(function(){return caches.match(req,{ignoreSearch:true})}));
+    return;
+  }
+  if(req.mode==="navigate"){
+    e.respondWith(fetch(req).then(function(r){
+      var copy=r.clone();
+      caches.open(CACHE).then(function(c){c.put(req,copy)});
+      return r;
+    }).catch(function(){return caches.match(req)}));
     return;
   }
   e.respondWith(caches.match(req).then(function(hit){

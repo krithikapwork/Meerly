@@ -46,6 +46,7 @@ M.openTeacherLesson=async function openTeacherLesson(i){
   document.querySelectorAll("#teacherLessonList .lesson").forEach(function(b){b.disabled=true});
   M.$("newLessonBtn").disabled=true;
   try{
+  if(M.localReady)await M.localReady;
   M.current=M.tLessons[i];
   /* Drive lines need their audio fetched with her sign-in before the
      practice page can play them; bundled/recorded lines already can */
@@ -57,8 +58,8 @@ M.openTeacherLesson=async function openTeacherLesson(i){
   }
   M.$("teacherView").classList.add("hidden");
   M.$("studentView").classList.remove("hidden");
-  if(window.__studentPractice)window.__studentPractice(M.current.name,M.current.lines);
   M.$("recordNextLabel").textContent="Record Line "+(M.current.lines.length+1);
+  if(window.__studentPractice)window.__studentPractice(M.current.name,M.current.lines);
   M.paintSaveOrder();
   M.paintStorage();
   }finally{

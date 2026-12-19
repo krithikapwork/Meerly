@@ -17,9 +17,9 @@ M.openLesson=function openLesson(i,asTeacher){
     var d=document.createElement("div");d.className="line selected";
     d.setAttribute("role","button");d.setAttribute("aria-pressed","true");
     d.innerHTML='<span class="row1">'+TICK+
-      '<span class="label-block"><span class="label">Line '+(idx+1)+'</span>'+
+      '<span class="label-block"><span class="label">Line '+(idx+1)+
+      (M.teacherMode&&window.MeerlyTeacher?window.MeerlyTeacher.stateIcon(window.MeerlyTeacher.lineState(line)):'')+'</span>'+
       (line.caption?'<span class="transcript"><span class="transcript-text">'+esc(line.caption)+'</span></span>':'')+
-      (M.teacherMode&&window.MeerlyTeacher?window.MeerlyTeacher.stateIcon(window.MeerlyTeacher.lineState(line)):'')+
       '</span><span class="now-badge" aria-hidden="true">Playing</span>'+
       '<span class="dur"></span>'+
       (M.teacherMode&&!line.bundled?
@@ -109,7 +109,7 @@ M.openLesson=function openLesson(i,asTeacher){
     });
     d.addEventListener("pointercancel",cancelPress);
     d.addEventListener("pointerleave",cancelPress);
-    if(M.teacherMode){
+    if(M.teacherMode&&!line.bundled){
       var confirm=d.querySelector(".delete-inline");
       /* position looked up at tap time — lines can be reordered */
       d.querySelector(".edit-btn").onclick=function(e){
@@ -232,7 +232,7 @@ M.loadLine=function loadLine(line,idx){
       '<span class="label">Line '+(idx+1)+'</span>'+
       '<span class="err-line-msg">This line couldn\'t load</span></span>'+
       '<button class="line-retry-btn" type="button">Retry</button>'+
-      (M.teacherMode?'<button type="button" class="trash-btn" aria-label="Delete Line '+(idx+1)+'">'+M.TRASH+'</button>':'')+
+      (M.teacherMode&&!line.bundled?'<button type="button" class="trash-btn" aria-label="Delete Line '+(idx+1)+'">'+M.TRASH+'</button>':'')+
       '</span>'+
       (M.teacherMode&&!line.bundled?
         '<span class="delete-inline" hidden role="alertdialog" aria-label="Delete Line '+(idx+1)+'?">'+
@@ -241,7 +241,7 @@ M.loadLine=function loadLine(line,idx){
         '<button type="button" class="di-cancel">Cancel</button></span>':'');
     line.el.querySelector(".line-retry-btn").onclick=function(){
       M.stop();M.openLesson(M.lessons.indexOf(M.current),M.teacherMode)};
-    if(M.teacherMode){
+    if(M.teacherMode&&!line.bundled){
       var confirm=line.el.querySelector(".delete-inline");
       line.el.querySelector(".trash-btn").onclick=function(e){
         e.stopPropagation();confirm.hidden=false;

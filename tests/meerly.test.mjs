@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v5/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v6/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -401,7 +401,9 @@ test("explicit Teacher view top bar on teacher screens, student switch kept", ()
     "sign-in, Your lessons, record, teacher lesson practice");
   assert.doesNotMatch(html, /teacher-pill/, "old pill replaced by top bar");
   assert.match(html, /id="studentViewBtn"[^>]*>Student view</, "student view switch as-is");
-  assert.match(read("css/teacher.css"), /\.teacher-view-bar\{width:100%/);
+  assert.match(read("css/teacher.css"), /\.teacher-view-bar\{width:100%[^}]*color:var\(--ink-dim\)/, "quiet teacher bar");
+  assert.doesNotMatch(read("css/teacher.css"), /\.teacher-view-bar\{[^}]*background:var\(--btn\)/);
+  assert.match(read("css/teacher.css"), /\.view-switch\{[^}]*background:none[^}]*color:var\(--ink-dim\)/, "teacher switch = student switch style");
   assert.match(read("js/teacher-practice/lesson-lines.js"), /teacherViewBar.*toggle\("hidden",!M\.teacherMode\)/);
   assert.doesNotMatch(read("index.html"), /Teacher view/, "student page has no teacher bar");
 });
@@ -466,7 +468,7 @@ test("teacher: tiny saved/pushed icons per lesson/line with legend", () => {
   assert.match(M.stateIcon("drive"), /✓/);
   assert.match(M.driveStatus(), /Drive isn't connected yet/);
   const html = read(TEACHER_HTML);
-  assert.equal((html.match(/state-legend/g) || []).length, 2, "legend on lessons + inside lesson");
+  assert.equal((html.match(/state-legend/g) || []).length, 3, "legend on lessons + inside lesson + record");
   assert.match(html, /🔒 built-in/);
   assert.match(read("js/teacher/lessons.js"), /M\.stateIcon\(M\.lessonState\(l\)\)/);
   const lines = read("js/teacher-practice/lesson-lines.js");
@@ -488,23 +490,47 @@ test("student lessons always latest, cache only offline fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v5/);
+  assert.match(sw, /meerly-v6/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
 
 test("iPhone home-screen safe-area top inset", () => {
   for (const rel of ["styles.css", "css/teacher.css"]) {
-    assert.match(read(rel), /env\(safe-area-inset-top/, rel);
-    assert.match(read(rel), /\.phone\{margin-top:calc\(10px \+ env\(safe-area-inset-top/, rel);
+    const css = read(rel);
+    assert.match(css, /\.phone\{margin-top:calc\(10px \+ env\(safe-area-inset-top/, rel);
+    assert.equal((css.match(/safe-area-inset-top/g) || []).length, 2,
+      rel + " single inset (margin+min-height), no triple count");
+    assert.doesNotMatch(css, /\.body\{padding-top:calc\(18px \+ env\(safe-area/, rel);
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  // single inset only: no triple-counted top padding in student CSS
-  const css = read("styles.css");
-  assert.equal((css.match(/safe-area-inset-top/g) || []).length, 2, "inset once (margin+min-height)");
-  assert.doesNotMatch(css, /\.body\{padding-top:calc\(18px \+ env\(safe-area/);
-  // shell code network-first so CSS fixes are not stuck in SW cache
+  assert.match(read("index.html"), /styles\.css\?v=6/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=6/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
-  assert.match(read("index.html"), /styles\.css\?v=5/, "stylesheet cache-bust");
+});
+
+test("built-in lines render whole, controls only on own lines", () => {
+  const lines = read("js/teacher-practice/lesson-lines.js");
+  // wiring must be guarded like the markup: unguarded querySelector
+  // on a built-in line threw, killing line 2, playback and labels
+  assert.match(lines, /if\(M\.teacherMode&&!line\.bundled\)\{\s*var confirm=d\.querySelector/);
+  assert.match(lines, /if\(M\.teacherMode&&!line\.bundled\)\{\s*var confirm=line\.el\.querySelector/);
+  assert.doesNotMatch(lines, /if\(M\.teacherMode\)\{\s*var confirm=/);
+  // icon inline with the Line label, not a separate row
+  assert.match(lines, />Line '\+\(idx\+1\)\+\s*\(M\.teacherMode&&window\.MeerlyTeacher\?window\.MeerlyTeacher\.stateIcon/);
+  // stored snapshot never drops the 2 built-in lines
+  const local = read("js/teacher/local-store.js");
+  assert.match(local, /M\.tLessons\[bi\]\.lines=b\.lines\.concat\(extra\)/);
+  assert.match(local, /if\(M\.localReady&&!M\.localLoaded\)/, "save waits for load");
+  // record label set before practice render, same count as record screen
+  const edit = read("js/teacher/lesson-edit.js");
+  assert.ok(edit.indexOf("recordNextLabel") < edit.indexOf("__studentPractice(M.current.name"),
+    "Record Line N label before render");
+  // legend at bottom: after record/save buttons, and on record screen
+  const html = read(TEACHER_HTML);
+  assert.ok(html.indexOf("saveOrderBtn") < html.indexOf("state-legend", html.indexOf("teacherExtras")),
+    "legend below record button");
+  assert.ok(html.indexOf('id="tRecordScreen"') < html.lastIndexOf("state-legend"),
+    "legend on record screen");
 });

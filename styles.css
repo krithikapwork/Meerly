@@ -366,6 +366,5 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 .title-nav-row .app-title{min-width:0;overflow-wrap:break-word}
 .tagline{overflow-wrap:break-word}
 
-/* iPhone home-screen: single safe-area inset on the frame, so the
-   header sits below notch/status bar and stays clickable */
+/* iPhone home-screen: keep header below notch/status bar, clickable */
 .phone{margin-top:calc(10px + env(safe-area-inset-top,0px));min-height:calc(100dvh - 20px - env(safe-area-inset-top,0px))}

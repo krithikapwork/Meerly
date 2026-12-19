@@ -36,6 +36,7 @@ function serialize(){
   });
 }
 M.saveLocal=function saveLocal(){
+  if(M.localReady&&!M.localLoaded)return M.localReady.then(function(){return M.saveLocal()});
   var data;
   try{data=serialize()}catch(e){return Promise.resolve(false)}
   return kv("readwrite",function(s){return s.put(data,"lessons")})
@@ -50,7 +51,7 @@ M.loadLocal=function loadLocal(){
   if(M.localReady)return M.localReady;
   M.localReady=kv("readonly",function(s){return s.get("lessons")})
     .then(function(data){
-      if(!data||!data.length)return false;
+      if(!data||!data.length){M.localLoaded=true;return false}
       M.tLessons=data.map(function(l){
         return{name:l.name,id:l.id||null,bundled:!!l.bundled,
           lines:(l.lines||[]).map(function(x){
@@ -62,11 +63,24 @@ M.loadLocal=function loadLocal(){
             return line;
           })};
       });
-      if(!M.tLessons.length)M.tLessons=[M.bundledLesson()];
+      /* built-in lesson always whole: a stored snapshot must
+         never drop its 2 lines; recorded lines stay after them */
+      var b=M.bundledLesson(),bi=-1;
+      M.tLessons.forEach(function(l,k){if(bi<0&&l.name.toLowerCase()===b.name.toLowerCase())bi=k});
+      if(bi<0)M.tLessons.unshift(b);
+      else{
+        var extra=M.tLessons[bi].lines.filter(function(x){return !x.bundled});
+        M.tLessons[bi].lines=b.lines.concat(extra);
+        M.tLessons[bi].bundled=!extra.length;
+      }
+      M.localLoaded=true;
       M.picked=0;
+      if(M.renderTeacherLessons&&!M.$("tLessonsScreen").classList.contains("hidden"))
+        M.renderTeacherLessons();
       return true;
     })
     .catch(function(){
+      M.localLoaded=true;
       M.localWarn="Couldn't save on this phone. Keep this page open.";
       return false;
     });
