@@ -172,7 +172,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
        updateCount() (optional) */
   YT.attach = function (M, hooks) {
     var player = null, playerFor = null, ready = false, pendingIdx = null;
-    var timer = null, tickInt = null, curIdx = -1, segEnd = 0, segLen = 0, gen = 0;
+    var timer = null, tickInt = null, curIdx = -1, segEnd = 0, segLen = 0, segStart = 0, gen = 0;
     M.ytBlocked = false;
     function isYt() { return !!(M.current && M.current.type === "youtube") }
     function el(id) { return document.getElementById(id) }
@@ -275,7 +275,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       var len = Math.max(0.1, line.ytEnd - line.ytStart);
       var a = line.ytStart + (line.start || 0) * len;
       segEnd = line.ytStart + (line.end == null ? 1 : line.end) * len;
-      segLen = Math.max(0.1, segEnd - a);
+      segLen = Math.max(0.1, segEnd - a); segStart = a;
       clearMarks();
       var box = el("lines"); if (box) box.classList.add("has-playing");
       if (line.el) {
@@ -305,7 +305,12 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
           var head = line.cv.querySelector(".playhead");
           if (head) head.style.left = Math.min(100, Math.max(0, frac * 100)) + "%";
         }
-        if (t >= segEnd - 0.05 && Date.now() - startedAt > 300) finish();
+        /* real players seek slowly: stale time from the last
+           segment must not finish this one early (that looped
+           Line 1 in browser testing) */
+        if (t >= segEnd - 0.05 && t >= segStart &&
+            Date.now() - startedAt > Math.max(300, segLen * 600 / speed()))
+          finish();
       }, 100);
     }
     M.ytPlayFrom = function (idx) {
