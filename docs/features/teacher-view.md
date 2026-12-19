@@ -15,7 +15,7 @@ would — on the same practice page, not a separate preview.
    While Google keys are not configured, a quiet **Continue** button
    also opens the teacher pages (recording then stays on the phone);
    once a client ID is set, sign-in is the only way in.
-   "Switch to student view" at the bottom.
+   Top row: "Teacher view" left, "Switch to student view" right.
 2. **Your lessons** — "Teacher view" label, home icon, Mirabai +
    Meerly + tagline, "Your lessons", **+ New lesson**, the lesson
    list (each row: name, saved-state icon, chevron; a 🗑 delete
@@ -23,8 +23,8 @@ would — on the same practice page, not a separate preview.
    no confirmation, and a "Deleted <name>" bar with **Undo**
    shows for 8 seconds). Below the lessons, at
    the very bottom in this order: Drive status line, saved-state
-   legend, storage banner/meter, **Test mode: Off/On**,
-   **Switch to student view**.
+   legend, storage banner/meter, **Test mode: Off/On**.
+   Top row: "Teacher view" left, **Switch to student view** right.
 3. **New lesson form** (expands under + New lesson) — name input
    full-width on its own row (placeholder "Lesson name"), lesson
    type row **Line by line** / **YouTube video** / **Full song**
@@ -83,11 +83,14 @@ would — on the same practice page, not a separate preview.
 - **Layout (Dec 19)**: lines frame tall (many lines visible,
   scrolls between pinned header/transport); YouTube expand is a
   small ⛶ icon over the player top corner, no Expand row; no
-  legend; "Teacher view" label and Switch to student/teacher
-  view are a quiet stack in the top-right corner on every
-  screen (label above, switch below, reserved top strip so
-  headers never sit under them) — never centered.
-- **Build stamp**: tiny "Meerly v38 · Dec 19, 5:42 PM" pinned in
+  legend; one straight top row on every teacher-link screen:
+  current view ("Teacher view" / "Student view") quiet at the
+  left, Switch to student/teacher view quiet at the right, same
+  baseline, flex space-between in normal flow (no brackets, no
+  absolute stacking). The row reserves its strip, so headers,
+  gear, back, titles, and Mirabai never sit under it. The
+  standalone student page has no label or switch at all.
+- **Build stamp**: tiny "Meerly v39 · Dec 19, 5:52 PM" pinned in
   the gold bottom border on every screen (student + teacher),
   visible without scrolling; a strip is reserved above it so
   pinned transport/controls never sit under it. Updated on every
@@ -100,8 +103,9 @@ would — on the same practice page, not a separate preview.
 
 ## Acceptance checks
 
-- "Teacher view" label + view switch quiet in the top-right
-  corner on every screen; Drive status/storage below lessons.
+- One straight top row on every teacher-link screen: label
+  left, switch right, same baseline, never overlapping;
+  Drive status/storage below lessons.
 - Switching ×5 with no state loss; icons + legend correct per state.
 - Built-in Hare Rama always whole (2 lines) in teacher view; a
   stored snapshot can never drop its lines.
@@ -112,7 +116,7 @@ would — on the same practice page, not a separate preview.
 ## Navigation (audited Dec 19, 2026)
 - Teacher home is **Your lessons**. The sign-in page is only the gate
   before it and has **no Home button** (explicit **Switch to student
-  view** at the bottom is the way to student view).
+  view**, top-right in the view row, is the way to student view).
 - Home icon on **Your lessons** → Your lessons (teacher home, never
   student view). Record Back → the lesson; YouTube editor Back →
   Your lessons; practice Back in teacher mode → Your lessons.
@@ -123,8 +127,9 @@ would — on the same practice page, not a separate preview.
 - Your lessons layout (Dec 19, 2026): compact lesson list is the
   primary content at top (rows like student lessons); **+ New
   lesson** is a modest pill below the list; Drive note, legend,
-  storage, Test mode, and Switch to student view are quiet at the
-  very bottom. Same bottom-quiet rule on every teacher screen.
+  storage and Test mode are quiet at the very bottom; the view
+  row (label left, switch right) is at the top of every
+  teacher-link screen.
 
 ## Sign-in persistence + compact layout (Dec 19, 2026)
 - Cached token (see google-drive.md): valid goes straight to Your
