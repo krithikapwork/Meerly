@@ -40,6 +40,7 @@ M.$("modeList").addEventListener("click",function(e){
   document.querySelectorAll("#modeList .mode").forEach(function(m){
     m.setAttribute("aria-checked",String(m===b))});
   try{localStorage.meerlyMode=b.dataset.mode}catch(e){}
+  if(M.ytRestoreVolume)M.ytRestoreVolume(); /* mode switch ends a muted Your-turn */
 });
 try{
   var savedMode=localStorage.meerlyMode,savedSpeed=parseFloat(localStorage.meerlySpeed);
@@ -87,7 +88,7 @@ M.openAppSettings=function openAppSettings(from){
   M.$("appBack").setAttribute("aria-label",backLabel);
   M.$("appBack").title=backLabel;
   var saved="";try{saved=localStorage.meerlyFolder||M.lastLink||""}catch(e){}
-  M.$("folder2").value=M.driveConnected?saved:"";
+  M.$("folder2").value=saved?M.folderLink(saved):"";
   M.$("folder2").readOnly=false;
   M.$("changeFolderBtn").textContent=M.driveConnected?"Save folder":"Connect";
   M.$("disconnectDriveBtn").classList.toggle("hidden",!saved);

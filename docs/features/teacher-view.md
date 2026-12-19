@@ -115,3 +115,17 @@ would — on the same practice page, not a separate preview.
   48px/19px (was 84px/28px base), line rows tighter, record /
   save / control buttons 46-48px (was 54-68px), Google button
   52px (was 64px), new-lesson input/create 44px.
+
+## Rename lesson (Dec 19, 2026)
+- Quiet pencil in each non-built-in lesson row (all three types;
+  built-in Hare Rama locked) opens an inline name editor:
+  input pre-filled and selected, **Save** / **Cancel**, Enter saves,
+  Escape cancels. Empty name: "Name can't be empty." Duplicate
+  (case-insensitive): "A lesson with that name already exists."
+  Save disabled for empty/unchanged/duplicate.
+- Local-first like everything else: new name shows at once, lesson
+  goes orange ●, no Drive write on rename even signed in.
+  **Push to Drive** renames the Drive lesson folder (PATCH name)
+  before any type-specific save, then ✓. The last-pushed folder
+  name (`driveName`) persists on the phone, so a rename survives
+  reload and a Drive reload never resurrects the old name.

@@ -36,7 +36,9 @@ use Meerly with their own Drive folder.
   ✓ after push; any later edit/reorder/delete returns to orange
   until the next push. Unsynced local lessons win over the Drive
   copy on reload/sign-in, and locally deleted lessons stay deleted
-  (tombstone row with Push to Drive) until pushed.
+  (tombstone row with Push to Drive) until pushed. Renaming a
+  lesson is local-first too: orange until Push renames the Drive
+  lesson folder (see teacher-view.md).
 - Until a client ID is configured, teacher sign-in shows
   "Google sign-in isn't connected yet." and a temporary **Continue**
   opens the teacher pages with phone-only storage. Once configured,
@@ -65,6 +67,15 @@ Meerly Lessons/
   ordered by name. Full-song folders hold `000 - full.<ext>` +
   `000 - lines.txt` markers only — no per-line clips; see
   [full-song-lessons](full-song-lessons.md).
+- **Reading is tolerant** (student and teacher): stray files,
+  unexpected subfolders, unnumbered audio (caption = file name,
+  sorted after numbered lines), missing/extra files and malformed
+  marker lines are skipped silently and whatever is usable is
+  shown. A malformed/unreadable `000 - youtube.txt` or
+  `000 - lines.txt` falls back to the folder's other media (a lone
+  `000 - full` file alone is not a line). One unreadable
+  lesson folder never breaks the others; a plain empty/unreadable
+  state shows only when nothing usable is found.
 
 ## Configuration and security
 
@@ -102,7 +113,7 @@ Meerly Lessons/
   Google Cloud project (confirmed enabled Dec 19, 2026).
 
 ## Sharing and student connect (implemented Dec 19, 2026)
-- Teacher shares the top-level **Meerly Lessons** folder: Anyone with the link → Viewer. Students paste that folder link (gear or Connect Drive) or open a student link carrying `?folder=<id>` to auto-connect. API-key reads only work for anyone-with-link folders; an unshared folder reads as "Can't read this folder" + Retry on home (sharing guidance only inside Drive folder settings, which also shows the real folder name and lessons-found count).
+- Teacher shares the top-level **Meerly Lessons** folder: Anyone with the link → Viewer. Students paste that folder link (gear or Connect Drive) or open a student link carrying `?folder=<id>` to auto-connect. API-key reads only work for anyone-with-link folders; an unshared folder reads as "Can't read this folder" + Retry on home (Drive folder settings show the real folder name, lessons-found count, and the full copyable folder link; no sharing helper text in the app).
 - Push to Drive: any unsynced teacher lesson (orange) shows **Push to Drive** (lessons list and lesson page; disabled signed-out on the list, sign-in prompt from the lesson page). Save itself never writes to Drive. After push, icons become ✓ and student view shows the lesson.
 
 ## Teacher sign-in persistence (Dec 19, 2026)

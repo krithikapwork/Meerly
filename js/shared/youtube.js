@@ -45,10 +45,27 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (isFinite(a) && isFinite(b) && b > a)
         lines.push({ ytStart: a, ytEnd: b, caption: (m[3] || "").trim(), dur: b - a });
     });
+    lines.sort(function (a, b) { return a.ytStart - b.ytStart });
     return id && lines.length ? { youtubeId: id, lines: lines } : null;
   };
   /* The embedded player only offers these rates; snap the
      0.25x-2x slider to the nearest one it can actually do. */
+  /* Split the whole video into equal lines: 0:00-1:00, 1:00-2:00,
+     … with the last line running to the end of the video.
+     Captions are kept by line number when re-splitting. */
+  YT.splitEvery = function (dur, every, keep) {
+    dur = +dur || 0; every = +every || 60;
+    if (!(dur > 0) || !(every > 0)) return [];
+    var out = [];
+    for (var t = 0; t < dur - 0.2; t += every) {
+      var end = Math.min(t + every, dur);
+      out.push({ caption: (keep && keep[out.length]) || "",
+        ytStart: t, ytEnd: end, dur: end - t, size: 0 });
+    }
+    return out.length ? out :
+      [{ caption: (keep && keep[0]) || "", ytStart: 0, ytEnd: dur,
+         dur: dur, size: 0 }];
+  };
   YT.snapRate = function (v) {
     var rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], best = 1;
     rates.forEach(function (r) { if (Math.abs(r - v) < Math.abs(best - v)) best = r });
@@ -171,8 +188,23 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
        refresh()  repaint Play/Stop/select button states
        updateCount() (optional) */
   YT.attach = function (M, hooks) {
-    var player = null, playerFor = null, ready = false, pendingIdx = null;
+    var player = null, playerFor = null, ready = false, pendingIdx = null, pendingPhase = null;
     var timer = null, tickInt = null, curIdx = -1, segEnd = 0, segLen = 0, segStart = 0, gen = 0;
+    var savedVol = null, savedMuted = false; /* user's own volume, restored after a muted Your-turn */
+    function muteForYourTurn() {
+      if (!player || savedVol != null) return;
+      try { savedVol = player.getVolume ? player.getVolume() : 100;
+        savedMuted = !!(player.isMuted && player.isMuted());
+        if (player.mute) player.mute(); } catch (e) {}
+    }
+    function restoreVolume() {
+      if (!player || savedVol == null) return;
+      try { if (player.setVolume) player.setVolume(savedVol);
+        if (savedMuted) { if (player.mute) player.mute(); }
+        else if (player.unMute) player.unMute(); } catch (e) {}
+      savedVol = null;
+    }
+    M.ytRestoreVolume = restoreVolume;
     M.ytBlocked = false;
     function isYt() { return !!(M.current && M.current.type === "youtube") }
     function el(id) { return document.getElementById(id) }
@@ -219,7 +251,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         if (playerFor !== lesson.youtubeId) { try { p.destroy() } catch (e) {} return }
         player = p; ready = true;
         try { p.setPlaybackRate(YT.snapRate(speed())) } catch (e) {}
-        if (pendingIdx != null && M.playing) { var i = pendingIdx; pendingIdx = null; playIdx(i) }
+        if (pendingIdx != null && M.playing) { var i = pendingIdx, ph = pendingPhase; pendingIdx = null; pendingPhase = null; playIdx(i, ph) }
       }).catch(function () {
         if (playerFor !== lesson.youtubeId) return;
         M.ytBlocked = true;
@@ -246,20 +278,18 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       }
       return -1;
     }
-    function finish() {
+    function finish(phase) {
       clearInterval(tickInt); tickInt = null;
-      if (player) try { player.pauseVideo() } catch (e) {}
-      var line = M.current.lines[curIdx], myGen = gen;
-      var pauses = mode() === "along" ? 0 : mode() === "repeat" ? 1 : 2;
-      if (!pauses || !(segLen > 0)) { advance(); return }
-      if (line && line.el) {
-        line.el.classList.remove("playing-now");
-        line.el.classList.add("waiting");
-        if (line.badge) line.badge.textContent = "Your turn";
-      }
-      timer = setTimeout(function () {
-        if (M.playing && myGen === gen && isYt()) advance();
-      }, pauses * segLen * 1000 / speed());
+      var myGen = gen, md = mode();
+      /* Your turn (Krithika, Dec 19): the same segment replays
+         MUTED — video only, no audio — so she repeats against
+         the picture. Repeat mode: full volume, muted same
+         segment, next selected. Repeat twice: two such rounds.
+         Practice along: straight on. */
+      if (md === "along" || !(segLen > 0)) { advance(); return }
+      if (!phase || !phase.quiet) { playIdx(curIdx, { quiet: true, round: phase ? phase.round : 0 }); return }
+      if (md === "twice" && phase.round < 1) { playIdx(curIdx, { quiet: false, round: 1 }); return }
+      advance();
     }
     function advance() {
       if (!M.playing || !isYt()) return;
@@ -267,7 +297,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (idx < 0) { M.ytStop(); return }
       playIdx(idx);
     }
-    function playIdx(idx) {
+    function playIdx(idx, phase) {
       if (!isYt() || idx < 0) return;
       var line = M.current.lines[idx];
       if (!line) return;
@@ -279,21 +309,39 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       clearMarks();
       var box = el("lines"); if (box) box.classList.add("has-playing");
       if (line.el) {
-        line.el.classList.add("playing-now");
+        line.el.classList.add(phase && phase.quiet ? "waiting" : "playing-now");
+        if (phase && phase.quiet && line.badge) line.badge.textContent = "Your turn";
         line.el.scrollIntoView({ block: "center", behavior: "smooth" });
       }
-      if (!ready || !player) { pendingIdx = idx; return }
+      if (!ready || !player) { pendingIdx = idx; pendingPhase = phase; return }
+      if (phase && phase.quiet) muteForYourTurn(); else restoreVolume();
       try {
         player.setPlaybackRate(YT.snapRate(speed()));
+        /* Seek to the line, then play. A seek issued while the
+           player is paused (after a repeat pause, or cued) leaves
+           it paused on iOS — the tick watchdog below keeps
+           re-issuing playVideo until it is actually playing, so
+           no mode can sit stopped while the app says Playing. */
         player.seekTo(a, true);
         player.playVideo();
       } catch (e) {}
       clearInterval(tickInt);
-      var myGen = gen, startedAt = Date.now();
+      var myGen = gen, startedAt = Date.now(), reseeked = false, lastPlayTry = Date.now();
       tickInt = setInterval(function () {
         if (!M.playing || myGen !== gen || !player) return;
         var t = 0;
         try { t = player.getCurrentTime() || 0 } catch (e) {}
+        /* Watchdog: while the app is Playing a segment, the
+           player must be playing (state 1) or buffering (3).
+           Paused/cued/ended here means a seek or mode change
+           left it stopped — restart it. */
+        var st = null;
+        try { st = player.getPlayerState && player.getPlayerState() } catch (e) {}
+        if (st != null && st !== 1 && st !== 3 &&
+            Date.now() - lastPlayTry > 500) {
+          lastPlayTry = Date.now();
+          try { player.playVideo() } catch (e) {}
+        }
         /* paint the portion filling, like the waveform does */
         if (line.cv) {
           var frac = (t - line.ytStart) / len;
@@ -308,9 +356,17 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         /* real players seek slowly: stale time from the last
            segment must not finish this one early (that looped
            Line 1 in browser testing) */
+        /* if the first seek was ignored (still outside this
+           segment), seek once more to the segment start */
+        if (!reseeked && Date.now() - startedAt > 700 &&
+            (t < segStart - 0.75 || t > segEnd + 1)) {
+          reseeked = true;
+          try { player.seekTo(segStart, true); player.playVideo() } catch (e) {}
+          return;
+        }
         if (t >= segEnd - 0.05 && t >= segStart &&
             Date.now() - startedAt > Math.max(300, segLen * 600 / speed()))
-          finish();
+          finish(phase);
       }, 100);
     }
     M.ytPlayFrom = function (idx) {
@@ -327,7 +383,8 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       playIdx(idx);
     };
     M.ytStop = function (quiet) {
-      gen++; pendingIdx = null; curIdx = -1;
+      gen++; pendingIdx = null; pendingPhase = null; curIdx = -1;
+      restoreVolume();
       clearTimeout(timer); timer = null;
       clearInterval(tickInt); tickInt = null;
       if (player) try { player.pauseVideo() } catch (e) {}
@@ -339,6 +396,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (!M.playing || !isYt()) return;
       if (M.current.lines[curIdx] !== line) return;
       gen++; clearTimeout(timer); clearInterval(tickInt);
+      restoreVolume();
       if (player) try { player.pauseVideo() } catch (e) {}
       advance();
     };

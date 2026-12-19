@@ -26,6 +26,47 @@ M.renderTeacherLessons=function renderTeacherLessons(){
         M.renderTeacherLessons();
       };
       row.appendChild(sv);
+      var np=document.createElement("span");
+      np.className="not-pushed-note";np.textContent="Not pushed yet";
+      row.appendChild(np);
+    }
+    if(M.canRename(l)){
+      var ren=document.createElement("button");
+      ren.className="lesson-rename-btn";ren.type="button";
+      ren.setAttribute("aria-label","Rename "+l.name);
+      ren.title="Rename lesson";
+      ren.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+      var rform=document.createElement("div");
+      rform.className="rename-inline";rform.hidden=true;
+      rform.innerHTML='<input type="text" autocomplete="off" aria-label="Lesson name">'+
+        '<button class="ri-save" type="button">Save</button>'+
+        '<button class="ri-cancel" type="button">Cancel</button>'+
+        '<span class="ri-msg" role="status"></span>';
+      var rinput=rform.querySelector("input"),
+          rsave=rform.querySelector(".ri-save"),
+          rmsg=rform.querySelector(".ri-msg");
+      function paintRename(){
+        var v=rinput.value.trim();
+        rsave.disabled=!v||v===l.name;
+        rmsg.textContent=!v?"Name can't be empty.":
+          M.tLessons.some(function(x){return x!==l&&
+            x.name.toLowerCase()===v.toLowerCase()})
+            ?"A lesson with that name already exists.":"";
+        if(rmsg.textContent)rsave.disabled=true;
+      }
+      ren.onclick=function(){
+        rform.hidden=false;rinput.value=l.name;paintRename();
+        rinput.focus();rinput.select()};
+      rinput.addEventListener("input",paintRename);
+      rinput.addEventListener("keydown",function(e){
+        if(e.key==="Enter"&&!rsave.disabled)rsave.onclick();
+        if(e.key==="Escape")rform.hidden=true});
+      rform.querySelector(".ri-cancel").onclick=function(){rform.hidden=true};
+      rsave.onclick=async function(){
+        var r=await M.renameLesson(l,rinput.value);
+        if(!r.ok){rmsg.textContent=r.error;return}
+        M.renderTeacherLessons()};
+      row.appendChild(ren);row.appendChild(rform);
     }
     if(!l.bundled){
       var del=document.createElement("button");
@@ -66,6 +107,27 @@ M.renderTeacherLessons=function renderTeacherLessons(){
     prow.appendChild(plabel);prow.appendChild(pbtn);list.appendChild(prow);
   }
 }
+/* Rename a lesson (all types; built-in Hare Rama stays locked).
+   Local-first: the new name shows at once and the lesson goes
+   orange; Push to Drive renames the Drive folder. No Drive write
+   here, even signed in. */
+M.canRename=function canRename(l){
+  return !!l&&!l.bundled&&
+    l.name.toLowerCase()!==window.MEERLY_BUNDLED.name.toLowerCase()};
+M.renameLesson=async function renameLesson(l,newName){
+  var name=String(newName||"").trim();
+  if(!M.canRename(l))return{ok:false,error:"This lesson can't be renamed."};
+  if(!name)return{ok:false,error:"Name can't be empty."};
+  if(name===l.name)return{ok:true};
+  if(M.tLessons.some(function(x){return x!==l&&
+      x.name.toLowerCase()===name.toLowerCase()}))
+    return{ok:false,error:"A lesson with that name already exists."};
+  l.name=name;
+  /* orange until Push; lines keep their own saved state */
+  l.unsynced=true;
+  await M.saveLocal();
+  return{ok:true};
+};
 /* Delete a whole lesson locally. Built-in never deletable.
    A synced Drive folder is deleted only on Push to Drive. */
 M.deleteLesson=async function deleteLesson(l){

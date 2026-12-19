@@ -10,7 +10,7 @@ M.api=function api(path,opts){
 M.driveList=function driveList(parent){
   var q=encodeURIComponent("'"+parent+"' in parents and trashed=false");
   return M.api("files?q="+q+"&fields=files(id,name,mimeType,size)&orderBy=name&pageSize=1000")
-    .then(function(j){return j.files||[]});
+    .then(function(j){return (Array.isArray(j.files)?j.files:[]).filter(function(f){return f&&f.id&&f.name})});
 }
 M.createFolder=function createFolder(name,parent){
   var meta={name:name,mimeType:"application/vnd.google-apps.folder"};
@@ -23,9 +23,10 @@ M.loadDriveLessons=async function loadDriveLessons(){
   var found=await M.api("files?q="+q+"&fields=files(id,name)&pageSize=10");
   M.rootId=found.files&&found.files.length?found.files[0].id:(await M.createFolder("Meerly Lessons")).id;
   var top=await M.driveList(M.rootId),
-      folders=top.filter(function(f){return f.mimeType.indexOf("folder")>=0});
+      folders=top.filter(function(f){return /folder/.test(f.mimeType||"")});
   var loaded=[];
   for(var i=0;i<folders.length;i++){
+   try{
     var fs=await M.driveList(folders[i].id);
     var ytFile=fs.filter(function(f){return /^000\s*-\s*youtube\.txt$/i.test(f.name||"")})[0];
     if(ytFile){
@@ -36,7 +37,7 @@ M.loadDriveLessons=async function loadDriveLessons(){
         if(rr.ok)parsed=window.MeerlyYouTube.parseMarkers(await rr.text());
       }catch(e){}
       if(parsed){
-        loaded.push({id:folders[i].id,name:folders[i].name,type:"youtube",
+        loaded.push({id:folders[i].id,name:folders[i].name,driveName:folders[i].name,type:"youtube",
           youtubeId:parsed.youtubeId,ytFileId:ytFile.id,
           lines:parsed.lines.map(function(l,k){
             return Object.assign({},l,{num:k+1,ytDrive:true,size:0})})});
@@ -54,7 +55,7 @@ M.loadDriveLessons=async function loadDriveLessons(){
       }catch(e){}
       if(parsedFull){
         var ext=(fullFile.name.match(/(\.[^.]+)$/)||[])[1]||".m4a";
-        loaded.push({id:folders[i].id,name:folders[i].name,type:"full",
+        loaded.push({id:folders[i].id,name:folders[i].name,driveName:folders[i].name,type:"full",
           fullId:fullFile.id,fullName:fullFile.name,fullExt:ext.toLowerCase(),
           fullMime:fullFile.mimeType,fullSize:+fullFile.size||0,
           linesFileId:linesFile.id,
@@ -66,14 +67,20 @@ M.loadDriveLessons=async function loadDriveLessons(){
         continue;
       }
     }
-    var lines=fs.filter(function(f){return /audio|video/.test(f.mimeType||"")&&
+    /* stray/malformed entries are skipped; usable media is kept,
+        */
+    var lines=fs.filter(function(f){return (/audio|video/.test(f.mimeType||"")||
+      /\.(wav|mp3|m4a|aac|ogg|opus|flac|mp4|mov|webm)$/i.test(f.name||""))&&
       !window.MeerlyFullSong.isFullFile(f)})
       .map(function(f){
-        var m=f.name.match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
+        var m=String(f.name||"").match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
         return{id:f.id,name:f.name,mimeType:f.mimeType,
-          num:m?+m[1]:999,caption:m?m[2]:"",size:+f.size||0,src:null};
-      }).sort(function(a,b){return a.num-b.num});
-    loaded.push({id:folders[i].id,name:folders[i].name,lines:lines});
+          num:m?+m[1]:999,caption:m&&m[2]?m[2]:String(f.name||"").replace(/\.[^.]+$/,""),
+          size:+f.size||0,src:null};
+      }).sort(function(a,b){return a.num-b.num||
+        String(a.name||"").localeCompare(String(b.name||""))});
+    loaded.push({id:folders[i].id,name:folders[i].name,driveName:folders[i].name,lines:lines});
+   }catch(e){/* one unreadable lesson must not break the others */}
   }
   if(!loaded.some(function(l){return l.name.toLowerCase()===window.MEERLY_BUNDLED.name.toLowerCase()}))
     loaded.unshift(M.bundledLesson());

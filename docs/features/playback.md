@@ -43,10 +43,12 @@ loop, at a chosen speed, with time to repeat after the teacher.
   If iOS refuses the timer-fired start, the release (a fresh
   gesture) starts it.
 - **Modes:** "Practice along" (no pause), "Repeat after teacher"
-  (one line-length pause, badge "Your turn"), "Repeat twice" (two
-  line-length pauses; the line plays again with badge "Again").
-  Pause length is fixed by mode — no pause slider. Looping applies
-  in every mode.
+  (badge "Your turn"), "Repeat twice" (two rounds). Audio and
+  full-song lessons: Your turn is a silent line-length pause.
+  YouTube lessons: Your turn replays the same segment **muted**
+  (video only, no audio), then the next line plays at full volume;
+  volume is restored on the next line, Stop, and mode switch.
+  No pause slider. Looping applies in every mode.
 - **Speed:** slider 0.25×–2×, step 0.05, default 1×, applies live
   and persists across reload. YouTube snaps to the player's own
   rates (0.25/0.5/0.75/1/1.25/1.5/1.75/2).

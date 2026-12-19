@@ -3,28 +3,32 @@
 M.folderId=function folderId(s){s=String(s||"").trim();
   var m=s.match(/folders\/([-\w]+)/)||s.match(/[?&](?:folder|id)=([-\w]+)/);
   return m?m[1]:(/^[-\w]{20,}$/.test(s)?s:null)}
+M.folderLink=function folderLink(s){var id=M.folderId(s);
+  return id?"https://drive.google.com/drive/folders/"+id:""}
 M.driveList=function driveList(parent){
   var q=encodeURIComponent("'"+parent+"' in parents and trashed=false");
   var u="https://www.googleapis.com/drive/v3/files?q="+q+
     "&fields=files(id,name,mimeType,size)&orderBy=name&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&key="+M.CFG.DRIVE_API_KEY;
   return fetch(u,{cache:"no-store"}).then(function(r){if(!r.ok){var e=new Error("folder");e.status=r.status;throw e}return r.json()})
-    .then(function(j){return j.files||[]})}
+    .then(function(j){return (Array.isArray(j.files)?j.files:[]).filter(function(f){return f&&f.id&&f.name})})}
 M.driveMeta=function driveMeta(id){
   return fetch("https://www.googleapis.com/drive/v3/files/"+id+
     "?fields=id,name,mimeType&supportsAllDrives=true&key="+M.CFG.DRIVE_API_KEY,
     {cache:"no-store"}).then(function(r){
       if(!r.ok){var e=new Error("folder");e.status=r.status;throw e}return r.json()})}
-M.parseLine=function parseLine(f){var m=f.name.match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
-  return Object.assign({},f,{num:m?+m[1]:999,caption:m?m[2]:"",
+M.parseLine=function parseLine(f){var m=String(f.name||"").match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
+  return Object.assign({},f,{num:m?+m[1]:999,
+    caption:m&&m[2]?m[2]:String(f.name||"").replace(/\.[^.]+$/,""),
     src:"https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media&key="+M.CFG.DRIVE_API_KEY})}
 M.isMedia=function isMedia(f){return /audio|video/.test(f.mimeType||"")||/\.(wav|mp3|m4a|aac|ogg|opus|flac|mp4|mov|webm)$/i.test(f.name||"")}
-M.byNum=function byNum(a,b){return a.num-b.num}
+M.byNum=function byNum(a,b){return a.num-b.num||String(a.name||"").localeCompare(String(b.name||""))}
 M.isYouTubeFile=function isYouTubeFile(f){return /^000\s*-\s*youtube\.txt$/i.test(f.name||"")}
 /* A folder with 000 - youtube.txt is a YouTube lesson: link +
    markers only, lines play from the embedded player. Its lines
    carry the Drive file id, so the student guard keeps them;
    a phone-only YouTube lesson has no id and is dropped. */
 M.lessonFromFiles=async function lessonFromFiles(name,files){
+  files=(Array.isArray(files)?files:[]).filter(function(f){return f&&f.id&&f.name});
   var FS=window.MeerlyFullSong||{isFullFile:function(){return false},isLinesFile:function(){return false}};
   var fullFile=files.filter(function(f){return FS.isFullFile(f)})[0],
       linesFile=files.filter(function(f){return FS.isLinesFile(f)})[0];
@@ -49,7 +53,7 @@ M.lessonFromFiles=async function lessonFromFiles(name,files){
         }
       }
     }catch(e){}
-    return{name:name,lines:[]};
+    /* markers unreadable/malformed: use whatever media is here */
   }
   var yt=files.filter(M.isYouTubeFile)[0];
   if(yt){
@@ -63,7 +67,7 @@ M.lessonFromFiles=async function lessonFromFiles(name,files){
             return Object.assign({},l,{num:i+1,id:yt.id})})};
       }
     }catch(e){}
-    return{name:name,lines:[]};
+    /* markers unreadable/malformed: use whatever media is here */
   }
   return{name:name,lines:files.filter(function(f){
     return M.isMedia(f)&&!FS.isFullFile(f)}).map(M.parseLine).sort(M.byNum)};
@@ -127,10 +131,11 @@ M.connecting=false;
    sit beside subfolders: collect both. A subfolder that
    cannot be read is unreadable, not empty. */
 M.collectLessons=async function collectLessons(files,depth,state){
-  var found=[],lesson=await M.lessonFromFiles("Lessons",files);
+  var found=[],lesson={lines:[]};
+  try{lesson=await M.lessonFromFiles("Lessons",files)}catch(e){state.failed=true}
   if(lesson.lines.length)found.push(lesson);
   if(depth>=2)return found;
-  var folders=files.filter(function(f){return /folder/.test(f.mimeType||"")});
+  var folders=(Array.isArray(files)?files:[]).filter(function(f){return f&&f.id&&/folder/.test(f.mimeType||"")});
   for(var i=0;i<folders.length;i++){
     try{
       var sub=await M.driveList(folders[i].id),
@@ -151,7 +156,7 @@ M.folderDetailText=function folderDetailText(){
   if(M.driveState==="empty")return"This folder is empty";
   if(M.driveState==="no-lessons")return"No lessons in this folder";
   if(M.driveState==="unreadable")
-    return"Can't read this folder. Share: Anyone with link, Viewer.";
+    return"Can't read this folder.";
   if(M.driveState==="network")return"Couldn't connect to Drive";
   if(M.driveLessonCount!=null&&M.driveConnected)
     return M.driveLessonCount+(M.driveLessonCount===1?" lesson":" lessons")+" found";

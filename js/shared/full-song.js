@@ -40,6 +40,7 @@ window.MeerlyFullSong = window.MeerlyFullSong || {};
         lines.push({ fsStart: a, fsEnd: b, caption: (m[3] || "").trim(),
                      dur: b - a });
     });
+    lines.sort(function (a, b) { return a.fsStart - b.fsStart });
     return lines.length ? lines : null;
   };
   FS.isFullFile = function (f) {
