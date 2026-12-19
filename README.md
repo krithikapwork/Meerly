@@ -15,9 +15,12 @@ numbered HTML file (keep that link private).
 - `config.js` — Drive API key placeholder + cache cap.
   `js/teacher/config.js` adds the Google OAuth client ID + storage cap
   (teacher page only)
-- `assets/mirabai.js`, `assets/bundled-lesson.js` — Mirabai image and the
-  bundled Hare Rama lesson as data URIs (the push tooling is text-only,
-  so binary asset files cannot be pushed through it yet)
+- `assets/mirabai.webp`, `assets/lessons/hare-rama/line-*.mp3` — Mirabai
+  image and bundled Hare Rama starter audio, real files (replace the mp3s
+  to update the starter); `assets/mirabai.js` / `assets/bundled-lesson.js`
+  point at them. Home-screen icons in `assets/icon-*.png` +
+  `apple-touch-icon*.png`, wired via `manifest.webmanifest` (Meerly) and
+  `manifest-teacher.webmanifest` (Meerly Teacher)
 - `js/shared/helpers.js` — escaping, icons, waveform bars, durations
 - `js/student/` — student features: `state`, `lessons-drive`,
   `waveform-controls`, `lesson-lines`, `playback`, `controls-settings`,

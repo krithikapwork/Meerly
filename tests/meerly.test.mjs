@@ -204,10 +204,9 @@ test("bundled Hare Rama lesson has exactly 2 playable lines", () => {
   assert.equal(lesson.lines.length, 2, "Hare Rama must have 2 lines");
   for (const line of lesson.lines) {
     assert.ok(
-      typeof line.src === "string" && line.src.startsWith("data:"),
-      "each bundled line needs audio data"
+      typeof line.src === "string" && line.src.endsWith(".mp3") && exists(line.src),
+      "each bundled line needs a real mp3 file in the repo"
     );
-    assert.ok(line.src.length > 10000, "bundled audio looks truncated");
   }
 });
 
@@ -242,4 +241,26 @@ test("play modes and long-press cue are present", () => {
     read("js/student/lesson-lines.js").includes("Play from here"),
     "long-press visible cue missing"
   );
+});
+
+test("home-screen install: distinct names, manifests and icons", () => {
+  const student = read("index.html");
+  const teacher = read(TEACHER_HTML);
+  assert.ok(student.includes('apple-mobile-web-app-title" content="Meerly"'));
+  assert.ok(teacher.includes('apple-mobile-web-app-title" content="Meerly Teacher"'));
+  assert.ok(student.includes('rel="manifest" href="manifest.webmanifest"'));
+  assert.ok(teacher.includes('rel="manifest" href="manifest-teacher.webmanifest"'));
+  for (const page of [student, teacher]) {
+    assert.ok(page.includes('apple-mobile-web-app-capable" content="yes"'));
+    assert.ok(page.includes('rel="apple-touch-icon"'));
+  }
+  const sm = JSON.parse(read("manifest.webmanifest"));
+  const tm = JSON.parse(read("manifest-teacher.webmanifest"));
+  assert.equal(sm.short_name, "Meerly");
+  assert.equal(tm.short_name, "Meerly Teacher");
+  assert.equal(tm.start_url, TEACHER_HTML);
+  for (const m of [sm, tm]) {
+    assert.equal(m.display, "standalone");
+    for (const icon of m.icons) assert.ok(exists(icon.src), `missing ${icon.src}`);
+  }
 });
