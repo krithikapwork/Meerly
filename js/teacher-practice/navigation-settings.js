@@ -109,21 +109,17 @@ M.$("appDoneBtn").onclick=M.leaveAppSettings;
 M.$("folderRetryBtn").onclick=function(){if(M.lastLink)M.connect(M.lastLink);else M.show("firstScreen")};
 M.$("folderChangeBtn").onclick=function(){M.openAppSettings("folderErrorScreen")};
 window.__studentHome=M.goLessons;window.__studentRefresh=function(){M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");M.refreshLessons()};window.__studentStop=M.stop;
-/* the teacher's lesson, opened on this same practice page; the copy
-   keeps the student lesson in step with hers */
+/* the teacher's lesson, opened on this same practice page. The copy
+   is opened on its own and NEVER put in M.lessons: that list is the
+   student view, which shows only built-in + Drive. Phone-saved
+   lines live here in teacher mode only. */
 window.__studentPractice=function(name,teacherLines){
   M.stop();
   var copy=teacherLines.map(function(l,i){
     return{num:i+1,caption:l.caption||"",src:l.src||null,
       mimeType:l.mimeType||"",dur:l.dur||0,bundled:!!l.bundled,
       id:l.id||null,name:l.name||"",size:l.size||0}});
-  var i=-1;
-  M.lessons.forEach(function(l,k){
-    if(i<0&&l.name.toLowerCase()===String(name).toLowerCase())i=k});
-  if(i<0)M.lessons.forEach(function(l,k){if(i<0&&l.fromTeacher)i=k});
-  if(i<0){M.lessons.push({name:name,lines:copy,fromTeacher:true});i=M.lessons.length-1}
-  else{M.lessons[i].name=name;M.lessons[i].lines=copy;M.lessons[i].fromTeacher=true}
-  M.picked=i;M.openLesson(i,true);
+  M.openLesson(-1,true,{name:name,lines:copy,fromTeacher:true});
 };
 document.querySelectorAll("[data-to-teacher]").forEach(function(b){
   b.onclick=function(){if(window.__toTeacher)window.__toTeacher()}});

@@ -165,7 +165,7 @@ M.loadLine=function loadLine(line,idx){
   });
 }
 M.cacheAudio=async function cacheAudio(line){
-  try{if(line.bundled||!("caches" in window))return;
+  try{if(line.bundled||!line.id||!("caches" in window))return;
     var c=await caches.open("meerly-audio"),keys=await c.keys(),cap=M.CFG.CACHE_CAP_MB||200;
     if(keys.length>cap/2)await c.delete(keys[0]);
     if(!(await c.match(line.src)))await c.add(line.src);

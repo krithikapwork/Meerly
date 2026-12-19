@@ -14,6 +14,15 @@ M.parseLine=function parseLine(f){var m=f.name.match(/^(\d+)\s*-?\s*(.*?)\.[^.]+
     src:"https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media&key="+M.CFG.DRIVE_API_KEY})}
 M.isMedia=function isMedia(f){return /audio|video/.test(f.mimeType||"")}
 M.byNum=function byNum(a,b){return a.num-b.num}
+/* Student view shows ONLY built-in lines and Drive lines (they
+   carry a Drive id). Anything saved only on this phone is dropped
+   here, lesson and line alike, so it can never leak into what a
+   student sees. */
+M.studentLessons=function studentLessons(lessons){
+  return (lessons||[]).map(function(l){
+    return Object.assign({},l,{lines:(l.lines||[]).filter(function(x){
+      return x.bundled||x.id})});
+  }).filter(function(l){return l.lines.length})};
 M.connect=async function connect(link,origin){
   M.lastLink=link;
   if(origin){M.errOrigin=origin;M.setBackLabel("errBack",M.errOrigin)}
@@ -28,24 +37,25 @@ M.connect=async function connect(link,origin){
     else{
       for(var i=0;i<folders.length;i++){var fs=await M.driveList(folders[i].id);
         found.push({name:folders[i].name,lines:fs.filter(M.isMedia).map(M.parseLine).sort(M.byNum)})}}
-    M.lessons=[M.DEFAULT_LESSON].concat(found.filter(function(l){return l.lines.length}));
+    M.lessons=M.studentLessons([M.DEFAULT_LESSON].concat(found));
     M.offline=false;
     M.renderLessons();
   }catch(e){
-    if(!navigator.onLine){M.offline=true;M.renderLessons()}
+    if(!navigator.onLine){M.offline=true;M.lessons=[M.DEFAULT_LESSON];M.renderLessons()}
     else M.show("folderErrorScreen");
   }
   M.connecting=false;M.refreshButtons();
 }
 /* Student always sees the latest: every entry to student home
-   refetches the Drive folder fresh (no-store). Cache is only the
-   offline fallback when the network fails. */
+   refetches the Drive folder fresh (no-store). No cached list
+   fallback: if latest can't load, built-in only. */
 M.refreshLessons=function refreshLessons(){
   var link=M.lastLink||"";
   try{link=link||localStorage.meerlyFolder||""}catch(e){}
   if(link&&M.CFG.DRIVE_API_KEY&&M.folderId(link)){M.connect(link);return}
-  M.renderLessons()};
+  M.lessons=[M.DEFAULT_LESSON];M.offline=false;M.renderLessons()};
 M.renderLessons=function renderLessons(){
+  M.lessons=M.studentLessons(M.lessons);
   M.stop();M.show("lessonsScreen");
   M.$("offlineBanner").classList.toggle("hidden",!M.offline);
   var list=M.$("lessonList");list.className=M.offline?"err-lessons":"lesson-list";list.innerHTML="";
