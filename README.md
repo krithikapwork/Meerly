@@ -1,2 +1,3 @@
 # Meerly
-Merely, more than just practice. 
+
+More than just practice.
