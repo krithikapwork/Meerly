@@ -106,17 +106,28 @@ M.$("newLessonBtn").onclick=function(){
   }
 };
 M.newLessonType="lines";
+/* Create is ready whenever the name is non-empty — including the
+   auto-filled Lesson N. Defined before any type-button wiring so a
+   stale cached page missing a newer button can never leave Create
+   unwired or stuck disabled. */
+M.paintCreate=function paintCreate(){
+  var btn=M.$("createLessonBtn"),name=M.$("newLessonName");
+  if(btn&&name)btn.disabled=!name.value.trim()};
 M.paintLessonType=function paintLessonType(){
   [["typeLinesBtn","lines"],["typeYoutubeBtn","youtube"],
    ["typeFullBtn","full"]].forEach(function(pair){
+    var el=M.$(pair[0]);if(!el)return;
     var on=M.newLessonType===pair[1];
-    M.$(pair[0]).classList.toggle("is-picked",on);
-    M.$(pair[0]).setAttribute("aria-checked",String(on));
+    el.classList.toggle("is-picked",on);
+    el.setAttribute("aria-checked",String(on));
   });
+  M.paintCreate();
 };
-M.$("typeLinesBtn").onclick=function(){M.newLessonType="lines";M.paintLessonType()};
-M.$("typeYoutubeBtn").onclick=function(){M.newLessonType="youtube";M.paintLessonType()};
-M.$("typeFullBtn").onclick=function(){M.newLessonType="full";M.paintLessonType()};
+[["typeLinesBtn","lines"],["typeYoutubeBtn","youtube"],
+ ["typeFullBtn","full"]].forEach(function(pair){
+  var el=M.$(pair[0]);if(!el)return;
+  el.onclick=function(){M.newLessonType=pair[1];M.paintLessonType()};
+});
 M.createLesson=async function createLesson(){
   var name=M.$("newLessonName").value.trim();if(!name)return;
   var lesson=M.newLessonType==="youtube"
@@ -124,7 +135,8 @@ M.createLesson=async function createLesson(){
     :M.newLessonType==="full"
     ?{name:name,type:"full",lines:[]}
     :{name:name,lines:[]};
-  /* local only: no Drive folder until Push to Drive */
+  /* Local-first + instant: Create never touches Drive (not even in
+     the background) and never waits on it. Orange until Push to Drive. */
   lesson.unsynced=true;
   M.tLessons.unshift(lesson);M.picked=0;M.saveLocal();
   M.$("newLessonName").value="";M.paintCreate();M.$("newLessonRow").hidden=true;
@@ -133,9 +145,9 @@ M.createLesson=async function createLesson(){
   else if(lesson.type==="full")M.openFullEditor(lesson);
   else M.openTeacherLesson(0);
 }
-M.paintCreate=function paintCreate(){M.$("createLessonBtn").disabled=!M.$("newLessonName").value.trim()}
 M.$("newLessonName").addEventListener("input",M.paintCreate);
 M.$("createLessonBtn").onclick=M.createLesson;
+M.paintCreate();
 M.$("newLessonName").addEventListener("keydown",function(e){
   if(e.key==="Enter")M.createLesson()});
 

@@ -712,6 +712,10 @@ body{overflow-x:hidden}
 .fs-source-row{display:flex;gap:10px;margin:12px 0 4px}
 .fs-source-row .ctl-btn{flex:1}
 .fs-wave{position:relative;height:72px;margin:14px 0 8px}
+/* editor playhead: always visible, sweeps with playback */
+.fs-wave .playhead{opacity:1;z-index:4;top:-8px;bottom:-8px;width:4px}
+.fs-wave i.played{background:var(--marigold);opacity:1}
+.yt-line.playing-now{border-color:var(--marigold);background:linear-gradient(150deg,#f7dfba,#f3ddba);box-shadow:0 0 0 3px var(--marigold-soft,rgba(217,164,65,.35))}
 .fs-cut{position:absolute;top:-4px;bottom:-4px;width:18px;margin-left:-9px;
   cursor:ew-resize;touch-action:none;z-index:3}
 .fs-cut::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;

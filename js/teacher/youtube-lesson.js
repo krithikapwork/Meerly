@@ -7,7 +7,7 @@
   var YT = window.MeerlyYouTube;
   var lesson = null, player = null, ready = false, pendingStart = null;
   var previewEnd = null, previewInt = null, saving = false;
-  M.SCREENS.push("tYouTubeScreen");
+  (M.SCREENS=M.SCREENS||[]).push("tYouTubeScreen");
 
   function msg(t) {
     var e = M.$("ytEditError");

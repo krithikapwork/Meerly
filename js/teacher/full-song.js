@@ -6,9 +6,9 @@
 (function (M) {
   var FS = window.MeerlyFullSong;
   var lesson = null, blob = null, levels = [], peaks = [], dur = 0;
-  var lines = [], saving = false, previewInt = null, rec = null,
+  var lines = [], saving = false, previewInt = null, raf = null, rec = null,
       recChunks = [], recStream = null;
-  M.SCREENS.push("tFullScreen");
+  (M.SCREENS=M.SCREENS||[]).push("tFullScreen");
 
   function msg(t) {
     var e = M.$("fsError");
@@ -29,8 +29,9 @@
   function paintWave() {
     var w = M.$("fsWave");
     if (!w) return;
+    var pos = dur && audio() ? audio().currentTime / dur * 100 : 0;
     w.innerHTML = waveBars(peaks.length ? peaks : null) +
-      '<span class="playhead" id="fsPlayhead"></span>' +
+      '<span class="playhead" id="fsPlayhead" style="left:' + pos + '%"></span>' +
       lines.slice(1).map(function (l, i) {
         return '<span class="fs-cut" data-cut="' + i + '" style="left:' +
           (dur ? l.fsStart / dur * 100 : 0) + '%" ' +
@@ -106,12 +107,38 @@
     });
     paint();
   }
+  /* Visible moving cursor: rAF while playing (timeupdate alone is
+     ~4x/sec and jumpy), current line highlighted, bars fill gold. */
+  function paintPos() {
+    var a = audio(); if (!a) return;
+    var t = a.currentTime || 0, frac = dur ? t / dur : 0;
+    var h = M.$("fsPlayhead");
+    if (h) h.style.left = (frac * 100) + "%";
+    var w = M.$("fsWave");
+    if (w) w.querySelectorAll("i").forEach(function (bar, i, all) {
+      bar.classList.toggle("played", (i + .5) / all.length <= frac);
+    });
+    M.$("fsTime").textContent = FS.fmt(t) + " / " + FS.fmt(dur);
+    M.$("fsPlayBtn").textContent = a.paused ? "▶ Play" : "❚❚ Pause";
+    document.querySelectorAll("#fsLines .yt-line").forEach(function (el, i) {
+      el.classList.toggle("playing-now",
+        !a.paused && !!lines[i] && t >= lines[i].fsStart && t < lines[i].fsEnd);
+    });
+  }
+  function startRaf() {
+    cancelAnimationFrame(raf);
+    var loop = function () {
+      paintPos();
+      if (audio() && !audio().paused) raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+  }
   function hear(line) {
     var a = audio();
     clearInterval(previewInt);
     a.playbackRate = +M.$("fsSpeed").value;
     try { a.currentTime = line.fsStart } catch (e) {}
-    a.play();
+    a.play(); startRaf();
     previewInt = setInterval(function () {
       if (a.currentTime >= line.fsEnd - 0.03) {
         clearInterval(previewInt); a.pause();
@@ -211,7 +238,7 @@
     }
   };
   M.stopFullEditor = function () {
-    clearInterval(previewInt);
+    clearInterval(previewInt); cancelAnimationFrame(raf);
     var a = audio(); if (a) a.pause();
     if (rec) { try { rec.stop() } catch (e) {} rec = null; }
     if (recStream) { recStream.getTracks().forEach(function (t) { t.stop() });
@@ -262,15 +289,13 @@
   M.$("fsPlayBtn").onclick = function () {
     var a = audio();
     clearInterval(previewInt);
-    if (a.paused) { a.playbackRate = +M.$("fsSpeed").value; a.play(); }
-    else a.pause();
+    if (a.paused) { a.playbackRate = +M.$("fsSpeed").value; a.play(); startRaf(); }
+    else { a.pause(); paintPos(); }
   };
-  audio().addEventListener("timeupdate", function () {
-    var h = M.$("fsPlayhead"), a = audio();
-    if (h && dur) h.style.left = (a.currentTime / dur * 100) + "%";
-    M.$("fsTime").textContent = FS.fmt(a.currentTime) + " / " + FS.fmt(dur);
-    M.$("fsPlayBtn").textContent = a.paused ? "▶ Play" : "❚❚ Pause";
-  });
+  audio().addEventListener("timeupdate", paintPos);
+  audio().addEventListener("play", startRaf);
+  audio().addEventListener("pause", paintPos);
+  audio().addEventListener("ended", paintPos);
   M.$("tFullBack").onclick = function () {
     M.stopFullEditor();
     M.renderTeacherLessons();
