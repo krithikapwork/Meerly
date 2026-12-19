@@ -32,6 +32,7 @@ M.openAppSettings=function openAppSettings(origin){
   M.$("disconnectDriveBtn").classList.toggle("hidden",!saved);
   M.$("disconnectDriveBtn").textContent="Disconnect";
   M.$("connectedPill").style.display=M.driveConnected?"":"none";
+  if(M.paintFolderCard)M.paintFolderCard();
   M.refreshButtons();
   M.show("appSettingsScreen");
 }
@@ -49,8 +50,11 @@ M.$("changeFolderBtn").onclick=function(){
 /* Disconnect: forget the folder, back to built-in + Connect Drive.
    Two taps (Disconnect -> Disconnect?) so it isn't done by accident. */
 M.disconnectDrive=function disconnectDrive(){
-  try{localStorage.removeItem("meerlyFolder")}catch(e){}
+  try{localStorage.removeItem("meerlyFolder");
+    localStorage.removeItem("meerlyFolderInfo")}catch(e){}
   M.lastLink="";M.driveConnected=false;M.driveMsg="";M.offline=false;
+  M.driveState="";M.driveFolderName="";M.driveLessonCount=null;
+  if(M.paintFolderCard)M.paintFolderCard();
   M.lessons=[M.DEFAULT_LESSON];M.picked=0;
   M.$("folder2").value="";if(M.$("folder"))M.$("folder").value="";
   M.renderLessons();

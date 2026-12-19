@@ -108,6 +108,9 @@ would — on the same practice page, not a separate preview.
 - Cached token (see google-drive.md): valid goes straight to Your
   lessons; expired tries silent refresh first; **Sign out** quiet
   at the bottom clears it. No Home button on Your lessons itself.
+- New lesson auto-name: opening **+ New lesson** pre-fills the
+  next unused "Lesson 1 / 2 / 3…" (like Line 1, Line 2), editable
+  before Create, never a duplicate; both lesson types.
 - Compact sizes (last in CSS cascade, cache-busted): lesson rows
   48px/19px (was 84px/28px base), line rows tighter, record /
   save / control buttons 46-48px (was 54-68px), Google button
