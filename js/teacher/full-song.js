@@ -8,7 +8,7 @@
   var lesson = null, blob = null, levels = [], peaks = [], dur = 0;
   var lines = [], saving = false, previewInt = null, rec = null,
       recChunks = [], recStream = null;
-  M.SCREENS.push("tFullScreen");
+  (M.SCREENS=M.SCREENS||[]).push("tFullScreen");
 
   function msg(t) {
     var e = M.$("fsError");
