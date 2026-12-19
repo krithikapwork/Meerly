@@ -2,12 +2,15 @@
 (function(M){
 /* ---- view switching: teacher link sees both ---- */
 M.toStudent=function toStudent(){
+  if(M.stopYouTubeEditor)M.stopYouTubeEditor();
+  if(window.MeerlyYouTube)window.MeerlyYouTube.stopAll();
   M.stopPlayback();M.discardRecording();
   M.$("teacherView").classList.add("hidden");
   M.$("studentView").classList.remove("hidden");
   if(window.__studentRefresh)window.__studentRefresh();else if(window.__studentHome)window.__studentHome();
 }
 M.toTeacher=function toTeacher(){
+  if(window.MeerlyYouTube)window.MeerlyYouTube.stopAll();
   if(window.__studentStop)window.__studentStop();
   M.$("studentView").classList.add("hidden");
   M.$("teacherView").classList.remove("hidden");

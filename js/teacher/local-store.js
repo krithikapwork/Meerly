@@ -56,7 +56,8 @@ M.loadLocal=function loadLocal(){
     .then(function(data){
       if(!data||!data.length){M.localLoaded=true;return false}
       M.tLessons=data.map(function(l){
-        return{name:l.name,id:l.id||null,bundled:!!l.bundled,
+        return{name:l.name,id:l.id||null,bundled:!!l.bundled,type:l.type||null,
+          youtubeId:l.youtubeId||null,ytFileId:l.ytFileId||null,
           lines:(l.lines||[]).map(function(x){
             var line={caption:x.caption||"",size:x.size||0,dur:x.dur||0,
               name:x.name||"",mimeType:x.mimeType||"",id:x.id||null,

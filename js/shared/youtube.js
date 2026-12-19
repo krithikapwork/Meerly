@@ -54,7 +54,26 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     rates.forEach(function (r) { if (Math.abs(r - v) < Math.abs(best - v)) best = r });
     return best;
   };
-  var apiPromise = null;
+  var apiPromise = null, livePlayers = [];
+  /* Every created player registers here so leaving any YouTube
+     screen can stop ALL of them — editor and practice players
+     are separate and both must go quiet on exit. */
+  YT.stopAll = function () {
+    livePlayers.slice().forEach(function (p) {
+      try { p.pauseVideo() } catch (e) {}
+      try { p.stopVideo() } catch (e) {}
+    });
+  };
+  YT.forget = function (p) {
+    var i = livePlayers.indexOf(p);
+    if (i >= 0) livePlayers.splice(i, 1);
+  };
+  if (typeof document !== "undefined")
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) YT.stopAll();
+    });
+  if (typeof window !== "undefined" && window.addEventListener)
+    window.addEventListener("pagehide", function () { YT.stopAll() });
   YT.loadApi = function () {
     if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
     if (apiPromise) return apiPromise;
@@ -82,9 +101,9 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       return new Promise(function (res) {
         var player = new api.Player(el, {
           videoId: videoId,
-          playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+          playerVars: { playsinline: 1, rel: 0, modestbranding: 1, fs: 1 },
           events: {
-            onReady: function () { res(player) },
+            onReady: function () { livePlayers.push(player); res(player) },
             onError: function (e) {
               if (onError) onError(e && (e.data === 101 || e.data === 150)
                 ? "This video can't play here. Try another video."
@@ -97,6 +116,55 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     });
   };
 
+  /* Expand button for a player box: native fullscreen where the
+     browser allows it (desktop/Android); on iPhone, where a div
+     cannot go fullscreen, an in-page expanded sticky player that
+     stays fully visible while she scrolls to the controls below.
+     Tapping again (or leaving fullscreen) returns cleanly. */
+  YT.wireExpand = function (btnId, boxId) {
+    var btn = document.getElementById(btnId),
+        box = document.getElementById(boxId);
+    if (!btn || !box || btn.dataset.wired) return;
+    btn.dataset.wired = "1";
+    function paint() {
+      var on = box.classList.contains("yt-expanded") ||
+        document.fullscreenElement === box;
+      btn.textContent = on ? "⛶ Smaller" : "⛶ Expand";
+      btn.setAttribute("aria-expanded", String(on));
+    }
+    document.addEventListener("fullscreenchange", paint);
+    btn.onclick = function () {
+      if (document.fullscreenElement === box) {
+        if (document.exitFullscreen) document.exitFullscreen();
+        return;
+      }
+      if (box.classList.contains("yt-expanded")) {
+        box.classList.remove("yt-expanded"); paint(); return;
+      }
+      var req = document.fullscreenEnabled &&
+        (box.requestFullscreen || box.webkitRequestFullscreen);
+      if (req) {
+        try {
+          var p = req.call(box);
+          if (p && p.catch) p.catch(function () {
+            box.classList.add("yt-expanded"); paint();
+          });
+          paint(); return;
+        } catch (e) { /* fall through to in-page expand */ }
+      }
+      box.classList.add("yt-expanded"); paint();
+      try { box.scrollIntoView({ block: "start" }) } catch (e) {}
+    };
+    paint();
+  };
+  YT.unexpand = function (boxId) {
+    var box = document.getElementById(boxId);
+    if (!box) return;
+    box.classList.remove("yt-expanded");
+    if (document.fullscreenElement === box && document.exitFullscreen)
+      document.exitFullscreen();
+  };
+
   /* Attach practice playback to a page namespace M. Only lessons
      with type "youtube" use it; every other lesson keeps the
      existing per-line media playback untouched. hooks:
@@ -104,7 +172,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
        updateCount() (optional) */
   YT.attach = function (M, hooks) {
     var player = null, playerFor = null, ready = false, pendingIdx = null;
-    var timer = null, tickInt = null, curIdx = -1, segEnd = 0, segLen = 0, gen = 0;
+    var timer = null, tickInt = null, curIdx = -1, segEnd = 0, segLen = 0, segStart = 0, gen = 0;
     M.ytBlocked = false;
     function isYt() { return !!(M.current && M.current.type === "youtube") }
     function el(id) { return document.getElementById(id) }
@@ -129,6 +197,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         if (l.cv) l.cv.querySelectorAll("i.played").forEach(function (x) { x.classList.remove("played") });
       });
     }
+    YT.wireExpand("ytExpandBtn", "ytBox");
     M.ytOpen = function (lesson) {
       M.ytStop(true);
       var box = el("ytBox");
@@ -160,8 +229,14 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     };
     M.ytClose = function () {
       M.ytStop(true);
+      YT.unexpand("ytBox");
       var box = el("ytBox"); if (box) box.classList.add("hidden");
-      if (player) { try { player.pauseVideo() } catch (e) {} }
+      if (player) {
+        try { player.pauseVideo() } catch (e) {}
+        try { player.stopVideo() } catch (e) {}
+        try { player.destroy() } catch (e) {}
+        YT.forget(player); player = null; playerFor = null; ready = false;
+      }
     };
     function nextSelected(from) {
       var lines = M.current.lines, n = lines.length;
@@ -200,7 +275,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       var len = Math.max(0.1, line.ytEnd - line.ytStart);
       var a = line.ytStart + (line.start || 0) * len;
       segEnd = line.ytStart + (line.end == null ? 1 : line.end) * len;
-      segLen = Math.max(0.1, segEnd - a);
+      segLen = Math.max(0.1, segEnd - a); segStart = a;
       clearMarks();
       var box = el("lines"); if (box) box.classList.add("has-playing");
       if (line.el) {
@@ -230,7 +305,12 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
           var head = line.cv.querySelector(".playhead");
           if (head) head.style.left = Math.min(100, Math.max(0, frac * 100)) + "%";
         }
-        if (t >= segEnd - 0.05 && Date.now() - startedAt > 300) finish();
+        /* real players seek slowly: stale time from the last
+           segment must not finish this one early (that looped
+           Line 1 in browser testing) */
+        if (t >= segEnd - 0.05 && t >= segStart &&
+            Date.now() - startedAt > Math.max(300, segLen * 600 / speed()))
+          finish();
       }, 100);
     }
     M.ytPlayFrom = function (idx) {
