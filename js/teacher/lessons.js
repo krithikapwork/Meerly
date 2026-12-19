@@ -63,11 +63,22 @@ M.deleteLesson=async function deleteLesson(l){
   M.$("studentView").classList.add("hidden");
   M.renderTeacherLessons();
 };
+/* Auto-name like Line 1, Line 2: next unused Lesson N,
+   pre-filled and editable, never a duplicate name. */
+M.nextLessonName=function nextLessonName(){
+  var used={};
+  M.tLessons.forEach(function(l){used[String(l.name||"").toLowerCase()]=true});
+  for(var n=1;;n++)if(!used["lesson "+n])return"Lesson "+n};
 M.$("newLessonBtn").onclick=function(){
   var row=M.$("newLessonRow"),open=row.hidden;
   row.hidden=!open;
   M.$("newLessonBtn").setAttribute("aria-expanded",String(open));
-  if(open)M.$("newLessonName").focus();
+  if(open){
+    if(!M.$("newLessonName").value.trim())
+      M.$("newLessonName").value=M.nextLessonName();
+    M.paintCreate();
+    M.$("newLessonName").focus();M.$("newLessonName").select();
+  }
 };
 M.newLessonType="lines";
 M.paintLessonType=function paintLessonType(){

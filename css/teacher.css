@@ -695,3 +695,16 @@ body{overflow-x:hidden}
 .mode{min-height:56px;padding:14px 16px}
 .yt-line{padding:8px 10px}
 .rec-orb{width:72px;height:72px}
+
+/* Connected folder row: real name, pill, inline Disconnect */
+.folder-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px}
+.folder-row .folder-name{flex:1 1 auto;min-width:0}
+.folder-row .connected-pill{margin-top:0}
+.disconnect-inline{flex:none;padding:8px 14px;min-height:38px;border-radius:999px;
+  border:1.5px solid var(--line);background:transparent;color:var(--maroon,#6d1220);
+  font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.disconnect-inline.hidden{display:none}
+.folder-detail{margin:10px 2px 0;font-size:14px;color:#8a6d3b}
+.folder-detail:empty{display:none}
+.drive-actions .change-btn{min-height:44px;padding:8px 22px;width:auto}
+.drive-actions .change-btn:disabled{opacity:.45}
