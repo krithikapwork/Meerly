@@ -26,7 +26,7 @@ M.openAppSettings=function openAppSettings(origin){
   var saved="";try{saved=localStorage.meerlyFolder||M.lastLink||""}catch(e){}
   /* Not connected: empty field, paste straight in. Connected: link
      shown editable; tapping selects it so paste replaces it. */
-  M.$("folder2").value=M.driveConnected?saved:"";
+  M.$("folder2").value=saved?M.folderLink(saved):"";
   M.$("folder2").readOnly=false;
   M.$("changeFolderBtn").textContent=M.driveConnected?"Save folder":"Connect";
   M.$("disconnectDriveBtn").classList.toggle("hidden",!saved);

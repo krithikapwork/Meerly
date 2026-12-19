@@ -113,7 +113,7 @@ Meerly Lessons/
   Google Cloud project (confirmed enabled Dec 19, 2026).
 
 ## Sharing and student connect (implemented Dec 19, 2026)
-- Teacher shares the top-level **Meerly Lessons** folder: Anyone with the link → Viewer. Students paste that folder link (gear or Connect Drive) or open a student link carrying `?folder=<id>` to auto-connect. API-key reads only work for anyone-with-link folders; an unshared folder reads as "Can't read this folder" + Retry on home (sharing guidance only inside Drive folder settings, which also shows the real folder name and lessons-found count).
+- Teacher shares the top-level **Meerly Lessons** folder: Anyone with the link → Viewer. Students paste that folder link (gear or Connect Drive) or open a student link carrying `?folder=<id>` to auto-connect. API-key reads only work for anyone-with-link folders; an unshared folder reads as "Can't read this folder" + Retry on home (Drive folder settings show the real folder name, lessons-found count, and the full copyable folder link; no sharing helper text in the app).
 - Push to Drive: any unsynced teacher lesson (orange) shows **Push to Drive** (lessons list and lesson page; disabled signed-out on the list, sign-in prompt from the lesson page). Save itself never writes to Drive. After push, icons become ✓ and student view shows the lesson.
 
 ## Teacher sign-in persistence (Dec 19, 2026)

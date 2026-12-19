@@ -87,7 +87,7 @@ M.openAppSettings=function openAppSettings(from){
   M.$("appBack").setAttribute("aria-label",backLabel);
   M.$("appBack").title=backLabel;
   var saved="";try{saved=localStorage.meerlyFolder||M.lastLink||""}catch(e){}
-  M.$("folder2").value=M.driveConnected?saved:"";
+  M.$("folder2").value=saved?M.folderLink(saved):"";
   M.$("folder2").readOnly=false;
   M.$("changeFolderBtn").textContent=M.driveConnected?"Save folder":"Connect";
   M.$("disconnectDriveBtn").classList.toggle("hidden",!saved);

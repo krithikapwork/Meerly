@@ -3,6 +3,8 @@
 M.folderId=function folderId(s){s=String(s||"").trim();
   var m=s.match(/folders\/([-\w]+)/)||s.match(/[?&](?:folder|id)=([-\w]+)/);
   return m?m[1]:(/^[-\w]{20,}$/.test(s)?s:null)}
+M.folderLink=function folderLink(s){var id=M.folderId(s);
+  return id?"https://drive.google.com/drive/folders/"+id:""}
 M.driveList=function driveList(parent){
   var q=encodeURIComponent("'"+parent+"' in parents and trashed=false");
   var u="https://www.googleapis.com/drive/v3/files?q="+q+
@@ -154,7 +156,7 @@ M.folderDetailText=function folderDetailText(){
   if(M.driveState==="empty")return"This folder is empty";
   if(M.driveState==="no-lessons")return"No lessons in this folder";
   if(M.driveState==="unreadable")
-    return"Can't read this folder. Share: Anyone with link, Viewer.";
+    return"Can't read this folder.";
   if(M.driveState==="network")return"Couldn't connect to Drive";
   if(M.driveLessonCount!=null&&M.driveConnected)
     return M.driveLessonCount+(M.driveLessonCount===1?" lesson":" lessons")+" found";

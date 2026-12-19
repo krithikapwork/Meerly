@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v21/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v22/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -490,7 +490,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v21/);
+  assert.match(sw, /meerly-v22/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -505,7 +505,7 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=11/, "stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=22/, "stylesheet cache-bust");
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=18/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
@@ -971,7 +971,7 @@ test("disconnect Drive + paste field editable first time", () => {
                      "js/teacher-practice/navigation-settings.js"]) {
     const js = read(rel);
     // not connected: empty, directly pasteable; no Change-folder tap first
-    assert.match(js, /folder2"\)\.value=M\.driveConnected\?saved:""/,
+    assert.match(js, /folder2"\)\.value=saved\?M\.folderLink\(saved\):""/,
       rel + " empty field when not connected");
     assert.match(js, /folder2"\)\.readOnly=false/, rel + " field editable");
     assert.doesNotMatch(js, /readOnly=true/, rel + " never read-only");
@@ -1107,8 +1107,8 @@ test("home failure vs empty: short distinct lines, Hare Rama kept", async () => 
   for (const rel of ["index.html", TEACHER_HTML]) {
     const html = read(rel);
     assert.match(html, />Drive folder</, rel + " gear screen titled for what it is");
-    assert.match(html, /Share folder: Anyone with link, Viewer\./,
-      rel + " sharing guidance only in Drive folder settings");
+    assert.doesNotMatch(html, /Share folder|Anyone with link, Viewer/,
+      rel + " no sharing helper text in settings");
     assert.doesNotMatch(html.split('id="lessonsScreen"')[1].split("</section>")[0],
       /Anyone with/, rel + " guidance not on home");
   }
@@ -1162,7 +1162,7 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=18/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v21/, "SW bump");
+  assert.match(read("sw.js"), /meerly-v22/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1223,7 +1223,7 @@ test("folder states distinct: empty / no-lessons / unreadable / network, real na
       M.driveList = async () => []; });
     assert.equal(r.M.driveMsg, "Can't read this folder", rel);
     assert.equal(r.M.driveState, "unreadable", rel);
-    assert.match(r.els.folderDetail.textContent, /Anyone with link, Viewer/, rel);
+    assert.equal(r.els.folderDetail.textContent, "Can't read this folder.", rel);
     assert.equal(r.M.driveConnected, false, rel);
     // network failure distinct
     r = await run(rel, (M) => {
@@ -1810,4 +1810,49 @@ test("youtube end-to-end: save local orange, push marker, student reads it", asy
     "[[7,14],[15,20]]", "lines play from markers");
   assert.equal(M.studentLessons(found).length, 1,
     "Drive youtube lesson survives the student guard");
+});
+
+test("student settings show full Drive link; both real lessons collect", async () => {
+  for (const rel of ["index.html", TEACHER_HTML]) {
+    const html = read(rel);
+    assert.doesNotMatch(html, /Share folder|Anyone with link, Viewer/,
+      rel + " no sharing helper text");
+  }
+  const idx = read("index.html");
+  for (const m of idx.matchAll(/<script src="([^"]+)"/g))
+    assert.match(m[1], /\?v=22$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=22/, "student css versioned");
+  // exact Sudhamayee manifest shape beside an audio lesson
+  const s = { console, setTimeout, navigator: { onLine: true },
+    localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
+  const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [], $: () => null };
+  s.window = { MeerlyStudent: M, addEventListener() {} };
+  vm.runInNewContext(read("js/shared/youtube.js"), s);
+  vm.runInNewContext(read("js/shared/full-song.js"), s);
+  const marker = "Meerly YouTube lesson\n" +
+    "https://www.youtube.com/watch?v=SoeO0lfM2sk\n0:07-0:14\n0:15-0:20\n";
+  s.fetch = async () => ({ ok: true, text: async () => marker });
+  vm.runInNewContext(read("js/student/lessons-drive.js"), s);
+  assert.equal(M.folderLink("17VawiFXBpugvl28tRAvJD_F0DojFTaVG"),
+    "https://drive.google.com/drive/folders/17VawiFXBpugvl28tRAvJD_F0DojFTaVG",
+    "bare folder id shows as full Drive link");
+  assert.equal(M.folderLink("https://drive.google.com/drive/folders/abc12345678901234567890?usp=sharing"),
+    "https://drive.google.com/drive/folders/abc12345678901234567890");
+  const F = "application/vnd.google-apps.folder";
+  const tree = {
+    root: [{ id: "pra", name: "Prahlada Stuti - Pg 20", mimeType: F },
+           { id: "sud", name: "Sudhamayee", mimeType: F }],
+    pra: [{ id: "a1", name: "001.wav", mimeType: "audio/wav" },
+          { id: "a2", name: "002.wav", mimeType: "audio/wav" },
+          { id: "a3", name: "003.wav", mimeType: "audio/wav" }],
+    sud: [{ id: "yt1", name: "000 - youtube.txt", mimeType: "text/plain" }],
+  };
+  M.driveList = async (id) => tree[id] || [];
+  const found = await M.collectLessons(tree.root, 0, { failed: false });
+  assert.equal(JSON.stringify(found.map((l) => l.name)),
+    JSON.stringify(["Prahlada Stuti - Pg 20", "Sudhamayee"]),
+    "both lessons show");
+  assert.equal(found[1].type, "youtube");
+  assert.equal(found[1].lines.length, 2);
+  assert.equal(M.studentLessons(found).length, 2);
 });
