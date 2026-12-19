@@ -14,7 +14,7 @@ controls — and none of that code is even shipped on this page.
 1. **First launch** — Mirabai medallion, "Where are your lessons?",
    a link field (placeholder `drive.google.com/…`), **Paste**,
    **Connect** (disabled until the field has text). In the teacher
-   link only, "Switch to teacher view" at the bottom.
+   link only, one top row: "Student view" left, "Switch to teacher view" right.
 2. **Lessons** (home) — Mirabai + Meerly + tagline, "Lessons", gear
    icon (app settings), the lesson list (name + chevron), built-in
    Hare Rama first, Drive lessons after it. Offline banner when
