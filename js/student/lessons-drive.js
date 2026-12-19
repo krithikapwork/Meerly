@@ -6,8 +6,8 @@ M.folderId=function folderId(s){s=String(s||"").trim();
 M.driveList=function driveList(parent){
   var q=encodeURIComponent("'"+parent+"' in parents and trashed=false");
   var u="https://www.googleapis.com/drive/v3/files?q="+q+
-    "&fields=files(id,name,mimeType,size)&orderBy=name&pageSize=1000&key="+M.CFG.DRIVE_API_KEY;
-  return fetch(u,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("folder");return r.json()})
+    "&fields=files(id,name,mimeType,size)&orderBy=name&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&key="+M.CFG.DRIVE_API_KEY;
+  return fetch(u,{cache:"no-store"}).then(function(r){if(!r.ok){var e=new Error("folder");e.status=r.status;throw e}return r.json()})
     .then(function(j){return j.files||[]})}
 M.parseLine=function parseLine(f){var m=f.name.match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
   return Object.assign({},f,{num:m?+m[1]:999,caption:m?m[2]:"",
@@ -45,13 +45,20 @@ M.studentLessons=function studentLessons(lessons){
     return Object.assign({},l,{lines:(l.lines||[]).filter(function(x){
       return x.bundled||x.id})});
   }).filter(function(l){return l.lines.length})};
+M.driveConnected=false;M.driveMsg="";
+M.paintDriveHome=function paintDriveHome(){
+  var saved="";try{saved=localStorage.meerlyFolder||""}catch(e){}
+  var btn=M.$("connectDriveBtn"),msg=M.$("driveMsg");
+  if(btn)btn.classList.toggle("hidden",!!(M.driveConnected&&!M.driveMsg));
+  if(msg){msg.textContent=M.driveMsg||"";msg.classList.toggle("hidden",!M.driveMsg)}
+  var act=M.$("driveActions");if(act)act.classList.toggle("hidden",!M.driveMsg);
+};
 M.connect=async function connect(link,origin){
   M.lastLink=link;
   if(origin){M.errOrigin=origin;M.setBackLabel("errBack",M.errOrigin)}
   if(!M.folderId(link)||!M.CFG.DRIVE_API_KEY){var et=document.querySelector("#folderErrorScreen .err-title");if(et)et.innerHTML=M.CFG.DRIVE_API_KEY?"Can't open<br>this folder":"Drive isn't<br>connected yet";M.show("folderErrorScreen");return}
   M.connecting=true;M.refreshButtons();
   try{
-    try{localStorage.meerlyFolder=link}catch(e){}
     var top=await M.driveList(M.folderId(link)),
         folders=top.filter(function(f){return f.mimeType.indexOf("folder")>=0}),found=[];
     if(!folders.length)
@@ -59,12 +66,17 @@ M.connect=async function connect(link,origin){
     else{
       for(var i=0;i<folders.length;i++){var fs=await M.driveList(folders[i].id);
         found.push(await M.lessonFromFiles(folders[i].name,fs))}}
+    try{localStorage.meerlyFolder=link}catch(e){}
+    M.driveConnected=true;
     M.lessons=M.studentLessons([M.DEFAULT_LESSON].concat(found));
+    M.driveMsg=M.lessons.length>1?"":"No lessons in this folder yet. In Drive, share Meerly Lessons: Anyone with the link, Viewer.";
     M.offline=false;
     M.renderLessons();
   }catch(e){
+    M.driveConnected=false;
     if(!navigator.onLine){M.offline=true;M.lessons=[M.DEFAULT_LESSON];M.renderLessons()}
-    else M.show("folderErrorScreen");
+    else{M.driveMsg="Can't read lessons from Drive. In Drive, share Meerly Lessons: Anyone with the link, Viewer.";
+      M.lessons=[M.DEFAULT_LESSON];M.renderLessons()}
   }
   M.connecting=false;M.refreshButtons();
 }
@@ -79,7 +91,7 @@ M.refreshLessons=function refreshLessons(){
 M.renderLessons=function renderLessons(){
   M.lessons=M.studentLessons(M.lessons);
   M.stop();if(M.ytClose)M.ytClose();M.show("lessonsScreen");
-  M.$("offlineBanner").classList.toggle("hidden",!M.offline);
+  M.$("offlineBanner").classList.toggle("hidden",!M.offline);M.paintDriveHome();
   var list=M.$("lessonList");list.className=M.offline?"err-lessons":"lesson-list";list.innerHTML="";
   M.lessons.forEach(function(l,i){
     var b=document.createElement("button");

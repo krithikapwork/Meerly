@@ -1,0 +1,81 @@
+# Playback
+
+**Status: Implemented** (student page and teacher practice page;
+YouTube lessons share the same controls — see
+[youtube lessons](youtube-lessons.md)).
+
+## Purpose
+
+Practise a chosen set of lines, or chosen portions of lines, on a
+loop, at a chosen speed, with time to repeat after the teacher.
+
+## The practice page (exact labels)
+
+- Lesson title, back arrow, selected count (e.g. "2 of 2 selected"
+  style count), **Select all**, **Clear all**, **Clear portions**
+  (small; clears every portion back to whole lines without changing
+  which lines are selected).
+- Each line: tick when selected, "Line N", caption underneath when
+  present (read-only), duration, a 34-bar waveform with playhead
+  and trim handles, and a badge that reads "Playing", "Again", or
+  "Your turn". The playing line glows and scrolls into view; other
+  lines dim; only the playing line's long caption scrolls.
+- Bottom bar: **Play** (reads "Playing" while playing), **Stop**,
+  **Settings**. Play is disabled while playing or when nothing is
+  selected; Stop is disabled when idle.
+
+## Behaviour rules (do not lose these)
+
+- Everything selected by default. Tap a line to deselect/reselect;
+  deselected lines are skipped. Select only Line 2 → only Line 2
+  plays.
+- **Play plays all selected lines in order**, auto-advancing with no
+  extra tap, and **always loops** back to the first selected line.
+- **Portions:** drag on a line's waveform to select part of it (or
+  drag the handles). Only that portion plays, then the next selected
+  line. Bars outside the portion never yellow during playback.
+  A too-small drag resets the line to whole. **Clear portions**
+  resets all portions at once.
+- **Long-press** a line (~550ms hold; moving cancels, so scrolling
+  and trimming are untouched): gold fill grows along the line with a
+  "▶ Play from here" badge while holding; playback starts from that
+  line, continues through the selected lines, and loops around.
+  If iOS refuses the timer-fired start, the release (a fresh
+  gesture) starts it.
+- **Modes:** "Practice along" (no pause), "Repeat after teacher"
+  (one line-length pause, badge "Your turn"), "Repeat twice" (two
+  line-length pauses; the line plays again with badge "Again").
+  Pause length is fixed by mode — no pause slider. Looping applies
+  in every mode.
+- **Speed:** slider 0.25×–2×, step 0.05, default 1×, applies live
+  and persists across reload. YouTube snaps to the player's own
+  rates (0.25/0.5/0.75/1/1.25/1.5/1.75/2).
+- Deselecting the currently playing line skips to the next selected
+  line. Clear all stops playback.
+- A line that fails to load shows "This line couldn't load" with
+  **Retry**, is deselected, and doesn't break the loop. Waveform
+  failure alone never blocks playback.
+
+## iOS playback mechanism (why it is built this way)
+
+- Each line has **its own media element**, created with its `src`
+  when the lesson opens and **primed inside the Play tap** (played
+  and paused the moment playback really begins, so no sound
+  escapes). Advancing is just `play()` on an already-primed element.
+- **Never swap `src` on a shared element** — iPhone refuses playback
+  outside a tap after the first line (this failed on a real iPhone:
+  "Nope not playing the second line").
+- A line counts as primed only once the start is confirmed; a
+  refused prime is retried on the next tap. Stale "ended" state is
+  gated per segment so repeat plays don't flash without playing.
+- Realtime WebAudio is not used for playback (it can be silenced
+  where a media element is not); it is used only for waveform peaks
+  and the record-screen analyser.
+
+## Acceptance checks
+
+- 1→2 auto-advance, loop, Stop→Play again, deselect skip,
+  portion-only playback, long-press from Line 2, modes + pauses,
+  speed default 1× — on both pages, and after recording a new line.
+- Audible iPhone playback can only be confirmed on the device;
+  automated checks cover wiring and state, not sound.

@@ -645,3 +645,27 @@ button:disabled{cursor:not-allowed}
   border-radius:99px;border:1.5px solid rgba(193,39,45,.4);
   background:rgba(193,39,45,.08);font:inherit;font-weight:600;color:#a11}
 body{overflow-x:hidden}
+
+/* test mode: quiet toggle at the bottom of Your lessons; the bar in
+   student view is clear, so a preview is never mistaken for what
+   real students see */
+.test-mode-btn{align-self:center;margin-top:2px}
+.test-mode-btn[aria-pressed="true"]{color:var(--maroon-deep);font-weight:700}
+.test-mode-bar{width:100%;text-align:center;padding:4px 12px;margin-top:4px;
+  color:#fffaf0;background:var(--maroon-deep);border-radius:999px;
+  font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
+  background:#1c0d10;padding:8px 0 10px;text-align:center}
+.yt-box.yt-expanded .yt-host{border-radius:0;border:none}
+.yt-box:fullscreen{background:#000;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;width:100%}
+.yt-box:fullscreen .yt-host{width:100%;max-height:calc(100dvh - 64px)}
+body{overflow-x:hidden}
+
+.connect-drive-btn{margin:22px auto 0;display:block;padding:13px 26px;border-radius:999px;border:1px solid var(--maroon,#6d1220);background:var(--maroon,#6d1220);color:#fff8ea;font:inherit;font-weight:600;cursor:pointer}
+.connect-drive-btn.hidden,.drive-msg.hidden{display:none}
+.drive-msg{margin:18px 4px 0;text-align:center;line-height:1.45;color:var(--alert,#8a2b2b)}
+.save-drive-btn{flex:none;padding:8px 12px;border-radius:999px;border:1px solid var(--maroon,#6d1220);background:transparent;color:var(--maroon,#6d1220);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.save-drive-btn:disabled{opacity:.45}
+
+.drive-actions{display:flex;gap:12px;justify-content:center;margin-top:14px}
+.drive-actions.hidden{display:none}

@@ -1,0 +1,88 @@
+# Teacher view
+
+**Status: Implemented.** Teacher link only. The teacher sees both the
+student pages and the teacher pages; students never see any of this.
+
+## Purpose
+
+Record and organise lessons, then listen to them exactly as a student
+would — on the same practice page, not a separate preview.
+
+## Screens and exact labels
+
+1. **Teacher sign-in** — quiet "Teacher view" label, home icon,
+   Mirabai, Meerly + tagline, "Teacher", **Sign in with Google**.
+   While Google keys are not configured, a quiet **Continue** button
+   also opens the teacher pages (recording then stays on the phone);
+   once a client ID is set, sign-in is the only way in.
+   "Switch to student view" at the bottom.
+2. **Your lessons** — "Teacher view" label, home icon, Mirabai +
+   Meerly + tagline, "Your lessons", **+ New lesson**, the lesson
+   list (each row: name, saved-state icon, chevron; a 🗑 delete
+   button on non-built-in lessons with inline confirm
+   "Delete <name>?" **Delete** / **Keep**). Below the lessons, at
+   the very bottom in this order: Drive status line, saved-state
+   legend, storage banner/meter, **Test mode: Off/On**,
+   **Switch to student view**.
+3. **New lesson form** (expands under + New lesson) — name input
+   full-width on its own row (placeholder "Lesson name"), lesson
+   type row **Line by line** / **YouTube video** (radio choice,
+   one type per lesson), **Create** full-width below, disabled
+   until a name is typed. Enter also creates. The form must stay
+   usable at 390px and narrower — the name field never squeezes.
+4. **Inside a lesson** — the student practice page itself, plus:
+   "Teacher view" label, per-line saved-state icon, drag grip,
+   pencil (edit) and trash (delete, inline confirm) on her own
+   lines only, **Record Line N** (or **Add line** for YouTube),
+   **Save to Drive** when order changed, "Switch to student view",
+   legend at the bottom. Built-in lines have no grip/edit/delete.
+5. **Record** — see [line-by-line lessons](line-by-line-lessons.md).
+6. **YouTube editor** — see [youtube lessons](youtube-lessons.md).
+
+## Behaviour rules
+
+- Sign-in → all lessons first. Tapping a lesson opens it on the
+  practice page; Drive lines are fetched with her sign-in first so
+  they can play.
+- Switching teacher ↔ student view repeatedly loses no state (current
+  lesson, lessons, entered/sign-in state all preserved) and stops
+  any playback, including YouTube.
+- **Saved-state icons**, tiny and inline per lesson and per line:
+  🔒 built-in · ✓ drive · orange ● phone only · red ● not saved.
+  A lesson takes the "least saved" state of its lines (mixed lesson
+  with a phone line shows orange; any not-saved line shows red).
+  Legend at the very bottom of lessons, practice, record, and
+  YouTube editor screens. No per-line explanatory text.
+- **Drive status line** (plain words): "Drive isn't connected yet"
+  (no client ID), "Not signed in to Drive — new lessons stay on this
+  phone", or "Connected to Drive".
+- **Storage meter**: "Storage — <used> of 2 GB", MB when small
+  (starter reads ~0.4 MB), bar warns at 80% ("Storage almost full")
+  and blocks recording at the 2 GB cap ("Storage full — recording
+  paused"; YouTube lessons exempt). Used bytes count bundled + local
+  + Drive line sizes.
+- **Reorder**: drag a line's grip (or arrow keys on it); lines
+  renumber in the app immediately. Nothing is written to Drive on
+  the move; **Save to Drive** then renames files to `001, 002, …`
+  (or rewrites the YouTube marker file). Saving without sign-in
+  prompts sign-in ("Sign in to save to Drive.").
+- **Delete lesson**: trash in the list or in the YouTube editor,
+  inline confirm, built-in never deletable. The Drive folder is
+  deleted too when signed in; the phone copy always goes; deletion
+  survives reload.
+- **Delete line**: trash on the line, inline confirm; Drive file
+  deleted when signed in; remaining lines renumber.
+- Lessons, recordings, deletes, and reorders persist on the phone
+  (IndexedDB) across reload, with a plain warning if saving fails:
+  "Couldn't save on this phone. Keep this page open."
+
+## Acceptance checks
+
+- View switches at the bottom as actions; quiet "Teacher view" info
+  label at top; Drive status/legend/storage below the lessons.
+- Switching ×5 with no state loss; icons + legend correct per state.
+- Built-in Hare Rama always whole (2 lines) in teacher view; a
+  stored snapshot can never drop its lines.
+
+## Save to Drive anytime (implemented Dec 19, 2026)
+- See google-drive.md: phone/not-saved lessons can be pushed to Drive at any time when signed in, not only at record time.

@@ -6,8 +6,8 @@ M.folderId=function folderId(s){s=String(s||"").trim();
 M.driveList=function driveList(parent){
   var q=encodeURIComponent("'"+parent+"' in parents and trashed=false");
   var u="https://www.googleapis.com/drive/v3/files?q="+q+
-    "&fields=files(id,name,mimeType,size)&orderBy=name&pageSize=1000&key="+M.CFG.DRIVE_API_KEY;
-  return fetch(u,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("folder");return r.json()})
+    "&fields=files(id,name,mimeType,size)&orderBy=name&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&key="+M.CFG.DRIVE_API_KEY;
+  return fetch(u,{cache:"no-store"}).then(function(r){if(!r.ok){var e=new Error("folder");e.status=r.status;throw e}return r.json()})
     .then(function(j){return j.files||[]})}
 M.parseLine=function parseLine(f){var m=f.name.match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
   return Object.assign({},f,{num:m?+m[1]:999,caption:m?m[2]:"",
@@ -45,7 +45,57 @@ M.studentLessons=function studentLessons(lessons){
     return Object.assign({},l,{lines:(l.lines||[]).filter(function(x){
       return x.bundled||x.id})});
   }).filter(function(l){return l.lines.length})};
+/* Teacher test mode (teacher link only; hooks absent = off):
+   while it is on, the student view also shows the lessons on
+   this phone, as a student would practice them. The local copy
+   wins over a same-named Drive/built-in lesson, so lines just
+   recorded — including into Hare Rama — are in the preview.
+   Copies only: practice never edits the teacher's lessons. */
+M.testModeOn=function testModeOn(){
+  return !!(window.__meerlyTestMode&&window.__meerlyTestMode())};
+M.localLessonCopy=function localLessonCopy(l){
+  var lines=(l.lines||[]).map(function(x,i){
+    var src=x.src||null;
+    if(!src&&x.id&&l.type!=="youtube"&&M.CFG.DRIVE_API_KEY)
+      src="https://www.googleapis.com/drive/v3/files/"+x.id+
+        "?alt=media&key="+M.CFG.DRIVE_API_KEY;
+    return{num:i+1,caption:x.caption||"",src:src,
+      mimeType:x.mimeType||"",dur:x.dur||0,bundled:!!x.bundled,
+      id:x.id||null,name:x.name||"",size:x.size||0,
+      ytStart:x.ytStart,ytEnd:x.ytEnd,ytDrive:!!x.ytDrive};
+  }).filter(function(x){
+    return l.type==="youtube"?(x.ytEnd!=null&&x.ytEnd>x.ytStart):!!x.src});
+  if(!lines.length)return null;
+  if(l.type==="youtube"&&!l.youtubeId)return null;
+  return{name:l.name,type:l.type||null,
+    youtubeId:l.youtubeId||null,lines:lines};
+};
+M.withLocalLessons=function withLocalLessons(lessons){
+  var out=M.studentLessons(lessons);
+  if(!M.testModeOn()||!window.__meerlyLocalLessons)return out;
+  (window.__meerlyLocalLessons()||[]).forEach(function(l){
+    var copy=M.localLessonCopy(l);if(!copy)return;
+    var at=-1;
+    out.forEach(function(o,i){
+      if(at<0&&o.name.toLowerCase()===copy.name.toLowerCase())at=i});
+    if(at>=0)out[at]=copy;else out.push(copy);
+  });
+  return out;
+};
+M.paintTestModeBar=function paintTestModeBar(){
+  var on=M.testModeOn()&&!M.teacherMode;
+  ["testModeBar","testModePracticeBar"].forEach(function(id){
+    var el=M.$(id);if(el)el.classList.toggle("hidden",!on)});
+};
 M.connecting=false;
+M.driveConnected=false;M.driveMsg="";
+M.paintDriveHome=function paintDriveHome(){
+  var saved="";try{saved=localStorage.meerlyFolder||""}catch(e){}
+  var btn=M.$("connectDriveBtn"),msg=M.$("driveMsg");
+  if(btn)btn.classList.toggle("hidden",!!(M.driveConnected&&!M.driveMsg));
+  if(msg){msg.textContent=M.driveMsg||"";msg.classList.toggle("hidden",!M.driveMsg)}
+  var act=M.$("driveActions");if(act)act.classList.toggle("hidden",!M.driveMsg);
+};
 M.connect=async function connect(link){
   M.lastLink=link;M.connecting=true;M.paintConnect();
   M.$("connectBtn").textContent="Connecting…";
@@ -53,7 +103,6 @@ M.connect=async function connect(link){
   try{
   if(!M.folderId(link)||!M.CFG.DRIVE_API_KEY){var et=document.querySelector("#folderErrorScreen .err-title");if(et)et.innerHTML=M.CFG.DRIVE_API_KEY?"Can't open<br>this folder":"Drive isn't<br>connected yet";M.show("folderErrorScreen");return}
   try{
-    try{localStorage.meerlyFolder=link}catch(e){}
     var top=await M.driveList(M.folderId(link)),
         folders=top.filter(function(f){return f.mimeType.indexOf("folder")>=0}),found=[];
     if(!folders.length)
@@ -61,12 +110,17 @@ M.connect=async function connect(link){
     else{
       for(var i=0;i<folders.length;i++){var fs=await M.driveList(folders[i].id);
         found.push(await M.lessonFromFiles(folders[i].name,fs))}}
+    try{localStorage.meerlyFolder=link}catch(e){}
+    M.driveConnected=true;
     M.lessons=M.studentLessons([M.DEFAULT_LESSON].concat(found));
+    M.driveMsg=M.lessons.length>1?"":"No lessons in this folder yet. In Drive, share Meerly Lessons: Anyone with the link, Viewer.";
     M.offline=false;
     M.renderLessons();
   }catch(e){
+    M.driveConnected=false;
     if(!navigator.onLine){M.offline=true;M.lessons=[M.DEFAULT_LESSON];M.renderLessons()}
-    else M.show("folderErrorScreen");
+    else{M.driveMsg="Can't read lessons from Drive. In Drive, share Meerly Lessons: Anyone with the link, Viewer.";
+      M.lessons=[M.DEFAULT_LESSON];M.renderLessons()}
   }
   }finally{
     M.connecting=false;M.$("connectBtn").textContent="Connect";M.paintConnect();
@@ -83,10 +137,11 @@ M.refreshLessons=function refreshLessons(){
   if(link&&M.CFG.DRIVE_API_KEY&&M.folderId(link)){M.connect(link);return}
   M.lessons=[M.DEFAULT_LESSON];M.offline=false;M.renderLessons()};
 M.renderLessons=function renderLessons(){
-  M.lessons=M.studentLessons(M.lessons);
+  M.lessons=M.withLocalLessons(M.lessons);
   M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");
+  M.paintTestModeBar();
   M.show("lessonsScreen");
-  M.$("offlineBanner").classList.toggle("hidden",!M.offline);
+  M.$("offlineBanner").classList.toggle("hidden",!M.offline);M.paintDriveHome();
   document.querySelector("#lessonsScreen .view-switch").classList.toggle("hidden",M.offline);
   var list=M.$("lessonList");list.className=M.offline?"err-lessons":"lesson-list";list.innerHTML="";
   M.lessons.forEach(function(l,i){

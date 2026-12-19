@@ -13,6 +13,19 @@ M.renderTeacherLessons=function renderTeacherLessons(){
     b.innerHTML='<span class="lesson-main"><span class="name">'+esc(l.name)+'</span>'+M.stateIcon(M.lessonState(l))+'</span>'+CHEV;
     b.onclick=function(){M.picked=i;M.openTeacherLesson(i)};
     row.appendChild(b);
+    if(M.lessonNeedsDrive&&M.lessonNeedsDrive(l)){
+      var sv=document.createElement("button");
+      sv.className="save-drive-btn";sv.type="button";sv.textContent="Save to Drive";
+      sv.disabled=!M.token||M.savingToDrive;
+      sv.title=M.token?"Save this lesson to Drive":"Sign in to save to Drive";
+      sv.onclick=async function(){
+        sv.disabled=true;sv.textContent="Saving…";
+        try{await M.saveLessonToDrive(l)}catch(e){
+          var ds=M.$("tDriveStatus");if(ds)ds.textContent="Couldn't save to Drive. Try again.";}
+        M.renderTeacherLessons();
+      };
+      row.appendChild(sv);
+    }
     if(!l.bundled){
       var del=document.createElement("button");
       del.className="lesson-delete-btn";del.type="button";

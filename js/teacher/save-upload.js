@@ -38,6 +38,45 @@ M.uploadLine=async function uploadLine(lesson,file,name){
   if(!r.ok)throw new Error("upload");
   return await r.json();
 }
+
+/* Save to Drive anytime: a lesson saved locally first (phone /
+   not-saved lines, incl. recorded before sign-in) can be pushed
+   to Drive whenever she is signed in. */
+M.lessonNeedsDrive=function lessonNeedsDrive(l){
+  if(!l||l.bundled)return false;
+  if(l.type==="youtube")return !!(l.youtubeId&&l.lines.length&&
+    (!l.ytFileId||l.lines.some(function(x){return !x.ytDrive})));
+  return !l.id||l.lines.some(function(x){return !x.bundled&&!x.id});
+};
+M.savingToDrive=false;
+M.saveLessonToDrive=async function saveLessonToDrive(l){
+  if(!l||M.savingToDrive)return false;
+  if(!M.token){M.show("tSigninScreen");M.signinMsg("Sign in to save to Drive.");return false}
+  M.savingToDrive=true;
+  try{
+    await M.saveLocal(); /* local first, then push */
+    if(l.type==="youtube"){await M.saveYouTubeToDrive(l)}
+    else{
+      if(!l.id&&!l.lines.length){
+        if(!M.rootId)await M.loadDriveLessons();
+        var ex=M.tLessons.filter(function(x){return x!==l&&x.id&&x.name.toLowerCase()===l.name.toLowerCase()})[0];
+        if(ex)l.id=ex.id;else{var f=await M.createFolder(l.name,M.rootId);l.id=f.id}
+      }
+      for(var i=0;i<l.lines.length;i++){
+        var x=l.lines[i];x.num=i+1;
+        if(x.bundled||x.id)continue;
+        if(!x.blob)throw new Error("missing audio");
+        var name=String(i+1).padStart(3,"0")+(x.caption?" - "+x.caption:"")+".wav";
+        var up=await M.uploadLine(l,x.blob,name);
+        x.id=up.id;x.name=name;if(up.size)x.size=+up.size;x.unsaved=false;
+      }
+      if(M.renumberFiles)await M.renumberFiles(l);
+    }
+    if(M.dirtyLesson===l)M.dirtyLesson=null;
+    await M.saveLocal();
+    return true;
+  }finally{M.savingToDrive=false}
+};
 M.$("saveBtn").onclick=async function(){
   if(!M.blob||M.saving)return;
   M.stopPlayback();
