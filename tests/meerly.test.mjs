@@ -488,7 +488,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v38/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v39/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -506,8 +506,10 @@ test("explicit Teacher view top bar on teacher screens, student switch kept", ()
   assert.equal((html.match(/class="teacher-view-bar[^"]*"[^>]*>Teacher view</g) || []).length, 6,
     "sign-in, Your lessons, record, teacher lesson practice, YouTube editor");
   assert.doesNotMatch(html, /teacher-pill/, "old pill replaced by top bar");
-  assert.match(html, /id="studentViewBtn"[^>]*>Switch to student view</, "bottom switch is an action");
-  assert.match(read("css/teacher.css"), /\.teacher-view-bar\{position:absolute;top:1px;right:10px[^}]*text-align:right/, "teacher label quiet top-right corner, not centered");
+  assert.match(html, /id="studentViewBtn"[^>]*>Switch to student view</, "switch is an action");
+  assert.match(read("css/teacher.css"), /\.view-row\{display:flex;align-items:center;justify-content:space-between/, "one straight top row, label left / switch right");
+  assert.match(read("css/teacher.css"), /\.view-row \.teacher-view-bar\{position:static;[^}]*text-align:left/, "label in-flow at the left, never absolute");
+  assert.doesNotMatch(read("css/teacher.css"), /\.teacher-view-bar\{position:absolute/, "no absolute corner stack to overlap");
   assert.doesNotMatch(read("css/teacher.css"), /\.teacher-view-bar\{[^}]*background:var\(--btn\)/);
   assert.match(read("css/teacher.css"), /\.view-switch\{[^}]*background:none[^}]*color:var\(--ink-dim\)/, "teacher switch = student switch style");
   assert.match(read("js/teacher-practice/lesson-lines.js"), /teacherViewBar.*toggle\("hidden",!M\.teacherMode\)/);
@@ -596,7 +598,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v38/);
+  assert.match(sw, /meerly-v39/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -611,7 +613,7 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=38/, "stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=39/, "stylesheet cache-bust");
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=28/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
@@ -636,14 +638,14 @@ test("built-in lines render whole, controls only on own lines", () => {
   assert.doesNotMatch(html, /state-legend/, "legend removed");
 });
 
-test("view switches pinned top as actions; teacher info at top; drive/storage below lessons", () => {
+test("view row: label left, switch right, one straight line; drive/storage below lessons", () => {
   const html = read(TEACHER_HTML);
   // student home: no Teacher button in header, switch below lessons
   assert.doesNotMatch(html, /data-to-teacher>Teacher</, "no bare Teacher label");
   assert.equal((html.match(/data-to-teacher>Switch to teacher view</g) || []).length, 2,
     "first launch + lessons home");
-  assert.ok(html.indexOf('id="lessonList"') < html.indexOf("Switch to teacher view", html.indexOf('id="lessonsScreen"')),
-    "switch below lesson list, not header");
+  assert.ok(html.indexOf("Switch to teacher view", html.indexOf('id="lessonsScreen"')) < html.indexOf('id="lessonList"'),
+    "switch in the top view row, above the lesson list");
   assert.ok(html.indexOf('id="gearBtn"') < html.indexOf('id="lessonList"'), "gear stays in header");
   // teacher: quiet info top, action bottom on lessons/sign-in/practice
   assert.equal((html.match(/>Switch to student view</g) || []).length, 6, "switch on every teacher screen incl editors");
@@ -653,9 +655,10 @@ test("view switches pinned top as actions; teacher info at top; drive/storage be
   const i = (s) => html.indexOf(s, html.indexOf('id="tLessonsScreen"'));
   assert.ok(i('id="teacherLessonList"') < i('id="tDriveStatus"'), "drive below lessons");
   assert.ok(i('id="tDriveStatus"') < i('id="tStorageValue"'), "storage below drive");
-  assert.ok(i('id="tStorageValue"') < i('id="studentViewBtn"'), "switch last");
-  assert.match(read("css/teacher.css"), /\.view-switch-bottom,\.student-view-btn\{position:absolute;top:15px;right:2px/, "switch quiet top-right under label");
-  assert.match(read("css/teacher.css"), /section\.screen\{padding-top:40px\}/, "corner strip reserved, headers never under it");
+  assert.ok(i('id="studentViewBtn"') < i('id="teacherLessonList"'), "switch in the top view row");
+  assert.match(read("css/teacher.css"), /\.view-row\{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px/, "row reserves its strip in flow; headers sit below it");
+  assert.match(read("css/teacher.css"), /\.view-switch-bottom,\.student-view-btn\{position:static;[^}]*white-space:nowrap/, "switch in-flow at the right, never absolute, never wraps onto the label");
+  assert.doesNotMatch(read("css/teacher.css"), /\.view-switch-bottom,\.student-view-btn\{position:absolute/, "no absolute stacking that can overlap");
   assert.doesNotMatch(read("index.html"), /Switch to teacher view|Switch to student view/,
     "student link has no teacher switch");
   assert.doesNotMatch(html, /state-legend/, "legend removed Dec 19 layout");
@@ -1019,9 +1022,9 @@ test("teacher test mode: preview phone lessons, off/reload = real student view",
   // UI: toggle at the bottom of Your lessons, clear bar in student view
   const html = read(TEACHER_HTML);
   assert.match(html, /id="testModeBtn"[^>]*aria-pressed="false">Test mode: Off</);
-  assert.ok(html.indexOf('id="testModeBtn"') <
-            html.indexOf('id="studentViewBtn"'),
-    "toggle sits by Switch to student view");
+  assert.ok(html.indexOf('id="studentViewBtn"') <
+            html.indexOf('id="testModeBtn"'),
+    "switch in the top view row; test-mode toggle stays at the bottom");
   assert.match(html, /id="testModeBar"[^>]*>Test mode</);
   assert.match(html, /id="testModePracticeBar"[^>]*>Test mode</);
   assert.match(read("js/teacher-practice/lessons-drive.js"),
@@ -1156,7 +1159,7 @@ test("teacher Your lessons: compact list first, quiet things at bottom", () => {
   const at = (id) => html.indexOf(`id="${id}"`);
   assert.ok(at("teacherLessonList") > -1);
   for (const id of ["newLessonBtn","tDriveStatus","tStorageBanner",
-                    "tStorageValue","testModeBtn","studentViewBtn"])
+                    "tStorageValue","testModeBtn"])
     assert.ok(at("teacherLessonList") < at(id),
       `lessons list before ${id} in DOM`);
   assert.doesNotMatch(html, /state-legend/, "legend removed");
@@ -1284,7 +1287,7 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=28/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v38/, "SW bump");
+  assert.match(read("sw.js"), /meerly-v39/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1996,8 +1999,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=38$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=38/, "student css versioned");
+    assert.match(m[1], /\?v=39$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=39/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -2357,7 +2360,7 @@ test("playback failures surface on every path, no silent skip", () => {
       f + " no extra cache download per line");
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
-  assert.match(read("sw.js"), /meerly-v38/);
+  assert.match(read("sw.js"), /meerly-v39/);
 });
 
 test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
@@ -2407,7 +2410,7 @@ test("line delete is immediate with Undo, no inline confirm", () => {
 });
 
 test("build stamp pinned visible every screen, student + teacher", () => {
-  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v38 /,
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v39 /,
     "stamp updated with SW/script version each PR");
   for (const f of ["index.html", TEACHER_HTML]) {
     const html = read(f);
@@ -2492,5 +2495,32 @@ test("youtube marker named after lesson; rename+migration on Push", async () => 
   const load = read("js/teacher/sign-in-drive.js");
   assert.match(load, /markerCandidates\(fs,folders\[i\]\.name\)/);
   assert.match(load, /ytFileName:ytFile\.name/, "teacher remembers marker name");
-  assert.match(read("sw.js"), /meerly-v38/);
+  assert.match(read("sw.js"), /meerly-v39/);
+});
+
+test("view row on every teacher-link screen; standalone student clean", () => {
+  const html = read(TEACHER_HTML), css = read("css/teacher.css");
+  const rows = html.split('class="view-row"').slice(1);
+  assert.equal(rows.length, 8,
+    "first, lessons, practice, sign-in, Your lessons, record, YouTube, full-song");
+  for (const row of rows) {
+    const seg = row.slice(0, 420);
+    assert.ok(seg.indexOf("view</div>") > -1 &&
+      seg.indexOf("view</div>") < seg.indexOf("<button"),
+      "current-view label left, switch right, same row");
+    assert.match(seg, /Switch to (student|teacher) view<\/button><\/div>/,
+      "row is label + switch only");
+  }
+  assert.equal((html.match(/>Student view<\/div>/g) || []).length, 2,
+    "Student view label on first launch + lessons inside the teacher link");
+  assert.equal((html.match(/class="teacher-view-bar[^"]*"[^>]*>Teacher view/g) || []).length, 6,
+    "Teacher view label on practice, sign-in, Your lessons, record, YouTube, full-song");
+  // 390px phone: label (~95px at 10px/.14em) + gap 12 + switch
+  // (~166px at 12px nowrap) fits the ~350px content width, and
+  // flex space-between in normal flow cannot overlap regardless.
+  assert.match(css, /\.view-row\{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px/,
+    "reserved strip is the row itself, in flow");
+  assert.doesNotMatch(read("index.html"),
+    /view-row|Student view|Switch to (student|teacher) view/,
+    "standalone student page has no view label or switch");
 });

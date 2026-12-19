@@ -120,10 +120,13 @@ to be made in both, and tests assert the shared rules on both pages.
    link only, off after reload). Student page ships no teacher code.
 5. Teacher lesson page = student practice page + record/edit/delete/
    reorder only.
-6. Legend, Drive status, storage, and view switches sit at the very
-   bottom of teacher screens; the top stays clean. View switches are
-   worded as actions ("Switch to student view"); the top "Teacher
-   view" label is information only.
+6. Legend, Drive status, and storage sit at the very bottom of
+   teacher screens. The view row is one straight line at the top:
+   current view ("Teacher view" / "Student view") quiet at the
+   left, information only; the switch worded as an action
+   ("Switch to student view") quiet at the right, same baseline,
+   in normal flow so they never overlap. The standalone student
+   page has no view row.
 7. Every button is visibly disabled when its action doesn't make
    sense; back goes one step back where that makes sense, not forced
    Home; no dead ends.

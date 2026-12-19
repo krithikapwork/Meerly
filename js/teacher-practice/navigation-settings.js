@@ -5,7 +5,7 @@ M.goLessons=function goLessons(){M.stop();if(M.ytClose)M.ytClose();if(M.teacherM
    her teacher lessons in teacher mode, student Lessons otherwise */
 M.backFromPractice=function backFromPractice(){
   if(M.teacherMode&&window.__teacherHome){
-    M.stop();if(M.ytClose)M.ytClose();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");
+    M.stop();if(M.ytClose)M.ytClose();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");M.$("practiceStudentBtn").classList.add("hidden");
     window.__teacherHome();
   }else M.goLessons();
 }
@@ -128,7 +128,7 @@ M.$("appBack").onclick=M.leaveAppSettings;
 M.$("appDoneBtn").onclick=M.leaveAppSettings;
 M.$("folderRetryBtn").onclick=function(){if(M.lastLink)M.connect(M.lastLink,"folderErrorScreen");else M.show("firstScreen")};
 M.$("folderChangeBtn").onclick=function(){M.openAppSettings("folderErrorScreen")};
-window.__studentHome=M.goLessons;window.__studentRefresh=function(){M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");M.refreshLessons()};window.__studentStop=M.stop;
+window.__studentHome=M.goLessons;window.__studentRefresh=function(){M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");M.$("practiceStudentBtn").classList.add("hidden");M.refreshLessons()};window.__studentStop=M.stop;
 /* the teacher's lesson, opened on this same practice page. The copy
    is opened on its own and NEVER put in M.lessons: that list is the
    student view, which shows only built-in + Drive. Phone-saved

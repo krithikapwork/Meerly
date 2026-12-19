@@ -808,18 +808,16 @@ body{overflow-x:hidden}
 .body{padding-top:10px;padding-bottom:12px}
 .state-legend{display:none!important}
 
-/* Teacher view label + view switch: quiet stack in the
-   top-right corner on every screen (Dec 19) — label above,
-   switch below it, never centered or distracting. A strip is
-   reserved at the top of each screen so headers, gear, back
-   and titles never sit under the corner. */
-section.screen{padding-top:40px}
-.teacher-view-bar{position:absolute;top:1px;right:10px;z-index:7;
-  width:auto;margin:0;padding:0;text-align:right;pointer-events:none;
-  font-size:10px;letter-spacing:.14em;opacity:.8}
+/* Current view + switch: ONE straight top row (v39, Dec 19) —
+   label quiet top-left, switch quiet top-right, same baseline,
+   flex space-between in normal flow. The row itself reserves
+   the strip, so headers/gear/back/titles/Mirabai below can
+   never sit under it, and label and switch cannot overlap. */
+section.screen{padding-top:6px}
+.view-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px;margin:0 0 6px}
+.view-row .teacher-view-bar{position:static;flex:none;width:auto;margin:0;padding:0;text-align:left;pointer-events:none;font-size:10px;letter-spacing:.14em;opacity:.8}
 .signin-state .teacher-view-bar{align-self:auto}
-.view-switch-bottom,.student-view-btn{position:absolute;top:15px;right:2px;z-index:7;
-  margin:0;padding:4px 8px;font-size:12px;min-height:30px}
+.view-switch-bottom,.student-view-btn{position:static;flex:none;margin:0;padding:6px 8px;font-size:12px;min-height:34px;white-space:nowrap}
 .screen{position:relative}
 #teacherExtras .view-switch-bottom{display:block}
 #teacherExtras{margin-top:0}
