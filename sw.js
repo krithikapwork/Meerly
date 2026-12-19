@@ -1,7 +1,7 @@
 /* Meerly offline: app shell + bundled lesson cached, so the
    home-screen app opens and plays Hare Rama without a network.
    Bump CACHE when shipping changes so old shells are dropped. */
-var CACHE="meerly-v26";
+var CACHE="meerly-v27";
 var SHELL=[
   "./","index.html","teacher-596998.html",
   "styles.css","css/teacher.css","config.js",
@@ -50,6 +50,34 @@ self.addEventListener("fetch",function(e){
   if(req.method!=="GET")return;
   var url=new URL(req.url);
   if(url.origin!==self.location.origin)return; /* Drive/Google: network */
+  /* Dynamic install manifest: ?folder= must survive Add to Home
+     Screen (static start_url drops it; home-screen storage is
+     separate from Safari). Names/icons match the static files. */
+  if(/\/manifest(-teacher)?\.webmanifest$/.test(url.pathname)){
+    var folder=url.searchParams.get("folder")||"";
+    if(/^[A-Za-z0-9_-]{10,}$/.test(folder)){
+      var teacher=url.pathname.indexOf("manifest-teacher")>=0;
+      var man=teacher?{
+        name:"Meerly Teacher",short_name:"Meerly Teacher",
+        id:"teacher-596998.html",
+        start_url:"teacher-596998.html?folder="+encodeURIComponent(folder),
+        scope:".",display:"standalone",
+        background_color:"#fffaf0",theme_color:"#6d1220",
+        icons:[{src:"assets/icon-teacher-192.png",sizes:"192x192",type:"image/png"},
+               {src:"assets/icon-teacher-512.png",sizes:"512x512",type:"image/png"}]
+      }:{
+        name:"Meerly \u2014 More than just practice",short_name:"Meerly",
+        id:".",start_url:".?folder="+encodeURIComponent(folder),
+        scope:".",display:"standalone",
+        background_color:"#fffaf0",theme_color:"#6d1220",
+        icons:[{src:"assets/icon-192.png",sizes:"192x192",type:"image/png"},
+               {src:"assets/icon-512.png",sizes:"512x512",type:"image/png"}]
+      };
+      e.respondWith(new Response(JSON.stringify(man),{
+        headers:{"Content-Type":"application/manifest+json"}}));
+      return;
+    }
+  }
   /* lessons are always latest: Drive is cross-origin (network
      above); same-origin lesson audio is network-first, cache
      only as offline fallback — never serve stale lessons */
