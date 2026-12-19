@@ -135,12 +135,16 @@ M.playLine=function playLine(idx,fromTimer){
   try{m.preservesPitch=true}catch(e){}
   m.playbackRate=+M.$("speed").value;
   var startFrac=line.start;
+  var FS=window.MeerlyFullSong,seg=FS&&FS.isSegment(line);
+  function segStartT(){return seg?FS.segStart(line):startFrac*dur}
+  function segEndT(d){return seg?FS.segEnd(line):
+    (d?(line.end<0.999?line.end*d:d):Infinity)}
   /* Until this element's metadata lands, only the decoded
      duration of THIS line counts. */
   var metaReady=m.readyState>=1;
   function knownDur(){return (metaReady&&isFinite(m.duration)&&m.duration)?m.duration
     :(line.durKnown?line.dur:0)}
-  var dur=knownDur(),startT=startFrac*dur;
+  var dur=knownDur(),startT=segStartT();
   /* A trimmed portion must not be judged against the previous
      line's clock: while a seek to the trim start is still in
      flight, currentTime can still read past the trim end, which
@@ -178,13 +182,13 @@ M.playLine=function playLine(idx,fromTimer){
       m.removeEventListener("loadedmetadata",h);
       if(mySeg!==M.seg||!M.playing)return;
       metaReady=true;
-      dur=knownDur();startT=startFrac*dur;
+      dur=knownDur();startT=segStartT();
       /* iOS can drop a seek issued before metadata — redo it now,
          but only if playback hasn't already reached the portion.
          A clock still sitting past the portion's end is the
          previous run's leftover, not progress, so seek then too. */
       if(dur&&((startFrac>0&&m.currentTime<startT-0.08)||
-         ((m.paused||m.ended)&&m.currentTime>line.end*dur)))seekToStart();
+         ((m.paused||m.ended)&&m.currentTime>segEndT(dur))))seekToStart();
     });
   }
   function handleEnd(){
@@ -192,14 +196,15 @@ M.playLine=function playLine(idx,fromTimer){
     endHandled=true;
     cancelAnimationFrame(M.raf);
     var d=knownDur();
-    var endT=d?(line.end<0.999?line.end*d:d):m.currentTime;
+    var endT=seg?FS.segEnd(line):
+      (d?(line.end<0.999?line.end*d:d):m.currentTime);
     /* Only a trimmed portion is cut short with pause(). A full
        line ends on its own and the next line's play() is called
        synchronously from here — inside the ended event — which is
        the sequence iOS honours for a playlist. Pausing first and
        advancing from a rAF poll is what stranded line 2. */
-    if(line.end<0.999)m.pause();
-    M.finish(line,Math.max(0,endT-startFrac*(d||0)),+M.$("speed").value,mySeg);
+    if(seg||line.end<0.999)m.pause();
+    M.finish(line,Math.max(0,endT-startT),+M.$("speed").value,mySeg);
   }
   m.onended=handleEnd;
   /* play() FIRST, before any UI work: on the first line this runs
@@ -251,21 +256,24 @@ M.playLine=function playLine(idx,fromTimer){
   var tick=function(){
     if(!M.playing||mySeg!==M.seg||endHandled)return;
     var d=knownDur();
-    if(d){dur=d;startT=startFrac*dur;line.dur=d;line.durKnown=true}
+    if(d){dur=d;startT=segStartT();
+      if(!seg){line.dur=d;line.durKnown=true}}
     /* Full line: play to the real end (never a guessed duration),
        ended event advances. Trimmed line: end is read live, so
        re-trimming counts, and the tick cuts it at the trim end. */
-    var endT=dur?(line.end<0.999?line.end*dur:dur):Infinity;
+    var endT=seg?FS.segEnd(line):
+      (dur?(line.end<0.999?line.end*dur:dur):Infinity);
     var ct=m.currentTime;
     if(dur){
-      head.style.left=(ct/dur*100)+"%";
+      head.style.left=((seg?FS.segFrac(line,ct):ct/dur)*100)+"%";
       /* Only the selected portion fills as it plays: bars before
          the trim start (and after its end) never turn yellow,
          even though the playhead is past them. Trim bounds are
          read live, so re-trimming during playback counts. */
       bars.forEach(function(bar,i){var mid=(i+.5)/BARS;
         bar.classList.toggle("played",
-          mid>=line.start&&mid<=line.end&&mid<=ct/dur)});
+          mid>=line.start&&mid<=line.end&&
+          mid<=(seg?FS.segFrac(line,ct):ct/dur))});
     }
     if(capShift&&dur&&isFinite(endT)&&endT>startT){
       var p=Math.min(1,Math.max(0,(ct-startT)/(endT-startT)));
@@ -280,7 +288,7 @@ M.playLine=function playLine(idx,fromTimer){
        segment has actually played — before that they are the
        previous run's leftover state (see `started` above). */
     if(started&&m.ended&&Date.now()-t0>250){handleEnd();return}
-    if(armed&&line.end<0.999&&ct>=endT-0.03){handleEnd();return}
+    if(armed&&(seg||line.end<0.999)&&ct>=endT-0.03){handleEnd();return}
     /* Safety net only: a full line that reaches its end and sits
        paused without an ended event (seen in webviews) still
        advances — but never pre-empts a line that is playing. */

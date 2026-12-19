@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v14/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v15/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -397,7 +397,7 @@ test("storage value formats MB for starter, GB only when large", () => {
 
 test("explicit Teacher view top bar on teacher screens, student switch kept", () => {
   const html = read(TEACHER_HTML);
-  assert.equal((html.match(/class="teacher-view-bar[^"]*"[^>]*>Teacher view</g) || []).length, 5,
+  assert.equal((html.match(/class="teacher-view-bar[^"]*"[^>]*>Teacher view</g) || []).length, 6,
     "sign-in, Your lessons, record, teacher lesson practice, YouTube editor");
   assert.doesNotMatch(html, /teacher-pill/, "old pill replaced by top bar");
   assert.match(html, /id="studentViewBtn"[^>]*>Switch to student view</, "bottom switch is an action");
@@ -468,7 +468,7 @@ test("teacher: tiny saved/pushed icons per lesson/line with legend", () => {
   assert.match(M.stateIcon("drive"), /✓/);
   assert.match(M.driveStatus(), /Drive isn't connected yet/);
   const html = read(TEACHER_HTML);
-  assert.equal((html.match(/state-legend/g) || []).length, 4, "legend on lessons + inside lesson + record + YouTube editor");
+  assert.equal((html.match(/state-legend/g) || []).length, 5, "legend on lessons + inside lesson + record + YouTube + full-song editors");
   assert.match(html, /🔒 built-in/);
   assert.match(read("js/teacher/lessons.js"), /M\.stateIcon\(M\.lessonState\(l\)\)/);
   const lines = read("js/teacher-practice/lesson-lines.js");
@@ -490,7 +490,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v14/);
+  assert.match(sw, /meerly-v15/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -505,8 +505,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=10/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=12/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=11/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=13/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -648,7 +648,7 @@ test("YouTube lessons: markers only, one type per lesson", () => {
   const html = read(TEACHER_HTML);
   assert.match(html, /id="typeLinesBtn"[^>]*>Line by line</);
   assert.match(html, /id="typeYoutubeBtn"[^>]*>YouTube video</);
-  assert.doesNotMatch(html, /Full song/);
+  assert.match(html, /id="typeFullBtn"[^>]*>Full song</);
   assert.match(read("js/teacher/lessons.js"), /type:"youtube",youtubeId:"",lines:\[\]/);
   // editor: large player, mark start/end, speed while marking, caption
   for (const id of ["tYouTubeScreen", "ytLink", "ytLoadBtn", "ytEditHost",
@@ -668,7 +668,7 @@ test("YouTube lessons: markers only, one type per lesson", () => {
   assert.match(local, /youtubeId:l\.youtubeId\|\|null,ytFileId:l\.ytFileId\|\|null/);
   assert.match(local, /ytStart:x\.ytStart\|\|0,ytEnd:x\.ytEnd\|\|0/);
   // status icons: phone until Drive marker file saved, then drive
-  assert.match(read("js/teacher/state.js"), /if\(x\.id\|\|x\.ytDrive\)return"drive"/);
+  assert.match(read("js/teacher/state.js"), /if\(x\.id\|\|x\.ytDrive\|\|x\.fsDrive\)return"drive"/);
 });
 
 test("YouTube practice playback + student view guard", () => {
@@ -1069,6 +1069,7 @@ test("home sequence: Hare Rama instantly, Connecting…, then Drive lessons", as
   const sandbox = { window: { MeerlyStudent: M }, console,
     localStorage: {}, navigator: { onLine: true },
     document: { querySelector: () => null } };
+  vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
   vm.runInNewContext(read("js/student/lessons-drive.js"), sandbox);
   M.renderLessons = function () { this.renders.push(this.lessons.map(l => l.name));
     this.paintDriveHome(); };
@@ -1156,6 +1157,129 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=12/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v14/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=13/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v15/, "SW bump");
+});
+
+test("full-song markers: serialize/parse round-trip, tenths kept", () => {
+  const sandbox = { window: {} };
+  vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
+  const FS = sandbox.window.MeerlyFullSong;
+  const text = FS.serialize({ lines: [
+    { fsStart: 0, fsEnd: 42.5, caption: "hare rama" },
+    { fsStart: 44, fsEnd: 80.2, caption: "" }] });
+  assert.match(text, /^Meerly full-song lesson\n0:00\.0-0:42\.5 hare rama\n0:44\.0-1:20\.2\n$/);
+  const parsed = FS.parseMarkers(text);
+  assert.equal(JSON.stringify(parsed.map(l => [l.fsStart, l.fsEnd, l.caption])),
+    JSON.stringify([[0, 42.5, "hare rama"], [44, 80.2, ""]]));
+  assert.equal(FS.parseMarkers("hello\n"), null);
+  assert.ok(FS.isFullFile({ name: "000 - full.m4a" }));
+  assert.ok(FS.isLinesFile({ name: "000 - lines.txt" }));
+  assert.ok(!FS.isFullFile({ name: "001.wav" }));
+});
+
+test("full-song split: pauses, every N, merge, split again, cut drag bounds", () => {
+  const sandbox = { window: {} };
+  vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
+  const FS = sandbox.window.MeerlyFullSong;
+  // every 45s of 130s
+  let lines = FS.splitEvery(130, 45);
+  assert.equal(lines.map(l => l.fsStart).join(","), "0,45,90");
+  assert.equal(lines[2].fsEnd, 130);
+  // pauses: loud, 3s quiet, loud, 0.5s breath (ignored), loud
+  const levels = [];
+  const push = (v, secs) => { for (let i = 0; i < secs * 10; i++) levels.push(v); };
+  push(0.5, 10); push(0.001, 3); push(0.5, 10); push(0.001, 0.5); push(0.5, 10);
+  lines = FS.splitPauses(levels, 0.1, 33.5, 2);
+  assert.equal(lines.length, 2, "only the >=2s pause cuts");
+  assert.ok(Math.abs(lines[0].fsEnd - 11.5) < 0.2, "cut mid-pause");
+  assert.equal(FS.splitPauses(levels, 0.1, 33.5, 4).length, 1,
+    "adjustable: 4s minimum finds no cut");
+  // merge + split again
+  lines = FS.mergeWithPrevious(lines, 1);
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].fsEnd, 33.5);
+  lines = FS.splitLine(lines, 0, 10);
+  assert.equal(lines.map(l => l.fsEnd).join(","), "10,33.5");
+  lines = FS.splitLine(lines, 0, null);
+  assert.equal(lines.length, 3, "split at midpoint when no playhead");
+  // segment helpers: trim fractions inside the segment
+  const line = { fsStart: 40, fsEnd: 80, start: 0.25, end: 0.75 };
+  assert.equal(FS.segStart(line), 50);
+  assert.equal(FS.segEnd(line), 70);
+  assert.equal(FS.segFrac(line, 60), 0.5);
+});
+
+test("full-song student read: markers + full file, no clips, guard holds", async () => {
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [] };
+    const sandbox = { window: { MeerlyStudent: M, MeerlyTeacherPractice: M },
+      console, localStorage: {}, navigator: { onLine: true },
+      document: { querySelector: () => null },
+      fetch: async () => ({ ok: true,
+        text: async () => "Meerly full-song lesson\n0:00.0-0:30.0 first\n0:32.0-1:00.0 second\n" }) };
+    vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
+    vm.runInNewContext(read(rel), sandbox);
+    const lesson = await M.lessonFromFiles("Lesson 1", [
+      { id: "full1", name: "000 - full.m4a", mimeType: "audio/mp4", size: 999 },
+      { id: "lines1", name: "000 - lines.txt", mimeType: "text/plain" }]);
+    assert.equal(lesson.type, "full", rel);
+    assert.equal(lesson.lines.length, 2, rel);
+    assert.equal(lesson.lines[0].fsEnd, 30, rel);
+    assert.match(lesson.lines[0].src, /full1\?alt=media/, rel + " plays from full");
+    assert.equal(lesson.lines[0].id, "full1", rel + " Drive id keeps it in student view");
+    assert.equal(M.studentLessons([lesson]).length, 1, rel);
+    // a lone full file without markers is not a line
+    const bare = await M.lessonFromFiles("Lesson 2", [
+      { id: "full2", name: "000 - full.m4a", mimeType: "audio/mp4" }]);
+    assert.equal(bare.lines.length, 0, rel + " no clip lines");
+  }
+  // student bundle: shared markers ok, teacher editor code absent
+  for (const rel of studentFiles)
+    assert.doesNotMatch(read(rel), /fsUploadBtn|openFullEditor|saveFullToDrive/,
+      `${rel} must not contain teacher full-song editor code`);
+});
+
+test("full-song teacher: type, editor controls, save anytime, local persist", () => {
+  const html = read(TEACHER_HTML);
+  for (const id of ["typeFullBtn","tFullScreen","tFullBack","fsUploadBtn",
+                    "fsRecordBtn","fsFile","fsWave","fsPlayBtn","fsSpeed",
+                    "fsPauseSel","fsEverySel","fsLines","fsSaveBtn",
+                    "fsDeleteBtn","fsAudio"])
+    assert.ok(html.includes(`id="${id}"`), `editor missing ${id}`);
+  assert.match(html, /Pauses ≥2s/);
+  assert.match(html, /Every 45s/);
+  assert.match(html, /Voice Memos: Save to Files first, then Upload\./);
+  assert.match(html, /accept="audio\/\*,\.m4a/);
+  // split controls one row
+  const row = html.split('id="fsSplitRow"')[1].split("</div>")[0];
+  assert.match(row, /fsPauseSel[\s\S]*fsEverySel/, "one-row split choice");
+  const editor = read("js/teacher/full-song.js");
+  assert.match(editor, /splitPauses\(levels, 0\.1, dur, minPause\)/);
+  assert.match(editor, /splitEvery\(dur, every\)/);
+  assert.match(editor, /fs-cut/, "drag cut handles");
+  assert.match(editor, /mergeWithPrevious/);
+  assert.match(editor, /▶ Hear line/);
+  assert.match(editor, /"000 - full" \+ \(l\.fullExt/);
+  assert.match(editor, /"000 - lines\.txt"/);
+  assert.match(editor, /Saved on this phone\. Drive didn't save/);
+  const lessons = read("js/teacher/lessons.js");
+  assert.match(lessons, /type:"full",lines:\[\]/);
+  assert.match(lessons, /openFullEditor\(lesson\)/);
+  assert.match(lessons, /nextLessonName/, "auto Lesson N");
+  const save = read("js/teacher/save-upload.js");
+  assert.match(save, /l\.type==="full"[\s\S]*fullDirty/);
+  assert.match(save, /saveFullToDrive\(l\)/);
+  const local = read("js/teacher/local-store.js");
+  assert.match(local, /fullBlob:.*l\.fullBlob/);
+  assert.match(local, /fsStart:x\.fsStart,fsEnd:x\.fsEnd/);
+  assert.match(read("js/teacher/sign-in-drive.js"), /isFullFile/);
+  assert.match(read("js/teacher/lesson-edit.js"), /type==="full"[\s\S]*openFullEditor/);
+  // practice playback is segment-aware on both pages
+  for (const rel of ["js/student/playback.js",
+                     "js/teacher-practice/playback.js"]) {
+    assert.match(read(rel), /isSegment\(line\)/, rel);
+    assert.match(read(rel), /segEnd\(line\)/, rel);
+  }
 });

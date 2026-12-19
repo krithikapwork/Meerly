@@ -48,14 +48,17 @@ Meerly Lessons/
     002 - hare rama.wav
   Video Lesson/
     000 - youtube.txt   (link + markers/captions; no clips)
-  Full Song/            (designed, not built)
+  Full Song/
     000 - full.m4a
     000 - lines.txt
 ```
 
 - Folder = lesson; file number = line order; text after `NNN - ` is
   the caption. Stray files are ignored. Media = audio/video MIME
-  types. Lists page at 1000 files, ordered by name.
+  types (or known audio extension). Lists page at 1000 files,
+  ordered by name. Full-song folders hold `000 - full.<ext>` +
+  `000 - lines.txt` markers only — no per-line clips; see
+  [full-song-lessons](full-song-lessons.md).
 
 ## Configuration and security
 

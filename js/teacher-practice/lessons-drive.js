@@ -20,6 +20,32 @@ M.isYouTubeFile=function isYouTubeFile(f){return /^000\s*-\s*youtube\.txt$/i.tes
    carry the Drive file id, so the student guard keeps them;
    a phone-only YouTube lesson has no id and is dropped. */
 M.lessonFromFiles=async function lessonFromFiles(name,files){
+  var FS=window.MeerlyFullSong;
+  var fullFile=files.filter(function(f){return FS.isFullFile(f)})[0],
+      linesFile=files.filter(function(f){return FS.isLinesFile(f)})[0];
+  if(fullFile&&linesFile){
+    try{
+      var rf=await fetch("https://www.googleapis.com/drive/v3/files/"+linesFile.id+
+        "?alt=media&key="+M.CFG.DRIVE_API_KEY,{cache:"no-store"});
+      if(rf.ok){
+        var parsedFull=FS.parseMarkers(await rf.text());
+        if(parsedFull){
+          var src="https://www.googleapis.com/drive/v3/files/"+fullFile.id+
+            "?alt=media&key="+M.CFG.DRIVE_API_KEY;
+          return{name:name,type:"full",fullId:fullFile.id,
+            fullName:fullFile.name,fullMime:fullFile.mimeType,
+            fullSize:+fullFile.size||0,linesFileId:linesFile.id,
+            fullDur:parsedFull.reduce(function(a,x){
+              return Math.max(a,x.fsEnd)},0),
+            lines:parsedFull.map(function(x,i){
+              return{num:i+1,caption:x.caption,fsStart:x.fsStart,
+                fsEnd:x.fsEnd,dur:x.dur,id:fullFile.id,src:src,
+                mimeType:fullFile.mimeType,size:0,fsDrive:true}})};
+        }
+      }
+    }catch(e){}
+    return{name:name,lines:[]};
+  }
   var yt=files.filter(M.isYouTubeFile)[0];
   if(yt){
     try{
@@ -34,7 +60,8 @@ M.lessonFromFiles=async function lessonFromFiles(name,files){
     }catch(e){}
     return{name:name,lines:[]};
   }
-  return{name:name,lines:files.filter(M.isMedia).map(M.parseLine).sort(M.byNum)};
+  return{name:name,lines:files.filter(function(f){
+    return M.isMedia(f)&&!FS.isFullFile(f)}).map(M.parseLine).sort(M.byNum)};
 }
 /* Student view shows ONLY built-in lines and Drive lines (they
    carry a Drive id). Anything saved only on this phone is dropped
@@ -62,7 +89,8 @@ M.localLessonCopy=function localLessonCopy(l){
     return{num:i+1,caption:x.caption||"",src:src,
       mimeType:x.mimeType||"",dur:x.dur||0,bundled:!!x.bundled,
       id:x.id||null,name:x.name||"",size:x.size||0,
-      ytStart:x.ytStart,ytEnd:x.ytEnd,ytDrive:!!x.ytDrive};
+      ytStart:x.ytStart,ytEnd:x.ytEnd,ytDrive:!!x.ytDrive,
+      fsStart:x.fsStart,fsEnd:x.fsEnd,fsDrive:!!x.fsDrive};
   }).filter(function(x){
     return l.type==="youtube"?(x.ytEnd!=null&&x.ytEnd>x.ytStart):!!x.src});
   if(!lines.length)return null;

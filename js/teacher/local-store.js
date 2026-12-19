@@ -26,13 +26,18 @@ function kv(mode,fn){
 function serialize(){
   return M.tLessons.map(function(l){
     return{name:l.name,id:l.id||null,bundled:!!l.bundled,type:l.type||null,
-          youtubeId:l.youtubeId||null,ytFileId:l.ytFileId||null,type:l.type||null,
-      youtubeId:l.youtubeId||null,ytFileId:l.ytFileId||null,
+          youtubeId:l.youtubeId||null,ytFileId:l.ytFileId||null,
+          fullId:l.fullId||null,fullName:l.fullName||null,
+          fullExt:l.fullExt||null,fullMime:l.fullMime||null,
+          fullSize:l.fullSize||0,fullDur:l.fullDur||0,
+          fullDirty:!!l.fullDirty,linesFileId:l.linesFileId||null,
+          fullBlob:(!l.fullId||l.fullDirty)&&l.fullBlob?l.fullBlob:null,
       lines:l.lines.map(function(x){
         return{caption:x.caption||"",size:x.size||0,dur:x.dur||0,
           name:x.name||"",mimeType:x.mimeType||"",id:x.id||null,
           num:x.num||0,bundled:!!x.bundled,ytStart:x.ytStart||0,ytEnd:x.ytEnd||0,
-          ytDrive:!!x.ytDrive,
+          ytDrive:!!x.ytDrive,fsStart:x.fsStart,fsEnd:x.fsEnd,
+          fsDrive:!!x.fsDrive,
           src:x.bundled?x.src:null,
           blob:(!x.id&&x.blob)?x.blob:null};
       })};
@@ -56,17 +61,28 @@ M.loadLocal=function loadLocal(){
     .then(function(data){
       if(!data||!data.length){M.localLoaded=true;return false}
       M.tLessons=data.map(function(l){
-        return{name:l.name,id:l.id||null,bundled:!!l.bundled,type:l.type||null,
+        var lesson={name:l.name,id:l.id||null,bundled:!!l.bundled,type:l.type||null,
           youtubeId:l.youtubeId||null,ytFileId:l.ytFileId||null,
+          fullId:l.fullId||null,fullName:l.fullName||null,
+          fullExt:l.fullExt||null,fullMime:l.fullMime||null,
+          fullSize:l.fullSize||0,fullDur:l.fullDur||0,
+          fullDirty:!!l.fullDirty,linesFileId:l.linesFileId||null,
+          fullBlob:l.fullBlob||null,
           lines:(l.lines||[]).map(function(x){
             var line={caption:x.caption||"",size:x.size||0,dur:x.dur||0,
               name:x.name||"",mimeType:x.mimeType||"",id:x.id||null,
               num:x.num||0,bundled:!!x.bundled,src:x.src||null,
               ytStart:x.ytStart||0,ytEnd:x.ytEnd||0,ytDrive:!!x.ytDrive,
+              fsStart:x.fsStart,fsEnd:x.fsEnd,fsDrive:!!x.fsDrive,
               blob:x.blob||null};
             if(line.blob)line.src=URL.createObjectURL(line.blob);
             return line;
           })};
+        if(lesson.fullBlob){
+          lesson.fullSrc=URL.createObjectURL(lesson.fullBlob);
+          lesson.lines.forEach(function(x){if(!x.src)x.src=lesson.fullSrc});
+        }
+        return lesson;
       });
       /* built-in lesson always whole: a stored snapshot must
          never drop its 2 lines; recorded lines stay after them */
