@@ -5,7 +5,7 @@ M.goLessons=function goLessons(){M.stop();if(M.lessons.length||M.offline)M.rende
    her teacher lessons in teacher mode, student Lessons otherwise */
 M.backFromPractice=function backFromPractice(){
   if(M.teacherMode&&window.__teacherHome){
-    M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");
+    M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");
     window.__teacherHome();
   }else M.goLessons();
 }

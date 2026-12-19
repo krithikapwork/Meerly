@@ -96,6 +96,7 @@
 
   <!-- 3 · Practice (+ E3 line couldn't load) -->
   <section class="screen hidden" id="practiceScreen">
+    <div class="teacher-view-bar hidden" id="teacherViewBar" role="status">Teacher view</div>
     <div class="title-nav-row">
       <button class="back-btn" id="practiceBack" type="button" aria-label="Back — Lessons" title="Back — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
       <h2 class="app-title" id="lessonTitle"></h2>
@@ -197,9 +198,10 @@
   <!-- 5 · Teacher sign-in -->
   <section class="screen" id="tSigninScreen">
     <div class="signin-state">
+      <div class="teacher-view-bar" role="status">Teacher view</div>
       <div class="teacher-top">
         <button class="home-btn" id="tSigninHome" type="button" aria-label="Student view — Lessons" title="Student view — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button>
-        <span class="teacher-pill">Teacher</span>
+        
       </div>
       <div class="medallion-wrap"><div class="setup-lotus"><img class="mirabai-img" alt="Mirabai playing the veena, in a Kangra miniature painting"></div></div>
       <div class="brand-line signin-brand"><span class="eyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
@@ -218,7 +220,8 @@
 
   <!-- 6 · All your lessons -->
   <section class="screen hidden" id="tLessonsScreen">
-    <div class="teacher-top"><button class="home-btn" id="tLessonsHome" type="button" aria-label="Student view — Lessons" title="Student view — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button><span class="teacher-pill">Teacher</span></div>
+    <div class="teacher-view-bar" role="status">Teacher view</div>
+    <div class="teacher-top"><button class="home-btn" id="tLessonsHome" type="button" aria-label="Student view — Lessons" title="Student view — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button></div>
     <div class="home-brand">
       <div class="medallion-wrap home-medallion"><div class="setup-lotus"><img class="mirabai-img" alt="Mirabai playing the veena, in a Kangra miniature painting"></div></div>
       <div>
@@ -239,7 +242,7 @@
     <div class="storage">
       <div class="storage-row">
         <span class="s-label">Storage</span>
-        <span class="s-value" id="tStorageValue">0 GB <span>of 2 GB</span></span>
+        <span class="s-value" id="tStorageValue">0 MB <span>of 2 GB</span></span>
       </div>
       <div class="storage-track" role="img" id="tStorageTrack" aria-label="Storage used: 0 gigabytes of 2 gigabytes">
         <div class="storage-fill" id="tStorageFill"></div>
@@ -253,9 +256,10 @@
 
   <!-- 8 · Record &amp; review, one screen -->
   <section class="screen hidden" id="tRecordScreen">
+    <div class="teacher-view-bar" role="status">Teacher view</div>
     <div class="teacher-top">
       <button class="back-btn" id="tRecordBack" type="button" aria-label="Back — lesson" title="Back — lesson"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
-      <span class="teacher-pill">Teacher</span>
+      
     </div>
     <h2 class="app-title" id="recordingTitle"></h2>
     <div class="rec-one is-idle" id="recOne">

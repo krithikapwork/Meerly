@@ -72,7 +72,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--marigold);outli
 /* brand + titles */
 .brand-line{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
 .eyebrow{font-size:13px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:#96690f}
-.tagline{font-family:"Newsreader",Georgia,serif;font-style:italic;font-weight:500;font-size:15px;line-height:1.2;color:#8a5a1e;white-space:nowrap}
+.tagline{font-family:"Newsreader",Georgia,serif;font-style:italic;font-weight:500;font-size:15px;line-height:1.2;color:#8a5a1e}
 .app-title,.setup-title,.lesson .name,.err-title,.speed-value{
   font-family:"Cormorant Garamond","Newsreader",Georgia,serif;font-weight:500;letter-spacing:.01em;color:var(--maroon-deep)}
 .app-title{font-size:36px;line-height:1.12;margin:8px 0 2px}
@@ -338,7 +338,7 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 .view-switch:active{transform:scale(.96)}
 .lessons-head-right{display:flex;align-items:flex-start;gap:8px}
 .lessons-head-right .view-switch{margin-top:14px}
-.teacher-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding-right:8px;width:100%}
+.teacher-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;flex-wrap:wrap}
 .signin-state .teacher-top{margin-top:2px}
 .teacher-pill{display:inline-flex;align-items:center;gap:6px;
   background:var(--btn);color:#f6e7c3;border:1.5px solid rgba(217,164,65,.7);
@@ -552,3 +552,27 @@ button:disabled{cursor:not-allowed}
 .lessons-head .tagline{white-space:normal}
 .lessons-head-right{flex:none}
 .signin-brand{align-items:center;margin-top:10px}
+
+/* Dec 19 overwrite fix: headers wrap, never paint over controls.
+   At 390px the lessons head left ~51px for the brand column, so
+   "Lessons"/tagline overflowed into the right-side controls. */
+.lessons-head{flex-wrap:wrap}
+.lessons-head .home-brand{flex:1 1 220px;min-width:0}
+.lessons-head-right{flex:none;margin-left:auto}
+.home-brand>div{min-width:0}
+.home-brand .app-title{overflow-wrap:break-word}
+.err-top-row{flex-wrap:wrap}
+.err-top-row .brand-line{flex:1;min-width:0}
+.title-nav-row .app-title{min-width:0;overflow-wrap:break-word}
+.tagline{overflow-wrap:break-word}
+
+#tRecordScreen .app-title{overflow-wrap:break-word}
+.storage-row{flex-wrap:wrap;gap:4px 10px}
+
+/* Explicit top bar on teacher screens — clear, own row, never
+   over the tagline. Student view switch stays as-is. */
+.teacher-view-bar{width:100%;text-align:center;padding:7px 12px;margin-top:6px;
+  border-radius:99px;background:var(--btn);color:#f6e7c3;
+  border:1.5px solid rgba(217,164,65,.7);box-shadow:0 6px 14px rgba(109,18,32,.22);
+  font-size:13px;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
+.signin-state .teacher-view-bar{align-self:stretch}
