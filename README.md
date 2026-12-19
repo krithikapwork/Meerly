@@ -45,3 +45,20 @@ outside a tap after the first line).
 
 - Google Drive API key + OAuth client ID (placeholders in config)
 - iPhone re-test of playback on the live Pages links
+
+## Tests
+
+GitHub Actions runs the regression checks in `tests/` on every pull
+request and on pushes to `main` (`.github/workflows/tests.yml`).
+Run them locally with plain Node, no dependencies:
+
+    node --test tests/*.test.mjs
+
+They check, among other things: the student page contains no
+teacher/record/sign-in code, every referenced file exists, all
+JavaScript parses, the speed slider is 0.25×–2× defaulting to 1×,
+Clear portions and Play/Stop disabled states are wired, trimmed
+portions yellow only inside the selection, back buttons exist, and
+the bundled Hare Rama lesson has 2 lines. They cannot prove audible
+iPhone playback, microphone capture, or Google Drive behaviour —
+those still need a real device / configured Google keys.
