@@ -428,7 +428,6 @@ body{overflow-x:hidden}
 .drive-actions .change-btn{min-height:44px;padding:8px 22px;width:auto}
 .drive-actions .change-btn:disabled{opacity:.45}
 
-.build-stamp{margin:auto 0 0;padding-top:14px;text-align:center;font-size:11px;color:var(--muted,#8a7a5f);opacity:.75}
 
 /* Layout Dec 19: many lines visible, minimal chrome.
    Expand is a small icon over the player's top corner, no
@@ -446,7 +445,6 @@ body{overflow-x:hidden}
 #practiceScreen .bottom-bar{margin-top:4px;padding-top:4px}
 .body{padding-top:10px;padding-bottom:12px}
 .state-legend{display:none!important}
-.build-stamp{padding-top:6px}
 
 /* While app Play runs the lines, native YouTube controls are
    disabled: dim shield over the player takes taps (expand icon
@@ -455,3 +453,11 @@ body{overflow-x:hidden}
   background:rgba(28,13,16,.22);cursor:not-allowed;
   -webkit-tap-highlight-color:transparent}
 .yt-native-shield.hidden{display:none}
+
+/* Build stamp pinned in the gold bottom border (Dec 19):
+   visible on every screen without scrolling, so Krithika can
+   tell at a glance whether her phone has the latest build. */
+.build-stamp{position:absolute;left:0;right:0;bottom:1px;z-index:8;margin:0;padding:0;text-align:center;font-size:11px;font-weight:600;line-height:1.25;letter-spacing:.02em;color:#6d1220;opacity:.92;pointer-events:none}
+/* reserve the strip above the gold border so pinned transport
+   and controls never sit under the stamp */
+.body{padding-bottom:30px}

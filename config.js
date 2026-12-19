@@ -3,7 +3,7 @@
    The key only reads anyone-with-the-link lesson folders. */
 window.MEERLY_CONFIG={DRIVE_API_KEY:"AIzaSyCc0CVWeP0kjA2IX_USSakZXLSWn4XQnag",CACHE_CAP_MB:200};
 
-/* Build stamp shown tiny at the bottom of home/settings so
+/* Build stamp pinned tiny in the gold bottom border, every screen, no scrolling so
    Krithika can tell whether her phone has the latest build.
    Update on every PR/deploy, with the SW/script version. */
-window.MEERLY_BUILD="Meerly v36 \u00b7 Dec 19, 5:27 PM";
+window.MEERLY_BUILD="Meerly v37 \u00b7 Dec 19, 5:40 PM";

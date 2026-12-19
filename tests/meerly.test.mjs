@@ -488,7 +488,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v36/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v37/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -596,7 +596,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v36/);
+  assert.match(sw, /meerly-v37/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -611,8 +611,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=36/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=26/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=37/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=27/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -1282,8 +1282,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=26/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v36/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=27/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v37/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1995,8 +1995,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=36$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=36/, "student css versioned");
+    assert.match(m[1], /\?v=37$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=37/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -2356,7 +2356,7 @@ test("playback failures surface on every path, no silent skip", () => {
       f + " no extra cache download per line");
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
-  assert.match(read("sw.js"), /meerly-v36/);
+  assert.match(read("sw.js"), /meerly-v37/);
 });
 
 test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
@@ -2405,11 +2405,24 @@ test("line delete is immediate with Undo, no inline confirm", () => {
     "trash deletes at once; Undo bar follows");
 });
 
-test("build stamp tiny at bottom, student + teacher", () => {
-  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v36 /,
+test("build stamp pinned visible every screen, student + teacher", () => {
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v37 /,
     "stamp updated with SW/script version each PR");
-  for (const f of ["index.html", TEACHER_HTML])
-    assert.match(read(f), /data-build-stamp/, f + " shows stamp");
+  for (const f of ["index.html", TEACHER_HTML]) {
+    const html = read(f);
+    assert.equal((html.match(/data-build-stamp/g) || []).length, 1,
+      f + " exactly one stamp");
+    assert.match(html,
+      /<\/div><p class="build-stamp" data-build-stamp><\/p><\/div><\/main>/,
+      f + " stamp pinned in frame, outside scrolling body");
+  }
+  for (const f of ["styles.css", "css/teacher.css"]) {
+    const css = read(f);
+    assert.match(css, /\.build-stamp\{position:absolute;[^}]*bottom:1px/,
+      f + " stamp pinned to bottom border, no scrolling");
+    assert.match(css, /\.body\{padding-bottom:30px\}/,
+      f + " strip reserved so transport clears the stamp");
+  }
   assert.match(read("js/shared/helpers.js"), /data-build-stamp/,
     "helpers paint the stamp");
 });
@@ -2478,5 +2491,5 @@ test("youtube marker named after lesson; rename+migration on Push", async () => 
   const load = read("js/teacher/sign-in-drive.js");
   assert.match(load, /markerCandidates\(fs,folders\[i\]\.name\)/);
   assert.match(load, /ytFileName:ytFile\.name/, "teacher remembers marker name");
-  assert.match(read("sw.js"), /meerly-v36/);
+  assert.match(read("sw.js"), /meerly-v37/);
 });

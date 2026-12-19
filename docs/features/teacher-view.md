@@ -85,10 +85,13 @@ would — on the same practice page, not a separate preview.
   small ⛶ icon over the player top corner, no Expand row; no
   legend; Switch to student/teacher view pinned top beside the
   Teacher view label on every screen.
-- **Build stamp**: tiny quiet "Meerly v34 · Dec 19, 5:12 PM" at
-  the very bottom of home/settings (student + teacher), updated
-  on every PR/deploy with the SW/script version, so Krithika can
-  tell whether her phone has the latest build.
+- **Build stamp**: tiny "Meerly v37 · Dec 19, 5:40 PM" pinned in
+  the gold bottom border on every screen (student + teacher),
+  visible without scrolling; a strip is reserved above it so
+  pinned transport/controls never sit under it. Updated on every
+  PR/deploy with the SW/script version, so Krithika can tell at a
+  glance whether her phone has the latest build. (In-screen stamps
+  at the end of scrollable home/settings were not seen, Dec 19.)
 - Lessons, recordings, deletes, and reorders persist on the phone
   (IndexedDB) across reload, with a plain warning if saving fails:
   "Couldn't save on this phone. Keep this page open."
