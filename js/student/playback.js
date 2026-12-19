@@ -5,15 +5,19 @@ M.mediaFor=function mediaFor(line){return line.mediaEl}
    is what grants that element permission to start later without
    a tap of its own. Each element needs this once; its src never
    changes afterwards, so the permission is never lost. */
-M.primeEl=function primeEl(m){
+M.primeEl=function primeEl(m,line){
   if(!m||m._primed)return;
   m._primed=true;
   try{
     m.muted=true;
     var pr=m.play();
-    if(pr&&pr.catch)pr.catch(function(){});
+    if(pr&&pr.catch)pr.catch(function(e){m._primeError=e});
     m.pause();
-    try{m.currentTime=0}catch(e){}
+    /* park at the portion start, never 0: a loop back to this
+       line must begin inside the selected portion */
+    var FS=window.MeerlyFullSong;
+    try{m.currentTime=line?(FS&&FS.isSegment(line)?FS.segStart(line)
+      :(line.start||0)*(m.duration||line.dur||0)):0}catch(e){}
   }catch(e){}
   m.muted=false;
 }
@@ -26,7 +30,7 @@ M.primeSelected=function primeSelected(extra){
   M.current.lines.forEach(function(l,i){
     if(l.error)return;
     if(M.playing&&i===M.cur)return;
-    if(l.sel||l===extra)M.primeEl(l.mediaEl);
+    if(l.sel||l===extra)M.primeEl(l.mediaEl,l);
   });
 }
 M.setSel=function setSel(line,val){
@@ -81,11 +85,16 @@ M.stop=function stop(){
 /* iOS refused an automatic start (no tap behind it). Never leave a
    stuck "Playing" with no sound, and never lose the place: the
    next tap on Play resumes at this line, not back at line 1. */
-M.blockedStop=function blockedStop(idx){
+M.blockedStop=function blockedStop(idx,reason){
   M.stop();M.resumeIdx=idx;
+  window.MeerlyPlayError.show(M,idx,reason||"autoplay blocked");
+}
+M.failStop=function failStop(idx,err,media){
+  M.blockedStop(idx,window.MeerlyPlayError.reason(err,media));
 }
 M.startPlayback=function startPlayback(idx,fromTimer){
   if(!M.current||idx<0)return;
+  window.MeerlyPlayError.clear(M);
   M.resumeIdx=null;
   M.playing=true;M.cur=-1;
   M.$("playBtn").classList.add("is-playing");
@@ -120,6 +129,19 @@ M.advance=function advance(){
   M.playLine(idx);
 }
 M.playLine=function playLine(idx,fromTimer){
+  var waitLine=M.current.lines[idx];
+  if(waitLine&&waitLine._loadPromise&&!waitLine.ready&&!waitLine.error){
+    var wseg=M.seg;
+    var to=setTimeout(function(){
+      if(M.playing&&wseg===M.seg)
+        M.failStop(idx,{reason:"playback stalled"},waitLine.mediaEl)},20000);
+    waitLine._loadPromise.then(function(ok){
+      clearTimeout(to);
+      if(!M.playing||wseg!==M.seg)return;
+      if(ok)M.playLine(idx,fromTimer);
+      else M.failStop(idx,{reason:"file couldn't load"},waitLine.mediaEl)});
+    return;
+  }
   var mySeg=++M.seg;
   M.cur=idx;
   var line=M.current.lines[idx],m=M.mediaFor(line);
@@ -133,7 +155,8 @@ M.playLine=function playLine(idx,fromTimer){
     if(l!==line&&l.mediaEl){l.mediaEl.onended=null;l.mediaEl.pause()}});
   m.muted=false;m.volume=1;
   try{m.preservesPitch=true}catch(e){}
-  m.playbackRate=+M.$("speed").value;
+  m.playbackRate=(+M.$("speed").value>0?+M.$("speed").value:1);
+  if(line.end-line.start<0.03){line.start=0;line.end=1}
   var startFrac=line.start;
   var FS=window.MeerlyFullSong,seg=FS&&FS.isSegment(line);
   function segStartT(){return seg?FS.segStart(line):startFrac*dur}
@@ -150,7 +173,7 @@ M.playLine=function playLine(idx,fromTimer){
      flight, currentTime can still read past the trim end, which
      used to skip the portion instantly. The end check only arms
      once playback is actually inside the selected portion. */
-  var seekPending=false,reseeked=false,armed=false,t0=Date.now(),endHandled=false,pausedSince=0;
+  var seekPending=false,reseeks=0,lastReseek=0,armed=false,t0=Date.now(),endHandled=false,pausedSince=0;
   /* Has this element actually started sounding in THIS segment?
      On a loop back to a line, or a fresh Play after Stop, the
      element still carries its previous run's state: ended=true,
@@ -160,7 +183,7 @@ M.playLine=function playLine(idx,fromTimer){
      and the repeated play() calls kept interrupting each other,
      so nothing ever sounded. No end check may fire until playback
      has genuinely begun this time around. */
-  var started=false;
+  var started=false,lastCt=-1,lastProgress=Date.now(),stallRetried=false;
   if(m._startedHandler)m.removeEventListener("playing",m._startedHandler);
   m._startedHandler=function(){if(mySeg===M.seg)started=true};
   m.addEventListener("playing",m._startedHandler);
@@ -207,6 +230,8 @@ M.playLine=function playLine(idx,fromTimer){
     M.finish(line,Math.max(0,endT-startT),+M.$("speed").value,mySeg);
   }
   m.onended=handleEnd;
+  m.onerror=function(){
+    if(mySeg===M.seg&&M.playing&&!endHandled)M.failStop(idx,null,m)};
   /* play() FIRST, before any UI work: on the first line this runs
      straight inside the tap; on later lines straight inside the
      previous line's ended event. No await, no load(), no pause()
@@ -238,14 +263,17 @@ M.playLine=function playLine(idx,fromTimer){
       },err&&err.name==="AbortError"?160:300);
       return;
     }
-    if(fromTimer){M.stop();M.pendingGestureIdx=idx;M.resumeIdx=idx;return}
-    M.blockedStop(idx);
+    if(fromTimer){M.stop();M.pendingGestureIdx=idx;M.resumeIdx=idx;
+      window.MeerlyPlayError.show(M,idx,window.MeerlyPlayError.reason(err,m));return}
+    M.failStop(idx,err,m);
   }
   tryPlay();
   M.clearPlaying();
   M.$("lines").classList.add("has-playing");
   line.el.classList.add("playing-now");
-  line.el.scrollIntoView({block:"center",behavior:"smooth"});
+  var _r=line.el.getBoundingClientRect?line.el.getBoundingClientRect():null,
+      _b=_r&&line.el.parentElement?line.el.parentElement.getBoundingClientRect():null;
+  if(!_r||!_b||_r.top<_b.top||_r.bottom>_b.bottom)line.el.scrollIntoView({block:"nearest",behavior:"smooth"});
   var cap=line.el.querySelector(".transcript-text"),capShift=0;
   if(cap&&cap.scrollWidth>cap.parentElement.clientWidth){
     cap.classList.add("cap-live");
@@ -264,6 +292,13 @@ M.playLine=function playLine(idx,fromTimer){
     var endT=seg?FS.segEnd(line):
       (dur?(line.end<0.999?line.end*dur:dur):Infinity);
     var ct=m.currentTime;
+    if(Math.abs(ct-lastCt)>0.01){lastCt=ct;lastProgress=Date.now()}
+    else if(Date.now()-lastProgress>3000&&!endHandled){
+      if(!stallRetried){stallRetried=true;lastProgress=Date.now();
+        /* one automatic reload/re-prime retry before giving up */
+        try{m.load();m.currentTime=startT}catch(e){}
+        m.muted=false;m.volume=1;tryPlay();
+      }else{M.failStop(idx,{reason:"playback stalled"},m);return}}
     if(dur){
       head.style.left=((seg?FS.segFrac(line,ct):ct/dur)*100)+"%";
       /* Only the selected portion fills as it plays: bars before
@@ -281,8 +316,16 @@ M.playLine=function playLine(idx,fromTimer){
     }
     if(!m.paused&&!m.ended)started=true;
     if(started&&!seekPending&&dur&&ct>=startT-0.15&&ct<=endT+0.05)armed=true;
-    if(started&&!armed&&dur&&ct>endT+0.25&&!reseeked){
-      reseeked=true;seekToStart();
+    /* Portion loop guard: if the seek to the portion start was
+       dropped (iOS, esp. play() on an ended element restarting
+       at 0), playback sits BEFORE the portion or past its end
+       and never arms — seek again, throttled, until inside.
+       Every advance/loop/mode lands here, so the portion is
+       respected on each repeat, not just the first play. */
+    if(started&&!armed&&dur&&!seekPending&&
+       (ct<startT-0.25||ct>endT+0.25)&&
+       reseeks<3&&Date.now()-lastReseek>700){
+      reseeks++;lastReseek=Date.now();seekToStart();
     }
     /* ended/paused-at-the-end only mean "finished" once this
        segment has actually played — before that they are the
@@ -328,7 +371,7 @@ M.$("playBtn").onclick=function(){
      each later line (and the loop) can start on its own. The
      first line plays unmuted straight from the tap. */
   M.current.lines.forEach(function(l,i){
-    if(i!==idx&&l.sel&&!l.error)M.primeEl(l.mediaEl)});
+    if(i!==idx&&l.sel&&!l.error)M.primeEl(l.mediaEl,l)});
   M.startPlayback(idx,false);
 };
 M.$("stopBtn").onclick=M.stop;

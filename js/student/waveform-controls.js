@@ -6,7 +6,8 @@ M.peaks=async function peaks(src){
      actual playing, which is how Play went silent. */
   var OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
   if(!OC)throw new Error("no-offline-decode");
-  var buf=await new OC(1,1,44100).decodeAudioData(await (await fetch(src)).arrayBuffer());
+  var ab=src instanceof ArrayBuffer?src:await (await fetch(src)).arrayBuffer();
+  var buf=await new OC(1,1,44100).decodeAudioData(ab);
   var d=buf.getChannelData(0),p=[],max=0;
   for(var i=0;i<BARS;i++){var v=0,a=Math.floor(i*d.length/BARS),b=Math.floor((i+1)*d.length/BARS);
     for(var j=a;j<b;j+=50)v=Math.max(v,Math.abs(d[j]));p.push(v);if(v>max)max=v}

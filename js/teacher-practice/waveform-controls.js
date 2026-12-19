@@ -1,12 +1,13 @@
 /* Teacher page: waveform, transport states, renumber/reorder. */
 (function(M){
 M.peaks=async function peaks(src){
-  var r=await fetch(src);
-  if(!r.ok)throw new Error("load");
-  var ab=await r.arrayBuffer();
-  if(!M.actx)M.actx=new (window.AudioContext||window.webkitAudioContext)();
-  var buf=await Promise.race([M.actx.decodeAudioData(ab),
-    new Promise(function(_,rej){setTimeout(function(){rej(new Error("decode"))},5000)})]);
+  var ab;
+  if(src instanceof ArrayBuffer)ab=src;
+  else{var r=await fetch(src);if(!r.ok)throw new Error("load");ab=await r.arrayBuffer()}
+  var OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  if(!OC)throw new Error("decode");
+  var buf=await Promise.race([new OC(1,1,44100).decodeAudioData(ab),
+    new Promise(function(_,rej){setTimeout(function(){rej(new Error("decode"))},8000)})]);
   var d=buf.getChannelData(0),p=[];
   for(var i=0;i<BARS;i++){var s=0,a=Math.floor(i*d.length/BARS),b=Math.floor((i+1)*d.length/BARS);
     for(var j=a;j<b;j+=50)s=Math.max(s,Math.abs(d[j]));p.push(s)}

@@ -16,7 +16,8 @@ glance and know the one thing to tap next.
 | Folder link can't open | "Can't open this folder" | **Retry**, **Change folder**, home icon |
 | Drive not configured yet | "Drive isn't connected yet" (student) / "Drive isn't connected yet" status (teacher) | Connect keys; teacher can **Continue** phone-only until then |
 | Empty folder | "No lessons yet" with Mirabai | Gear → change folder; home icon |
-| A line can't load | Line shows "This line couldn't load" | **Retry** on the line; rest of the lesson still plays |
+| A line can't load | Line shows "This line couldn't load (reason)" | **Retry** on the line; rest of the lesson still plays |
+| Playback fails/stalls | "Couldn't play Line N — tap Play to try again. (reason)"; Play resets, place kept | Tap **Play** to retry that line |
 | YouTube video blocks embedding | "This video can't play here. Try another video." | Play disabled; teacher picks another video |
 | YouTube load failure | "This video couldn't load. Try again." | Retry / another link |
 | Bad YouTube link | "That doesn't look like a YouTube link." | Fix the link; **Load** stays disabled until it parses |
