@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -88,6 +88,12 @@
       <div><div class="err-big">You're offline.</div></div>
     </div>
     <div class="lesson-list" id="lessonList"></div>
+    <p class="drive-msg hidden" id="driveMsg" role="status"></p>
+    <button class="connect-drive-btn hidden" id="connectDriveBtn" type="button">Connect Drive</button>
+    <div class="drive-actions hidden" id="driveActions">
+      <button class="change-btn" id="driveRetryBtn" type="button">Retry</button>
+      <button class="change-btn" id="driveChangeBtn" type="button">Change folder</button>
+    </div>
   </section>
 
   <!-- 3 · Practice (+ E3 line couldn't load) -->

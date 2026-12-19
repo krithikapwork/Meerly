@@ -106,7 +106,8 @@ M.renumberFiles=async function renumberFiles(lesson){
 M.savingOrder=false;
 M.paintSaveOrder=function paintSaveOrder(){
   var btn=M.$("saveOrderBtn");
-  btn.classList.toggle("hidden",!(M.dirtyLesson&&M.dirtyLesson===M.current));
+  var needs=M.current&&M.lessonNeedsDrive&&M.lessonNeedsDrive(M.current);
+  btn.classList.toggle("hidden",!((M.dirtyLesson&&M.dirtyLesson===M.current)||needs));
   btn.disabled=M.savingOrder;
   if(!M.savingOrder)btn.textContent="Save to Drive";
 }
@@ -132,7 +133,7 @@ window.__teacherReorder=function(ordered){
   M.paintSaveOrder();
 };
 M.$("saveOrderBtn").onclick=async function(){
-  if(!M.dirtyLesson||M.savingOrder)return;
+  if((!M.dirtyLesson&&!(M.current&&M.lessonNeedsDrive&&M.lessonNeedsDrive(M.current)))||M.savingOrder)return;
   if(!M.token){
     M.toTeacherView();M.show("tSigninScreen");
     M.signinMsg("Sign in to save to Drive.");
@@ -141,8 +142,10 @@ M.$("saveOrderBtn").onclick=async function(){
   var btn=M.$("saveOrderBtn");
   M.savingOrder=true;btn.disabled=true;btn.textContent="Saving…";
   try{
-    if(M.dirtyLesson.type==="youtube")await M.saveYouTubeToDrive(M.dirtyLesson);
-    else await M.renumberFiles(M.dirtyLesson);
+    var target=M.dirtyLesson||M.current;
+    if(M.lessonNeedsDrive&&M.lessonNeedsDrive(target))await M.saveLessonToDrive(target);
+    else if(target.type==="youtube")await M.saveYouTubeToDrive(target);
+    else await M.renumberFiles(target);
     M.dirtyLesson=null;M.saveLocal();
   }catch(e){
     /* still unsaved — the button stays for another tap */

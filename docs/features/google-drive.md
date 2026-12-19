@@ -1,0 +1,98 @@
+# Google Drive
+
+**Status: Implemented; live sign-in test pending.** The Google
+Cloud project, Drive API (confirmed enabled), restricted API key, and
+OAuth web client were created Dec 19, 2026, and the keys were wired
+and merged in PR #14. Do not claim Drive is connected until the
+teacher iPhone sign-in test passes.
+
+## Purpose
+
+Drive is the shared library: the teacher writes lessons there,
+students read them with a link. No Meerly server, no student
+accounts, nothing of the teacher's baked into the app — anyone can
+use Meerly with their own Drive folder.
+
+## How it works
+
+- **Students read without signing in.** They paste a folder link
+  (anyone-with-the-link sharing) or open a `?folder=` link. Reads use
+  the Drive API key in `config.js` against
+  `drive/v3/files?q='<parent>' in parents and trashed=false`,
+  `cache: "no-store"` so lessons are always latest.
+- **The teacher signs in with Google** (Google Identity Services
+  token client, scope `drive.file` — only files the app creates).
+  The access token lives in memory only.
+- On sign-in the app finds or creates a **"Meerly Lessons"** folder
+  in her Drive; each subfolder is a lesson. Local-only lessons are
+  kept alongside Drive lessons (matched by name, case-insensitive).
+- Creating a lesson while signed in creates its Drive folder.
+  Saving a line uploads `001 - caption.wav`; saving a YouTube
+  lesson writes/updates `000 - youtube.txt`; reordering renames
+  files only on **Save to Drive**; deleting a lesson/line deletes
+  the Drive folder/file when signed in.
+- Until a client ID is configured, teacher sign-in shows
+  "Google sign-in isn't connected yet." and a temporary **Continue**
+  opens the teacher pages with phone-only storage. Once configured,
+  Continue disappears and sign-in is the only way in.
+- Student connect with no API key configured is honest, not a dead
+  end: "Drive isn't connected yet" (instead of "Can't open this
+  folder").
+
+## Folder layout
+
+```
+Meerly Lessons/
+  Hare Rama/            (example lesson folder)
+    001 - hare rama.wav
+    002 - hare rama.wav
+  Video Lesson/
+    000 - youtube.txt   (link + markers/captions; no clips)
+  Full Song/            (designed, not built)
+    000 - full.m4a
+    000 - lines.txt
+```
+
+- Folder = lesson; file number = line order; text after `NNN - ` is
+  the caption. Stray files are ignored. Media = audio/video MIME
+  types. Lists page at 1000 files, ordered by name.
+
+## Configuration and security
+
+- `config.js` (both pages): `DRIVE_API_KEY`, `CACHE_CAP_MB: 200`.
+  The API key is a public browser identifier, restricted in Google
+  Cloud to the Drive API and to the app's website origin — that
+  restriction is what makes embedding it safe.
+- `js/teacher/config.js` (teacher page only): `GOOGLE_CLIENT_ID`,
+  `STORAGE_CAP_GB: 2`. The client ID is likewise a public
+  identifier. **The client secret is never used, stored, or sent.**
+- OAuth consent screen: External, app name Meerly. OAuth client:
+  Web application, authorised JavaScript origin = the app origin,
+  no redirect URIs.
+- No Drive folder link is baked into the app; each user pastes their
+  own. Students cannot record or write, even to their own Drive —
+  the student page has no such code.
+- The teacher link is unguessable and kept private; it is the only
+  route to teacher pages (no `#teacher` route, no toggle on the
+  student page).
+
+## Plain-words failures
+
+- "Couldn't reach Google. Try again." / "Sign-in didn't finish.
+  Try again." / "Couldn't open your Drive. Try again."
+- "Sign in to save to Drive." when saving order signed-out.
+- Upload/save failures keep the phone copy and say so (see
+  [youtube lessons](youtube-lessons.md)).
+
+## Acceptance checks
+
+- Teacher link → Sign in with Google → allow
+  Drive → record/save a line → it lands in "Meerly Lessons" in
+  Drive → student view (folder connected) shows it; student view
+  without the folder still shows built-in only.
+- If sign-in fails, first check the Drive API is enabled in the
+  Google Cloud project (confirmed enabled Dec 19, 2026).
+
+## Sharing and student connect (implemented Dec 19, 2026)
+- Teacher shares the top-level **Meerly Lessons** folder: Anyone with the link → Viewer. Students paste that folder link (gear or Connect Drive) or open a student link carrying `?folder=<id>` to auto-connect. API-key reads only work for anyone-with-link folders; an unshared folder reads as "Can't read lessons from Drive" with Retry / Change folder.
+- Save to Drive anytime: any teacher lesson with phone/not-saved (orange/red) lines, or a phone-only YouTube lesson, shows **Save to Drive** whenever signed in (lessons list and lesson page). Lessons save locally first, then push; icons become ✓ and the student view then shows the lesson. Includes lessons recorded before sign-in.

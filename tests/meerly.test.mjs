@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v10/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v12/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -490,7 +490,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v10/);
+  assert.match(sw, /meerly-v12/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -505,8 +505,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=8/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=9/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=9/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=11/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -595,7 +595,12 @@ test("student view shows only Drive + built-in, never phone-saved", () => {
     // guard applied on connect and on every render (switch/offline paths)
     const text = read(rel);
     assert.match(text, /M\.lessons=M\.studentLessons\(\[M\.DEFAULT_LESSON\]/);
-    assert.match(text, /renderLessons=function renderLessons\(\)\{\s*M\.lessons=M\.studentLessons\(M\.lessons\)/);
+    if (rel.startsWith("js/student/"))
+      assert.match(text, /renderLessons=function renderLessons\(\)\{\s*M\.lessons=M\.studentLessons\(M\.lessons\)/);
+    else
+      // teacher link: render merges phone lessons ONLY in test mode;
+      // withLocalLessons itself starts from the studentLessons guard
+      assert.match(text, /renderLessons=function renderLessons\(\)\{\s*M\.lessons=M\.withLocalLessons\(M\.lessons\)/);
     // switch/refresh with no latest Drive fetch: built-in only, no cached list
     assert.match(text, /M\.lessons=\[M\.DEFAULT_LESSON\];M\.offline=false;M\.renderLessons\(\)/);
     assert.match(text, /M\.offline=true;M\.lessons=\[M\.DEFAULT_LESSON\];M\.renderLessons\(\)/);
@@ -816,4 +821,141 @@ test("teacher can delete youtube lesson incl unsaved, with confirm", () => {
   for (const rel of ["styles.css", "css/teacher.css"])
     assert.match(read(rel), /body\{overflow-x:hidden\}/,
       rel + ": no horizontal scroll from player");
+});
+
+test("teacher test mode: preview phone lessons, off/reload = real student view", () => {
+  // Behavioural: teacher toggle state + practice-page merge.
+  const btn = { textContent: "", attrs: {}, onclick: null,
+    setAttribute(k, v) { this.attrs[k] = v; } };
+  const teacher = { $: (id) => (id === "testModeBtn" ? btn : null),
+    tLessons: [
+      { name: "Hare Rama", lines: [
+        { bundled: true, src: "line-1.mp3" },
+        { bundled: true, src: "line-2.mp3" },
+        { caption: "mine", src: "blob:phone-line-3" } ] },
+      { name: "Phone Only", lines: [{ caption: "a", src: "blob:phone" }] },
+      { name: "Phone Video", type: "youtube", youtubeId: "dQw4w9WgXcQ",
+        lines: [{ caption: "v", ytStart: 0, ytEnd: 10 }] },
+      { name: "Empty", lines: [] },
+    ] };
+  const s1 = { window: { MeerlyTeacher: teacher } };
+  vm.runInNewContext(read("js/teacher/test-mode.js"), s1);
+  // default off, and the toggle paints its state
+  assert.equal(teacher.testMode, false, "test mode defaults off");
+  assert.equal(btn.textContent, "Test mode: Off");
+  assert.equal(btn.attrs["aria-pressed"], "false");
+  assert.equal(s1.window.__meerlyTestMode(), false);
+
+  const practice = { CFG: {}, teacherMode: false };
+  const s2 = { window: { MeerlyTeacherPractice: practice,
+    __meerlyTestMode: s1.window.__meerlyTestMode,
+    __meerlyLocalLessons: s1.window.__meerlyLocalLessons }, console };
+  vm.runInNewContext(read("js/teacher-practice/lessons-drive.js"), s2);
+  const base = [
+    { name: "Hare Rama", lines: [
+      { bundled: true, src: "line-1.mp3" },
+      { bundled: true, src: "line-2.mp3" } ] },
+    { name: "Drive Lesson", lines: [{ id: "drive1", src: "https://drive/1" }] },
+  ];
+  // OFF: exactly what a real student sees — no phone lessons/lines
+  let out = practice.withLocalLessons(base);
+  assert.deepEqual(out.map((l) => l.name), ["Hare Rama", "Drive Lesson"]);
+  assert.equal(out[0].lines.length, 2, "phone line hidden when off");
+
+  // ON via the toggle: phone lessons (all types) join the preview,
+  // local Hare Rama (with her line 3) replaces the built-in copy
+  btn.onclick();
+  assert.equal(teacher.testMode, true);
+  assert.equal(btn.textContent, "Test mode: On");
+  assert.equal(btn.attrs["aria-pressed"], "true");
+  out = practice.withLocalLessons(base);
+  assert.deepEqual(out.map((l) => l.name),
+    ["Hare Rama", "Drive Lesson", "Phone Only", "Phone Video"],
+    "on: local lessons previewed, empty lesson skipped");
+  assert.equal(out[0].lines.length, 3, "on: recorded line 3 in preview");
+  assert.equal(out[2].lines[0].src, "blob:phone");
+  assert.equal(out[3].type, "youtube");
+  assert.equal(out[3].lines[0].ytEnd, 10);
+  // preview copies never mutate the teacher's own lessons
+  assert.equal(teacher.tLessons[1].lines[0].num, undefined);
+
+  // OFF again: phone lessons drop straight back out of the list
+  btn.onclick();
+  out = practice.withLocalLessons(out);
+  assert.deepEqual(out.map((l) => l.name), ["Hare Rama", "Drive Lesson"]);
+  assert.equal(out[0].lines.length, 2);
+
+  // Reload = fresh state: a new run of the file starts off, and
+  // nothing about test mode is ever persisted
+  const s3 = { window: { MeerlyTeacher: { $: () => btn, tLessons: [] } } };
+  vm.runInNewContext(read("js/teacher/test-mode.js"), s3);
+  assert.equal(s3.window.MeerlyTeacher.testMode, false, "reload turns it off");
+  assert.doesNotMatch(read("js/teacher/test-mode.js"),
+    /localStorage|indexedDB|sessionStorage/, "test mode is memory only");
+
+  // UI: toggle at the bottom of Your lessons, clear bar in student view
+  const html = read(TEACHER_HTML);
+  assert.match(html, /id="testModeBtn"[^>]*aria-pressed="false">Test mode: Off</);
+  assert.ok(html.indexOf('id="testModeBtn"') <
+            html.indexOf('id="studentViewBtn"'),
+    "toggle sits by Switch to student view");
+  assert.match(html, /id="testModeBar"[^>]*>Test mode</);
+  assert.match(html, /id="testModePracticeBar"[^>]*>Test mode</);
+  assert.match(read("js/teacher-practice/lessons-drive.js"),
+    /paintTestModeBar\(\);\s*M\.show\("lessonsScreen"\)/);
+  assert.match(read("js/teacher-practice/lesson-lines.js"),
+    /paintTestModeBar\(\)/, "bar also painted on the practice page");
+  // student link: no test-mode code anywhere
+  for (const rel of studentFiles)
+    assert.doesNotMatch(read(rel), /testMode|Test mode/,
+      `${rel} must not contain test mode`);
+});
+
+test("Connect Drive home + visible Drive failure + save anytime", () => {
+  for (const rel of ["index.html", TEACHER_HTML]) {
+    const html = read(rel);
+    assert.match(html, /id="connectDriveBtn"[^>]*>Connect Drive</, rel);
+    assert.match(html, /id="driveMsg"/, rel);
+    assert.ok(html.indexOf('id="lessonList"') < html.indexOf('id="connectDriveBtn"'),
+      "Connect Drive under Lessons on home");
+  }
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    const js = read(rel);
+    assert.match(js, /Anyone with the link, Viewer/, "sharing explained");
+    assert.match(js, /driveConnected=true/, "connected only after fetch");
+    assert.match(js, /supportsAllDrives=true/, "all-drives read");
+    assert.doesNotMatch(js, /M\.show\("folderErrorScreen"\)\s*;\s*\}\s*\}/,
+      "failure is not silent built-in only");
+  }
+  assert.match(read("js/student/connect-settings.js"),
+    /q\.get\("folder"\)[\s\S]*M\.connect/, "?folder= auto-connects");
+  assert.match(read("js/student/connect-settings.js"),
+    /connectedPill.*driveConnected/, "pill only when really connected");
+  const save = read("js/teacher/save-upload.js");
+  assert.match(save, /lessonNeedsDrive/);
+  assert.match(save, /saveLessonToDrive/);
+  assert.match(save, /await M\.saveLocal\(\); \/\* local first, then push \*\//);
+  assert.match(read("js/teacher/lessons.js"), /Save to Drive/);
+  assert.match(read("js/teacher/lesson-edit.js"),
+    /lessonNeedsDrive\(M\.current\)/, "lesson page save anytime");
+  // student bundle still has no teacher/save code
+  for (const rel of studentFiles)
+    assert.doesNotMatch(read(rel), /saveLessonToDrive|lessonNeedsDrive/,
+      `${rel} must not contain teacher save code`);
+});
+
+test("honest Drive status: read-fail and empty folder are plain", () => {
+  for (const rel of ["index.html", TEACHER_HTML]) {
+    assert.match(read(rel), /id="driveRetryBtn"[^>]*>Retry</, rel);
+    assert.match(read(rel), /id="driveChangeBtn"[^>]*>Change folder</, rel);
+  }
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    const js = read(rel);
+    assert.match(js, /Can't read lessons from Drive/, rel + " read-fail");
+    assert.match(js, /No lessons in this folder yet/, rel + " empty");
+    assert.match(js, /driveConnected=false/, rel + " fail clears connected");
+    assert.match(js, /driveActions/, rel + " retry/change shown");
+  }
 });

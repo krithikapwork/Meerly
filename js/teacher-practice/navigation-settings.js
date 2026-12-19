@@ -89,7 +89,7 @@ M.openAppSettings=function openAppSettings(from){
   try{M.$("folder2").value=localStorage.meerlyFolder||M.lastLink||""}catch(e){}
   M.$("folder2").readOnly=true;
   M.$("changeFolderBtn").textContent="Change folder";
-  M.$("connectedPill").style.display=M.$("folder2").value?"":"none";
+  M.$("connectedPill").style.display=M.driveConnected?"":"none";
   M.show("appSettingsScreen");
 }
 M.$("gearBtn").onclick=function(){M.openAppSettings("lessonsScreen")};

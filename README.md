@@ -27,7 +27,7 @@ numbered HTML file (keep that link private).
   `connect-settings`
 - `js/teacher-practice/` — the practice page as seen on the teacher link
   (same features, plus record/edit/delete/reorder controls)
-- `js/teacher/` — teacher features: `state`, `view-switch`,
+- `js/teacher/` — teacher features: `state`, `view-switch`, `test-mode`,
   `sign-in-drive`, `lessons`, `lesson-edit`, `record`,
   `record-trim-playback`, `save-upload`
 
@@ -44,9 +44,15 @@ Playback note: each line has its own media element, primed inside the
 Play tap; never swap `src` on a shared element (iOS refuses playback
 outside a tap after the first line).
 
+## Specification
+
+`docs/SPEC.md` is the readable spec of what was implemented, one
+file per feature in `docs/features/` — detailed enough to recreate
+the app, with designed-but-not-built features marked as such.
+
 ## Still pending
 
-- Google Drive API key + OAuth client ID (placeholders in config)
+- Teacher iPhone Google Drive sign-in test (keys merged in PR #14)
 - iPhone re-test of playback on the live Pages links
 
 ## Tests

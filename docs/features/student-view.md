@@ -1,0 +1,89 @@
+# Student view
+
+**Status: Implemented.** This is `index.html`, and the same pages
+inside the teacher link when switched to student view.
+
+## Purpose
+
+A student opens the link, connects the lessons folder the teacher
+gave them (once), and practises. No sign-in, no recording, no teacher
+controls — and none of that code is even shipped on this page.
+
+## Screens and exact labels
+
+1. **First launch** — Mirabai medallion, "Where are your lessons?",
+   a link field (placeholder `drive.google.com/…`), **Paste**,
+   **Connect** (disabled until the field has text). In the teacher
+   link only, "Switch to teacher view" at the bottom.
+2. **Lessons** (home) — Mirabai + Meerly + tagline, "Lessons", gear
+   icon (app settings), the lesson list (name + chevron), built-in
+   Hare Rama first, Drive lessons after it. Offline banner when
+   offline: "You're offline."
+3. **Practice** — back arrow, lesson title, selected count,
+   **Select all** / **Clear all** / **Clear portions**, the lines
+   (see [playback](playback.md)), bottom bar **Play** / **Stop** /
+   **Settings**.
+4. **Playback settings** — "Playback settings", **Speed** slider
+   0.25×–2× (default 1×, ends labelled "0.25× slow" / "2× fast"),
+   **Play mode**: "Practice along", "Repeat after teacher",
+   "Repeat twice", **Done**. Back returns to the lesson; playback
+   keeps going while settings change.
+5. **App settings** (gear) — "App settings", "Google Drive",
+   "Your lessons" with a "Connected" pill when a folder is set, the
+   folder link (read-only until **Change folder** → **Save folder**),
+   **Done**.
+6. **Can't open this folder** — "Can't open this folder", **Retry**
+   (disabled with no previous link), **Change folder**.
+7. **No lessons yet** — Mirabai medallion, "No lessons yet", gear.
+
+## Behaviour rules
+
+- The built-in Hare Rama lesson (2 lines) is always present, with or
+  without a connected folder, online or offline.
+- Connecting: paste a Drive folder link (or open the page with
+  `?folder=<id-or-link>` for one-tap connect). The link is remembered
+  in `localStorage.meerlyFolder`; on later visits the folder loads
+  automatically. Reading needs no Google sign-in — only the Drive
+  API key in `config.js`.
+- **Always latest.** Every entry to student home refetches the Drive
+  folder fresh (`cache: "no-store"`). There is no cached-list
+  fallback: if the latest can't load, the student sees built-in only
+  (plus the offline banner when offline), never a stale list.
+- **Only Drive + built-in.** A guard (`studentLessons`) drops every
+  line that is neither built-in nor carrying a Drive file id, and
+  drops lessons left empty — so phone-saved lessons/lines can never
+  reach student view. The one exception is teacher
+  [test mode](test-mode.md), teacher link only.
+- If the folder contains subfolders, each subfolder is a lesson; if
+  it contains files directly, they form one lesson named "Lessons".
+  Stray non-media files are ignored. A folder containing
+  `000 - youtube.txt` is a YouTube lesson (see
+  [youtube lessons](youtube-lessons.md)).
+- Line order and captions come from file names: `001 - caption.wav`
+  is Line 1 with caption "caption" shown under the line, read-only.
+  Unnumbered media sorts last.
+- Speed and play mode persist across reload
+  (`localStorage.meerlySpeed`, `localStorage.meerlyMode`).
+- Back goes one step back (practice → Lessons, settings → lesson,
+  app settings → where you came from). No dead ends.
+
+## Data
+
+- `localStorage`: `meerlyFolder`, `meerlySpeed`, `meerlyMode` only.
+- Drive audio is cached for offline practice (see
+  [storage and offline](storage-and-offline.md)); phone audio never is.
+
+## Acceptance checks
+
+- Student files contain no MediaRecorder, getUserMedia, OAuth,
+  sign-in, record, or teacher code (the mode name "Repeat after
+  teacher" excepted), and load no teacher files.
+- Phone-only lesson and phone line added to Hare Rama never appear;
+  Drive + built-in always do.
+- Latest-fetch and offline behaviour as above.
+
+## Connect Drive home (implemented Dec 19, 2026)
+- First-load home (Mirabai + Meerly + tagline + Lessons) shows a clear **Connect Drive** button when no folder is connected; it disappears once the folder is read successfully. The gear remains to change folder.
+- A student link with `?folder=<folder-id>` auto-connects on open, no pasting.
+- Honest status: "Connected" shows only after the folder was actually read. If the folder is unreadable, home says "Can't read lessons from Drive" with **Retry / Change folder**; if readable but empty, "No lessons in this folder yet" with Retry / Change folder. Never silently built-in only.
+- The teacher must share **Meerly Lessons** in Drive as Anyone with the link → Viewer; students get only that folder link, never the whole Drive.

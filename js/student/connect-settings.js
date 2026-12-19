@@ -26,10 +26,15 @@ M.openAppSettings=function openAppSettings(origin){
   try{M.$("folder2").value=localStorage.meerlyFolder||M.lastLink||""}catch(e){}
   M.$("folder2").readOnly=true;
   M.$("changeFolderBtn").textContent="Change folder";
-  M.$("connectedPill").style.display=M.$("folder2").value?"":"none";
+  M.$("connectedPill").style.display=M.driveConnected?"":"none";
   M.show("appSettingsScreen");
 }
 M.$("gearBtn").onclick=function(){M.openAppSettings("lessonsScreen")};
+M.$("connectDriveBtn").onclick=function(){M.openAppSettings("lessonsScreen")};
+M.$("driveChangeBtn").onclick=function(){M.openAppSettings("lessonsScreen")};
+M.$("driveRetryBtn").onclick=function(){
+  var link=M.lastLink||"";try{link=link||localStorage.meerlyFolder||""}catch(e){}
+  if(link)M.connect(link);else M.openAppSettings("lessonsScreen")};
 M.$("emptyGear").onclick=function(){M.openAppSettings("emptyScreen")};
 M.$("appBack").onclick=function(){M.backTo(M.appOrigin)};
 M.$("changeFolderBtn").onclick=function(){
