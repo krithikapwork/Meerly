@@ -87,18 +87,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--marigold);outli
 .title-nav-row .app-title{margin:0}
 .err-top-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
 #firstScreen .err-top-row,#appSettingsScreen .err-top-row,#folderErrorScreen .err-top-row{justify-content:flex-start}
-.lessons-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.lessons-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .home-btn,.back-btn,.gear-btn{
   width:44px;height:44px;border-radius:50%;flex:none;padding:0;display:grid;place-items:center;
   color:var(--maroon-deep);background:rgba(255,253,246,.85);border:1.5px solid var(--line);
   box-shadow:0 5px 14px rgba(109,18,32,.14);transition:transform .12s,background .2s}
 .home-btn:active,.back-btn:active,.gear-btn:active{transform:scale(.95)}
 .home-btn:hover,.back-btn:hover,.gear-btn:hover{background:#f7ecd2}
-.gear-btn{width:46px;height:46px;margin-top:8px}
-.err-top-row .gear-btn{margin-top:0;width:42px;height:42px}
-.err-top-row .home-btn,.err-top-row .back-btn{width:42px;height:42px}
+/* home/back/gear: one size, one baseline, every screen */
+.home-btn,.back-btn,.gear-btn{width:44px;height:44px;margin:0;align-self:center}
+.home-btn svg,.back-btn svg,.gear-btn svg{width:22px;height:22px}
 #practiceScreen .title-nav-row{margin-top:6px}
-#practiceScreen .title-nav-row .home-btn,#practiceScreen .title-nav-row .back-btn{width:40px;height:40px}
 #practiceScreen .app-title{font-size:32px}
 
 /* Mirabai medallion */
@@ -392,9 +391,18 @@ body{overflow-x:hidden}
 
 .connect-drive-btn{margin:22px auto 0;display:block;padding:13px 26px;border-radius:999px;border:1px solid var(--maroon,#6d1220);background:var(--maroon,#6d1220);color:#fff8ea;font:inherit;font-weight:600;cursor:pointer}
 .connect-drive-btn.hidden,.drive-msg.hidden{display:none}
-.drive-msg{margin:18px 4px 0;text-align:center;line-height:1.45;color:var(--alert,#8a2b2b)}
+.drive-msg{margin:22px 4px 0;text-align:center;font-size:14px;color:#8a6d3b}
+.settings-note{margin:4px 0 14px;text-align:center;font-size:14px;color:#8a6d3b}
 .save-drive-btn{flex:none;padding:8px 12px;border-radius:999px;border:1px solid var(--maroon,#6d1220);background:transparent;color:var(--maroon,#6d1220);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .save-drive-btn:disabled{opacity:.45}
 
-.drive-actions{display:flex;gap:12px;justify-content:center;margin-top:14px}
+.drive-actions{display:flex;gap:12px;justify-content:center;margin-top:10px}
 .drive-actions.hidden{display:none}
+
+/* Compact lesson list (Dec 19, 2026): rows 84px/28px -> 52px/20px */
+.lesson-list{gap:8px;margin-top:16px}
+.lesson{padding:12px 16px;min-height:52px;border-radius:16px}
+.lesson .name{font-size:20px}
+.lesson .chev{width:28px;height:28px}
+.big-btn{min-height:48px;font-size:15px;border-radius:16px}
+.change-btn,.done-btn,.connect-btn{min-height:48px;font-size:16px;border-radius:16px}

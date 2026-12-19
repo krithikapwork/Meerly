@@ -103,3 +103,12 @@ would — on the same practice page, not a separate preview.
   lesson** is a modest pill below the list; Drive note, legend,
   storage, Test mode, and Switch to student view are quiet at the
   very bottom. Same bottom-quiet rule on every teacher screen.
+
+## Sign-in persistence + compact layout (Dec 19, 2026)
+- Cached token (see google-drive.md): valid goes straight to Your
+  lessons; expired tries silent refresh first; **Sign out** quiet
+  at the bottom clears it. No Home button on Your lessons itself.
+- Compact sizes (last in CSS cascade, cache-busted): lesson rows
+  48px/19px (was 84px/28px base), line rows tighter, record /
+  save / control buttons 46-48px (was 54-68px), Google button
+  52px (was 64px), new-lesson input/create 44px.

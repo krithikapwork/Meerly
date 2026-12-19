@@ -79,18 +79,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--marigold);outli
 .title-nav-row{display:flex;align-items:center;gap:8px;margin-top:8px}
 .title-nav-row .app-title{margin:0}
 .err-top-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
-.lessons-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.lessons-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .home-btn,.back-btn,.gear-btn{
   width:44px;height:44px;border-radius:50%;flex:none;padding:0;display:grid;place-items:center;
   color:var(--maroon-deep);background:rgba(255,253,246,.85);border:1.5px solid var(--line);
   box-shadow:0 5px 14px rgba(109,18,32,.14);transition:transform .12s,background .2s}
 .home-btn:active,.back-btn:active,.gear-btn:active{transform:scale(.95)}
 .home-btn:hover,.back-btn:hover,.gear-btn:hover{background:#f7ecd2}
-.gear-btn{width:46px;height:46px;margin-top:8px}
-.err-top-row .gear-btn{margin-top:0;width:42px;height:42px}
-.err-top-row .home-btn,.err-top-row .back-btn{width:42px;height:42px}
+/* home/back/gear: one size, one baseline, every screen */
+.home-btn,.back-btn,.gear-btn{width:44px;height:44px;margin:0;align-self:center}
+.home-btn svg,.back-btn svg,.gear-btn svg{width:22px;height:22px}
 #practiceScreen .title-nav-row{margin-top:6px}
-#practiceScreen .title-nav-row .home-btn,#practiceScreen .title-nav-row .back-btn{width:40px;height:40px}
 #practiceScreen .app-title{font-size:28px}
 
 /* Mirabai medallion */
@@ -664,9 +663,35 @@ body{overflow-x:hidden}
 
 .connect-drive-btn{margin:22px auto 0;display:block;padding:13px 26px;border-radius:999px;border:1px solid var(--maroon,#6d1220);background:var(--maroon,#6d1220);color:#fff8ea;font:inherit;font-weight:600;cursor:pointer}
 .connect-drive-btn.hidden,.drive-msg.hidden{display:none}
-.drive-msg{margin:18px 4px 0;text-align:center;line-height:1.45;color:var(--alert,#8a2b2b)}
+.drive-msg{margin:22px 4px 0;text-align:center;font-size:14px;color:#8a6d3b}
+.settings-note{margin:4px 0 14px;text-align:center;font-size:14px;color:#8a6d3b}
 .save-drive-btn{flex:none;padding:8px 12px;border-radius:999px;border:1px solid var(--maroon,#6d1220);background:transparent;color:var(--maroon,#6d1220);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .save-drive-btn:disabled{opacity:.45}
 
-.drive-actions{display:flex;gap:12px;justify-content:center;margin-top:14px}
+.drive-actions{display:flex;gap:12px;justify-content:center;margin-top:10px}
 .drive-actions.hidden{display:none}
+
+/* Compact teacher layout (Dec 19, 2026 re-check; last in cascade
+   so it wins): lesson rows 84px/28px -> 48px/19px, line rows
+   tighter, big buttons 54-68px -> 46-48px modest pills. */
+.teacher-lesson-list{margin-top:12px;gap:7px}
+.teacher-lesson-list .lesson{padding:10px 14px;min-height:48px;border-radius:16px}
+.teacher-lesson-list .lesson .name{font-size:19px}
+.teacher-lesson-list .lesson .chev{width:28px;height:28px}
+.lesson-list{gap:8px}
+#lessonsScreen .lesson{padding:12px 16px;min-height:52px}
+#lessonsScreen .lesson .name{font-size:20px}
+.line{padding:6px 12px 7px;border-radius:16px}
+.line .label{font-size:15px}
+.big-btn{min-height:48px;font-size:15px;border-radius:16px}
+.record-btn,.save-order-btn{min-height:46px;font-size:16px;border-radius:16px}
+.ctl-btn,.stop-rec-btn,.playback-btn,.save-btn,.rerecord-btn{min-height:46px;font-size:15.5px;border-radius:16px}
+.tap-record-btn{min-height:48px;font-size:17px;border-radius:16px}
+.google-btn{min-height:52px;font-size:16px;border-radius:16px}
+.change-btn,.done-btn,.connect-btn{min-height:48px;font-size:16px;border-radius:16px}
+.new-lesson-row input{min-height:44px}
+.create-lesson-btn{min-height:44px}
+.lesson-type{padding:8px}
+.mode{min-height:56px;padding:14px 16px}
+.yt-line{padding:8px 10px}
+.rec-orb{width:72px;height:72px}

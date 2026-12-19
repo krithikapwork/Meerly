@@ -37,7 +37,6 @@ M.openAppSettings=function openAppSettings(origin){
 }
 M.$("gearBtn").onclick=function(){M.openAppSettings("lessonsScreen")};
 M.$("connectDriveBtn").onclick=function(){M.openAppSettings("lessonsScreen")};
-M.$("driveChangeBtn").onclick=function(){M.openAppSettings("lessonsScreen")};
 M.$("driveRetryBtn").onclick=function(){
   var link=M.lastLink||"";try{link=link||localStorage.meerlyFolder||""}catch(e){}
   if(link)M.connect(link);else M.openAppSettings("lessonsScreen")};
@@ -71,11 +70,11 @@ M.$("folderRetryBtn").onclick=function(){
   if(M.lastLink)M.connect(M.lastLink,M.errOrigin);else M.goFirst("folderErrorScreen")};
 M.$("folderChangeBtn").onclick=function(){M.openAppSettings("folderErrorScreen")};
 var q=new URLSearchParams(location.search);
+M.renderLessons(); /* Hare Rama instantly, Drive in background */
 if(q.get("folder")){M.$("folder").value=q.get("folder");M.paintConnect();M.connect(q.get("folder"),"lessonsScreen")}
 else{
   var saved="";try{saved=localStorage.meerlyFolder||""}catch(e){}
   if(saved){M.$("folder").value=saved;M.paintConnect()}
   if(saved&&M.CFG.DRIVE_API_KEY)M.connect(saved,"lessonsScreen");
-  else M.renderLessons();
 }
 })(window.MeerlyStudent);

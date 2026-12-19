@@ -13,7 +13,6 @@ M.$("settingsBack").onclick=function(){M.show(M.current?"practiceScreen":"lesson
 M.$("firstBack").onclick=function(){M.backTo(M.firstOrigin)};
 M.$("errBack").onclick=function(){M.backTo(M.errOrigin)};
 M.$("emptyHome").onclick=M.goLessons;
-M.$("lessonsHome").onclick=M.goLessons;
 M.$("selectAll").onclick=function(){if(!M.current)return;M.bulkSel=true;
   M.current.lines.forEach(function(l){if(!l.error)M.setSel(l,true)});
   M.bulkSel=false;M.updateCount();M.primeSelected(null)};
