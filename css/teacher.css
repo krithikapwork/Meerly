@@ -808,9 +808,18 @@ body{overflow-x:hidden}
 .body{padding-top:10px;padding-bottom:12px}
 .state-legend{display:none!important}
 
-/* view switch: top, next to Teacher view label, every screen */
-.view-switch-bottom,.student-view-btn{position:absolute;top:2px;right:0;z-index:7;
-  margin:0;padding:6px 10px;font-size:12.5px;min-height:34px}
+/* Teacher view label + view switch: quiet stack in the
+   top-right corner on every screen (Dec 19) — label above,
+   switch below it, never centered or distracting. A strip is
+   reserved at the top of each screen so headers, gear, back
+   and titles never sit under the corner. */
+section.screen{padding-top:40px}
+.teacher-view-bar{position:absolute;top:1px;right:10px;z-index:7;
+  width:auto;margin:0;padding:0;text-align:right;pointer-events:none;
+  font-size:10px;letter-spacing:.14em;opacity:.8}
+.signin-state .teacher-view-bar{align-self:auto}
+.view-switch-bottom,.student-view-btn{position:absolute;top:15px;right:2px;z-index:7;
+  margin:0;padding:4px 8px;font-size:12px;min-height:30px}
 .screen{position:relative}
 #teacherExtras .view-switch-bottom{display:block}
 #teacherExtras{margin-top:0}

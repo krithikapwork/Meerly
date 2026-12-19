@@ -83,9 +83,11 @@ would — on the same practice page, not a separate preview.
 - **Layout (Dec 19)**: lines frame tall (many lines visible,
   scrolls between pinned header/transport); YouTube expand is a
   small ⛶ icon over the player top corner, no Expand row; no
-  legend; Switch to student/teacher view pinned top beside the
-  Teacher view label on every screen.
-- **Build stamp**: tiny "Meerly v37 · Dec 19, 5:40 PM" pinned in
+  legend; "Teacher view" label and Switch to student/teacher
+  view are a quiet stack in the top-right corner on every
+  screen (label above, switch below, reserved top strip so
+  headers never sit under them) — never centered.
+- **Build stamp**: tiny "Meerly v38 · Dec 19, 5:42 PM" pinned in
   the gold bottom border on every screen (student + teacher),
   visible without scrolling; a strip is reserved above it so
   pinned transport/controls never sit under it. Updated on every
@@ -98,8 +100,8 @@ would — on the same practice page, not a separate preview.
 
 ## Acceptance checks
 
-- View switches at the bottom as actions; quiet "Teacher view" info
-  label at top; Drive status/legend/storage below the lessons.
+- "Teacher view" label + view switch quiet in the top-right
+  corner on every screen; Drive status/storage below lessons.
 - Switching ×5 with no state loss; icons + legend correct per state.
 - Built-in Hare Rama always whole (2 lines) in teacher view; a
   stored snapshot can never drop its lines.
