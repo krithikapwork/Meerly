@@ -66,6 +66,37 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       [{ caption: (keep && keep[0]) || "", ytStart: 0, ytEnd: dur,
          dur: dur, size: 0 }];
   };
+  /* Tap-to-split while the video plays: each tap ends the next
+     line at the current time. Line 1 runs from 0 (or a marked
+     start), each next line from the previous line's end, so the
+     lines stay back to back with no gaps. Taps that would make a
+     line under half a second, or land before the last cut, are
+     refused with a plain reason instead of making a bad line. */
+  YT.splitHere = function (lines, now, dur, startAt) {
+    lines = lines || [];
+    var start = startAt != null ? startAt :
+      (lines.length ? lines[lines.length - 1].ytEnd : 0);
+    now = +now || 0;
+    if (dur > 0 && now > dur) now = dur;
+    if (now < start) return { ok: false, reason: "before",
+      message: "That is before the last split." };
+    if (now - start < 0.5) return { ok: false, reason: "close",
+      message: "Too close to the last split." };
+    return { ok: true, line: { caption: "", ytStart: start,
+      ytEnd: now, dur: now - start, size: 0 } };
+  };
+  /* The last partial line, from the last cut to the end of the
+     video, added on Save after tap-to-split. Null when there is
+     nothing worth adding (no lines, unknown length, or the last
+     line already runs to the end). */
+  YT.finishLine = function (lines, dur) {
+    lines = lines || [];
+    if (!lines.length || !(dur > 0)) return null;
+    var start = lines[lines.length - 1].ytEnd;
+    if (dur - start < 0.5) return null;
+    return { caption: "", ytStart: start, ytEnd: dur,
+      dur: dur - start, size: 0 };
+  };
   YT.snapRate = function (v) {
     var rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], best = 1;
     rates.forEach(function (r) { if (Math.abs(r - v) < Math.abs(best - v)) best = r });

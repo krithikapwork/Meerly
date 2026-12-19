@@ -19,8 +19,9 @@ would — on the same practice page, not a separate preview.
 2. **Your lessons** — "Teacher view" label, home icon, Mirabai +
    Meerly + tagline, "Your lessons", **+ New lesson**, the lesson
    list (each row: name, saved-state icon, chevron; a 🗑 delete
-   button on non-built-in lessons with inline confirm
-   "Delete <name>?" **Delete** / **Keep**). Below the lessons, at
+   button on non-built-in lessons; tapping it deletes at once,
+   no confirmation, and a "Deleted <name>" bar with **Undo**
+   shows for 8 seconds). Below the lessons, at
    the very bottom in this order: Drive status line, saved-state
    legend, storage banner/meter, **Test mode: Off/On**,
    **Switch to student view**.
@@ -32,7 +33,7 @@ would — on the same practice page, not a separate preview.
    usable at 390px and narrower — the name field never squeezes.
 4. **Inside a lesson** — the student practice page itself, plus:
    "Teacher view" label, per-line saved-state icon, drag grip,
-   pencil (edit) and trash (delete, inline confirm) on her own
+   pencil (edit) and trash (delete at once, **Undo** bar for 8 seconds) on her own
    lines only, **Record Line N** (or **Add line** for YouTube),
    **Push to Drive** when order changed, "Switch to student view",
    legend at the bottom. Built-in lines have no grip/edit/delete.
@@ -66,12 +67,17 @@ would — on the same practice page, not a separate preview.
   the move; **Push to Drive** then renames files to `001, 002, …`
   (or rewrites the YouTube marker file). Saving without sign-in
   prompts sign-in ("Sign in to push to Drive.").
-- **Delete lesson**: trash in the list or in the YouTube editor,
-  inline confirm, built-in never deletable. The Drive folder is
-  deleted too when signed in; the phone copy always goes; deletion
-  survives reload.
-- **Delete line**: trash on the line, inline confirm; Drive file
-  deleted when signed in; remaining lines renumber.
+- **Delete lesson**: trash in the list or **Delete lesson** in an
+  editor deletes immediately — no Delete/Keep confirmation —
+  built-in never deletable. A "Deleted <name>" **Undo** bar shows
+  for 8 seconds; Undo restores the lesson at its old position
+  with its saved state and clears the pending-delete tombstone.
+  Local-first: the Drive folder is deleted only on Push to Drive;
+  deletion survives reload.
+- **Delete line**: trash/Delete on the line deletes immediately,
+  same 8-second **Undo** bar ("Deleted Line N") restoring the
+  line, its position, saved state and pending-delete tombstone;
+  remaining lines renumber. Drive applies on Push to Drive.
 - Lessons, recordings, deletes, and reorders persist on the phone
   (IndexedDB) across reload, with a plain warning if saving fails:
   "Couldn't save on this phone. Keep this page open."

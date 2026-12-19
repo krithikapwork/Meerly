@@ -166,7 +166,25 @@ M.deletingLine=false;
 window.__teacherDeleteLine=async function(idx){
   if(M.deletingLine||!M.current||!M.current.lines[idx])return;
   M.deletingLine=true;
-  var line=M.current.lines[idx];
+  var lesson=M.current,line=lesson.lines[idx];
+  var pendingBefore=(lesson.pendingDeletes||[]).slice();
+  var flags=lesson.lines.map(function(x){
+    return {ytDrive:x.ytDrive,fsDrive:x.fsDrive,unsynced:x.unsynced}});
+  var lessonFlags={unsynced:lesson.unsynced};
+  function offerUndo(){
+    M.showUndo("Deleted Line "+(idx+1),async function(){
+      lesson.lines.splice(Math.min(idx,lesson.lines.length),0,line);
+      lesson.lines.forEach(function(l,i){l.num=i+1});
+      lesson.lines.forEach(function(x,i){
+        var f=flags[i<idx?i:i-1];if(!f)return;
+        x.ytDrive=f.ytDrive;x.fsDrive=f.fsDrive;x.unsynced=f.unsynced});
+      lesson.pendingDeletes=pendingBefore;
+      lesson.unsynced=lessonFlags.unsynced;
+      if(M.dirtyLesson===lesson&&!lesson.unsynced)M.dirtyLesson=null;
+      await M.saveLocal();
+      M.openTeacherLesson(M.tLessons.indexOf(lesson));
+    });
+  }
   if(M.current.type==="youtube"||M.current.type==="full"){
     M.current.lines.splice(idx,1);
     M.current.lines.forEach(function(l,i){l.num=i+1});
@@ -174,7 +192,7 @@ window.__teacherDeleteLine=async function(idx){
       x.ytDrive=false;x.fsDrive=false;x.unsynced=true});
     M.markUnsynced(M.current);M.dirtyLesson=M.current;
     await M.saveLocal();M.deletingLine=false;
-    M.openTeacherLesson(M.tLessons.indexOf(M.current));return;
+    M.openTeacherLesson(M.tLessons.indexOf(M.current));offerUndo();return;
   }
   if(line&&line.id){
     M.current.pendingDeletes=M.current.pendingDeletes||[];
@@ -187,6 +205,7 @@ window.__teacherDeleteLine=async function(idx){
   M.dirtyLesson=M.current;await M.saveLocal();
   M.deletingLine=false;
   M.openTeacherLesson(M.tLessons.indexOf(M.current));
+  offerUndo();
 };
 M.$("recordNextBtn").onclick=function(){
   if(M.current&&M.current.type==="youtube"){M.openYouTubeEditor(M.current);return}
