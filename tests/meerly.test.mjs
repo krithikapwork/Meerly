@@ -1,0 +1,245 @@
+// Meerly regression checks — plain Node, no dependencies.
+// These encode the checklist items that can be verified without a
+// browser/device. They do NOT prove audible iPhone playback, microphone
+// capture, or Google Drive behaviour; those still need a real device /
+// configured Google keys.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const ROOT =
+  process.env.MEERLY_ROOT ||
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const TEACHER_HTML = "teacher-596998.html";
+
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+const exists = (rel) => fs.existsSync(path.join(ROOT, rel));
+
+function walk(dir, out = []) {
+  for (const entry of fs.readdirSync(path.join(ROOT, dir), {
+    withFileTypes: true,
+  })) {
+    const rel = dir === "." ? entry.name : `${dir}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (entry.name !== ".git" && entry.name !== "node_modules")
+        walk(rel, out);
+    } else out.push(rel);
+  }
+  return out;
+}
+
+// Local src/href references in an HTML file (external URLs skipped).
+function localRefs(htmlRel) {
+  const html = read(htmlRel);
+  const refs = [];
+  for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    const ref = m[1];
+    if (/^(https?:|data:|#|mailto:)/.test(ref)) continue;
+    refs.push(ref.split(/[?#]/)[0]);
+  }
+  return refs;
+}
+
+const studentFiles = ["index.html", ...localRefs("index.html")];
+const teacherFiles = [TEACHER_HTML, ...localRefs(TEACHER_HTML)];
+
+test("teacher page keeps its exact unguessable filename", () => {
+  assert.ok(exists(TEACHER_HTML), `${TEACHER_HTML} must exist`);
+  assert.ok(
+    !read("index.html").includes(TEACHER_HTML),
+    "student page must not link to the teacher page"
+  );
+});
+
+test("every local file referenced by both pages exists", () => {
+  for (const ref of [...studentFiles, ...teacherFiles]) {
+    assert.ok(exists(ref), `referenced file is missing: ${ref}`);
+  }
+});
+
+test("student page loads no teacher files", () => {
+  for (const ref of studentFiles) {
+    assert.ok(
+      !/(^|\/)teacher(-practice)?\//.test(ref) && ref !== TEACHER_HTML,
+      `student page must not load teacher file: ${ref}`
+    );
+  }
+});
+
+test("student files contain no teacher/record/sign-in code", () => {
+  // The one allowed mention is the play-mode name "Repeat after teacher".
+  const forbidden = [
+    [/MediaRecorder/, "MediaRecorder"],
+    [/getUserMedia/, "getUserMedia (microphone)"],
+    [/oauth/i, "OAuth"],
+    [/accounts\.google\.com/, "Google sign-in script"],
+    [/sign[-\s]?in/i, "sign-in"],
+    [/\brecord(ing|er)?\b/i, "record"],
+    [/\bteacher\b/i, "teacher (outside the mode name)"],
+  ];
+  for (const rel of studentFiles) {
+    const text = read(rel).replace(/Repeat after teacher/g, "");
+    for (const [pattern, label] of forbidden) {
+      assert.ok(
+        !pattern.test(text),
+        `${rel} must not contain ${label}`
+      );
+    }
+  }
+});
+
+test("all JavaScript files parse (node --check)", () => {
+  const jsFiles = walk(".").filter((f) => f.endsWith(".js"));
+  assert.ok(jsFiles.length > 0, "expected JavaScript files");
+  for (const rel of jsFiles) {
+    execFileSync(process.execPath, ["--check", path.join(ROOT, rel)], {
+      stdio: "pipe",
+    });
+  }
+});
+
+test("speed slider is 0.25x to 2x, defaulting to 1x, on both pages", () => {
+  for (const rel of ["index.html", TEACHER_HTML]) {
+    const m = read(rel).match(/<input[^>]*id="speed"[^>]*>/);
+    assert.ok(m, `${rel}: speed slider missing`);
+    const attrs = Object.fromEntries(
+      [...m[0].matchAll(/(\w+)="([^"]*)"/g)].map((a) => [a[1], a[2]])
+    );
+    assert.equal(attrs.min, "0.25", `${rel}: speed min`);
+    assert.equal(attrs.max, "2", `${rel}: speed max`);
+    assert.equal(attrs.value, "1", `${rel}: speed default`);
+  }
+});
+
+test("Clear portions button, handler and disabled state on both pages", () => {
+  for (const rel of ["index.html", TEACHER_HTML]) {
+    assert.ok(
+      /id="clearPortions"[^>]*>\s*Clear portions\s*</.test(read(rel)),
+      `${rel}: Clear portions button missing`
+    );
+  }
+  const handlers = [
+    "js/student/controls-settings.js",
+    "js/teacher-practice/navigation-settings.js",
+  ];
+  for (const rel of handlers) {
+    assert.ok(
+      read(rel).includes('$("clearPortions").onclick'),
+      `${rel}: Clear portions handler missing`
+    );
+  }
+  for (const rel of [
+    "js/student/waveform-controls.js",
+    "js/teacher-practice/waveform-controls.js",
+  ]) {
+    assert.ok(
+      /\$\("clearPortions"\)\.disabled=/.test(read(rel)),
+      `${rel}: Clear portions disabled-state logic missing`
+    );
+  }
+});
+
+test("Play disabled while playing, Stop disabled while idle (both pages)", () => {
+  for (const rel of [
+    "js/student/waveform-controls.js",
+    "js/teacher-practice/waveform-controls.js",
+  ]) {
+    const text = read(rel);
+    assert.ok(
+      /\$\("playBtn"\)\.disabled=M\.playing/.test(text),
+      `${rel}: Play must be disabled while playing`
+    );
+    assert.ok(
+      /\$\("stopBtn"\)\.disabled=!M\.playing/.test(text),
+      `${rel}: Stop must be disabled when not playing`
+    );
+  }
+});
+
+test("portion playback yellows only inside the selected portion", () => {
+  // Regression: bars before a trimmed portion turned yellow.
+  for (const rel of [
+    "js/student/playback.js",
+    "js/teacher-practice/playback.js",
+  ]) {
+    assert.ok(
+      /mid>=line\.start&&mid<=line\.end/.test(read(rel)),
+      `${rel}: in-range guard for played bars missing`
+    );
+  }
+  assert.ok(
+    /mid>=M\.trimStart&&mid<=M\.trimEnd/.test(
+      read("js/teacher/record-trim-playback.js")
+    ),
+    "record review: in-range guard for played bars missing"
+  );
+});
+
+test("back buttons present (one step back, not always Home)", () => {
+  for (const rel of ["index.html", TEACHER_HTML]) {
+    const html = read(rel);
+    for (const id of ["practiceBack", "settingsBack"]) {
+      assert.ok(
+        html.includes(`id="${id}"`),
+        `${rel}: back button #${id} missing`
+      );
+    }
+    assert.ok(
+      (html.match(/class="back-btn"/g) || []).length >= 3,
+      `${rel}: expected back buttons on multiple screens`
+    );
+  }
+});
+
+test("bundled Hare Rama lesson has exactly 2 playable lines", () => {
+  const sandbox = { window: {} };
+  vm.runInNewContext(read("assets/bundled-lesson.js"), sandbox);
+  const lesson = sandbox.window.MEERLY_BUNDLED;
+  assert.ok(lesson, "MEERLY_BUNDLED missing");
+  assert.equal(lesson.name, "Hare Rama");
+  assert.equal(lesson.lines.length, 2, "Hare Rama must have 2 lines");
+  for (const line of lesson.lines) {
+    assert.ok(
+      typeof line.src === "string" && line.src.startsWith("data:"),
+      "each bundled line needs audio data"
+    );
+    assert.ok(line.src.length > 10000, "bundled audio looks truncated");
+  }
+});
+
+test("no demo/pilot wording in the app", () => {
+  const appFiles = walk(".").filter(
+    (f) =>
+      /\.(html|js|css)$/.test(f) &&
+      !f.startsWith("tests/") &&
+      f !== "assets/bundled-lesson.js" &&
+      f !== "assets/mirabai.js"
+  );
+  for (const rel of appFiles) {
+    assert.ok(
+      !/\b(demo|pilot)\b/i.test(read(rel)),
+      `${rel}: demo/pilot wording must not ship`
+    );
+  }
+});
+
+test("play modes and long-press cue are present", () => {
+  for (const rel of ["index.html", TEACHER_HTML]) {
+    const html = read(rel);
+    for (const mode of [
+      "Practice along",
+      "Repeat after teacher",
+      "Repeat twice",
+    ]) {
+      assert.ok(html.includes(mode), `${rel}: mode "${mode}" missing`);
+    }
+  }
+  assert.ok(
+    read("js/student/lesson-lines.js").includes("Play from here"),
+    "long-press visible cue missing"
+  );
+});
