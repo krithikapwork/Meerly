@@ -31,7 +31,9 @@ use Meerly with their own Drive folder.
   and deleting all save **locally only** — never auto-push, even
   signed in. Play/cut/edit on the phone (orange ●), then explicit
   **Push to Drive** creates the folder, uploads `001 - caption.wav`
-  / `000 - youtube.txt` / full-song original+markers, renames on
+  / `<Lesson name>.txt` YouTube marker (legacy
+  `000 - youtube.txt` migrates on Push) / full-song
+  original+markers, renames on
   reorder, and applies pending line/lesson deletes. Icons become
   ✓ after push; any later edit/reorder/delete returns to orange
   until the next push. Unsynced local lessons win over the Drive
@@ -65,7 +67,7 @@ Meerly Lessons/
     001 - hare rama.wav
     002 - hare rama.wav
   Video Lesson/
-    000 - youtube.txt   (link + markers/captions; no clips)
+    <Lesson name>.txt  (YouTube link + markers/captions; no clips)
   Full Song/
     000 - full.m4a
     000 - lines.txt
@@ -81,7 +83,9 @@ Meerly Lessons/
   unexpected subfolders, unnumbered audio (caption = file name,
   sorted after numbered lines), missing/extra files and malformed
   marker lines are skipped silently and whatever is usable is
-  shown. A malformed/unreadable `000 - youtube.txt` or
+  shown. A malformed/unreadable YouTube marker (lesson-named,
+  legacy `000 - youtube.txt`, or any `.txt` whose content
+  parses as one) or
   `000 - lines.txt` falls back to the folder's other media (a lone
   `000 - full` file alone is not a line). One unreadable
   lesson folder never breaks the others; a plain empty/unreadable
