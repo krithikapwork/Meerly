@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v18/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v19/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -490,7 +490,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v18/);
+  assert.match(sw, /meerly-v19/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -506,7 +506,7 @@ test("iPhone home-screen safe-area top inset", () => {
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
   assert.match(read("index.html"), /styles\.css\?v=11/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=15/, "teacher stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=16/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -1161,8 +1161,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=15/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v18/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=16/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v19/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1500,7 +1500,19 @@ test("full-song teacher: type, editor controls, save anytime, local persist", ()
   assert.match(editor, /▶ Hear line/);
   assert.match(editor, /"000 - full" \+ \(l\.fullExt/);
   assert.match(editor, /"000 - lines\.txt"/);
+  // visible moving playhead + current-line highlight in editor
+  assert.match(read("css/teacher.css"), /\.fs-wave \.playhead\{opacity:1/,
+    "editor playhead must not inherit opacity:0");
+  assert.match(editor, /requestAnimationFrame\(loop\)/, "rAF sweep, not timeupdate only");
+  assert.match(editor, /playing-now/, "current line highlighted");
+  assert.match(editor, /addEventListener\("play", startRaf\)/);
   assert.match(editor, /local only, even signed in/);
+  // visible moving playhead + current-line highlight in editor
+  assert.match(read("css/teacher.css"), /\.fs-wave \.playhead\{opacity:1/,
+    "editor playhead must not inherit opacity:0");
+  assert.match(editor, /requestAnimationFrame\(loop\)/, "rAF sweep, not timeupdate only");
+  assert.match(editor, /playing-now/, "current line highlighted");
+  assert.match(editor, /addEventListener\("play", startRaf\)/);
   const lessons = read("js/teacher/lessons.js");
   assert.match(lessons, /type:"full",lines:\[\]/);
   assert.match(lessons, /openFullEditor\(lesson\)/);
