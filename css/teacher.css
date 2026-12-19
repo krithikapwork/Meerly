@@ -841,3 +841,39 @@ section.screen{padding-top:6px}
 /* reserve the strip above the gold border so pinned transport
    and controls never sit under the stamp */
 .body{padding-bottom:30px}
+
+/* YouTube split redesign v40: Setup -> Split -> Review.
+   Small Split pill ON the player (top-right, clear of native
+   bottom controls; expand icon shifts left of it in editor). */
+.yt-phase-title{margin:2px 0 6px;text-align:center;font-size:13px;font-weight:700;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim,#7a6a4a)}
+#tYouTubeScreen .yt-expand-btn{right:104px}
+.yt-split-pill{position:absolute;top:8px;right:8px;z-index:7;padding:8px 14px;
+  border:none;border-radius:999px;background:var(--marigold,#d9a441);
+  color:#3a0d18;font:inherit;font-size:14px;font-weight:700;cursor:pointer;
+  box-shadow:0 2px 8px rgba(28,13,16,.35)}
+.yt-split-pill:active{transform:scale(.96)}
+.yt-split-pill:disabled{opacity:.5}
+.yt-split-pill.hidden{display:none}
+.yt-setup-row{display:flex;align-items:center;justify-content:space-between;
+  gap:10px;margin:12px 2px;font-weight:600}
+.yt-setup-row input[type=text]{width:84px;padding:9px 10px;border-radius:10px;
+  border:1px solid var(--line,#e3d3ae);font:inherit;text-align:center;background:#fff}
+.yt-setup-row input[type=checkbox]{width:22px;height:22px;accent-color:var(--maroon,#6d1220)}
+#ytStartBtn{width:100%;margin-top:10px}
+.yt-clear-btn{display:block;margin:10px auto 0;padding:8px 16px;border-radius:99px;
+  border:1px solid rgba(193,39,45,.4);background:transparent;color:#a11;
+  font:inherit;font-weight:600;cursor:pointer}
+.yt-clear-btn.hidden{display:none}
+.yt-timeline{position:relative;height:20px;margin:10px 2px 2px;border-radius:10px;
+  background:#f3e8c8}
+.yt-timeline #ytTimelineCuts i{position:absolute;top:2px;bottom:2px;width:3px;
+  margin-left:-1px;border-radius:2px;background:var(--maroon,#6d1220)}
+.yt-timeline #ytPlayhead{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;
+  border-radius:2px;background:var(--marigold,#d9a441)}
+.yt-phase-nav{display:flex;align-items:center;justify-content:space-between;
+  gap:8px;margin:10px 0 4px}
+.yt-line-main{border:none;background:transparent;font:inherit;font-weight:600;
+  color:inherit;cursor:pointer;padding:4px 0;text-align:left}
+.yt-line-delete{flex:none;border:none;background:transparent;font-size:12px;
+  opacity:.55;cursor:pointer;padding:12px 10px;margin:-8px -6px -8px 0}

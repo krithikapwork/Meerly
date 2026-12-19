@@ -10,54 +10,77 @@ Turn part of a YouTube video into practice lines without storing any
 video: paste a link, mark start/end while it plays, and students
 practise those portions from the embedded player.
 
-## Teacher editor (exact labels)
+## Teacher editor — Setup → Split → Review (redesign Dec 19, 2026)
 
-- "Teacher view" label, back arrow, lesson title, link input
-  (placeholder "YouTube link") + **Load** (disabled until the link
-  parses), the video player large (16:9, fully visible, never
-  cropped or wider than the phone), **⛶ Expand** / **⛶ Smaller**,
-  **Speed** slider 0.25×–2× (always starts at 1× in the editor,
-  never inherits a saved speed), a big **✂ Split here** button
-  (disabled until the player is ready): tap it while the video
-  plays and each tap ends the next line at the current time —
-  Line 1 from 0:00 (or a marked start), Line 2 from there, and
-  so on, back to back with no gaps; the video keeps playing,
-  lines appear below as they are made, captions are typed after,
-  and the status line reads "Line N from 0:42 — tap Split here".
-  A tap under half a second after the last cut says "Too close
-  to the last split." and a tap before it says "That is before
-  the last split." — neither makes a line. **Undo last split**
-  appears once a split is made and removes just that line.
-  Saving after tap-to-split closes the final partial line closes where she stopped listening on Save
-  end of the video. **Mark start** / **Mark end**
-  (disabled until the player is ready; Mark end also needs a start),
-  a pending line note ("Line N starts at 0:42 — tap Mark end"),
-  **Every 30s / 45s / 1 min / 90s** (default **Every 1 min**) +
-  **Split**, like full-song split: tapping makes lines
-  0:00–1:00, 1:00–2:00, … with the last line running to the end
-  of the video. Split is disabled with a plain note ("Load a
-  video first" / "Waiting for the video length…") until the
-  player reports the duration. If lines already exist, an inline
-  "Replace the lines?" **Replace** / **Keep** confirm appears;
-  replacing keeps captions by line number. Split lines are
-  edited, captioned, previewed and deleted like marked lines,
-  the marked lines, **Save lesson**, **Delete lesson** (deletes
-  at once, no confirmation; "Deleted <name>" **Undo** bar for
-  8 seconds), legend at
-  the bottom.
-- Each marked line: "Line N", times `0:42–1:20`, a **Caption** input
-  (shown under the line for students), **▶ Preview**,
-  **Start = now**, **End = now**, **Delete**. Preview plays just
-  that portion and pauses at its end. Start/end adjustments must
-  keep at least 0.2s of line.
-- Accepted links: watch, youtu.be, embed, shorts, live URLs, or a
-  bare 11-character video id. Anything else: "That doesn't look
-  like a YouTube link." Loading a different video clears markers
-  made against the old one.
-- Mark end at or before the start: "Mark end after the start."
-- Expand: native fullscreen where the browser allows it; on iPhone
-  an in-page expanded sticky player that stays fully visible while
-  scrolling to the controls. Exiting returns cleanly.
+Three phases, never mixed. Existing lessons open in Review with
+lines/captions preserved; fresh lessons open in Setup. View row:
+"Teacher view" left, "Switch to student view" right, one line.
+
+### 1 · Setup (all split settings live here only)
+
+- Link input (placeholder "YouTube link") + **Load**, the player
+  large (16:9, fully visible) with **⛶ Expand** / **⛶ Smaller**.
+- Split by **Listening** (main flow, default) or **Every…**
+  30s / 45s / 1 min / 90s (default Every 1 min).
+- **Speed** slider 0.25×–2× (always starts at 1× in the editor),
+  **Skip intro** (m:ss start offset), **Captions** on/off
+  (off hides caption inputs in Review; caption text is kept).
+- **Start splitting** (Listening) seeks to Skip intro and plays.
+  In Every… mode it reads **Split**, is disabled with a plain
+  note ("Load a video first" / "Waiting for the video length…" /
+  "Couldn't get the video length. Tap Load to try again.") until
+  the duration is known — never hangs — and auto-split lands in
+  Review, which is the preview. Existing lines ask inline
+  "Replace the lines?" **Replace** / **Keep**; replacing keeps
+  captions by line number.
+- **Clear lines** (only when lines exist) clears at once with
+  **Undo**. Loading a different video clears markers made
+  against the old one.
+- Accepted links: watch, youtu.be, embed, shorts, live URLs, or
+  a bare 11-character video id. Anything else: "That doesn't
+  look like a YouTube link."
+
+### 2 · Split (clean — listen and tap)
+
+- A small **✂ Split** pill sits ON the player itself, top-right
+  corner, clear of YouTube's native bottom controls. No big
+  button, no Mark start/end, no split-every controls here.
+- Tap the pill while it plays: a cut lands at the current time,
+  the video never pauses/seeks/scrolls. Splits are cut points;
+  lines are what is between cuts and renumber automatically.
+- **Replay refines**: seek back, play, tap again — the cut
+  inserts in time order and later lines renumber. A tap within
+  1s of an existing cut is ignored ("Already a split there.").
+  Splitting a captioned line keeps the caption with the FIRST
+  part; the second part starts blank.
+- Timeline strip shows cuts + moving playhead; status reads
+  "1:24 / 3:40 · Line 3 of 5 · listening…"; lines forming below.
+- Quiet **↩ Undo split** / **⚙ Settings** (back to Setup) /
+  **Finish →**. Finish closes the open tail where she stopped
+  listening and goes to Review.
+
+### 3 · Review (fix, caption, save)
+
+- Each line: **▶ Line N** (tap = preview that segment only +
+  expand controls), times, a small quiet **🗑** right next to
+  the line (small icon, finger-sized tap padding), caption
+  input under the line.
+- Delete is immediate with **Undo**, no confirmation. Deleting
+  a middle line leaves that segment OUT — the gap is preserved,
+  neighbours do not merge across it, lines renumber, and the
+  gap round-trips through Save / Push / student reading.
+- Expanded line: **Extend −10s / −2s / +2s / +10s** moves the
+  end boundary (a contiguous neighbour's start follows, clamped
+  so no line vanishes or crosses its neighbour) and
+  **Merge ↑ / Merge ↓** joins lines and captions (space-joined),
+  with Undo.
+- **← Split again** returns to Split to replay and refine;
+  **⚙ Settings** returns to Setup. **Save lesson** is local
+  only; **Push to Drive** stays separate. **Delete lesson**
+  deletes at once with Undo.
+- Expand: native fullscreen where the browser allows it; on
+  iPhone an in-page expanded sticky player. Exiting returns
+  cleanly.
 
 ## Practice
 
@@ -118,17 +141,23 @@ and a controllable player — no dead end.
 
 ## Acceptance checks
 
-- Play a video and tap **✂ Split here** at each line end →
-  Line 1/2/3 appear back to back while it keeps playing; a
-  double-tap and a tap before the last cut make no line and say
-  why; **Undo last split** removes one; caption, Save → the
-  final line runs to the end of the video.
-- Split every 1 min on a >2 min video → 0:00–1:00, 1:00–2:00,
-  last partial line; split again → Replace keeps captions, Keep
-  changes nothing; save → orange, Push writes the same markers.
-- Mark 2 lines, caption, preview, save, practise 1→2→loop, Stop,
-  deselect, long-press Line 2; leave while playing → silence;
-  reopen → controllable; delete → gone after reload.
+- Setup: link + Load, Listening picked, Start splitting → Split
+  screen, small ✂ pill on the player; tap at each line end →
+  Line 1/2/3 form while it keeps playing; Finish → Review with
+  the tail closed where she stopped.
+- Replay in Split, tap inside Line 2 → it becomes two lines,
+  later lines renumber, caption stays with the first part; tap
+  on an existing cut → ignored, no duplicate.
+- Setup Every 1 min on a >2 min video → Split lands in Review
+  with 0:00–1:00, 1:00–2:00, last partial; again → Replace
+  keeps captions, Keep changes nothing.
+- Review: small 🗑 deletes a middle line at once (Undo brings
+  it back); without Undo the gap survives Save → Push → student
+  view. Extend ±2/±10 moves the boundary and the neighbour;
+  Merge ↑/↓ joins lines and captions.
+- Caption, Save → orange; Push writes the same markers; practise
+  1→2→loop, Stop, deselect, long-press Line 2; leave while
+  playing → silence; reopen → Review, controllable player.
 - Player fully visible in editor and practice; expand/smaller;
-  editor speed starts at 1×.
+  editor speed starts at 1×; stamp v40 in the bottom border.
 - iPhone embed audibility/advance needs the device check.

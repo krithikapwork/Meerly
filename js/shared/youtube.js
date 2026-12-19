@@ -79,18 +79,20 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
   /* Split the whole video into equal lines: 0:00-1:00, 1:00-2:00,
      … with the last line running to the end of the video.
      Captions are kept by line number when re-splitting. */
-  YT.splitEvery = function (dur, every, keep) {
+  YT.parseTime = function (t) { var v = secs(t); return isFinite(v) && v > 0 ? v : 0 };
+  YT.splitEvery = function (dur, every, keep, startAt) {
     dur = +dur || 0; every = +every || 60;
-    if (!(dur > 0) || !(every > 0)) return [];
+    var from = Math.max(0, +startAt || 0);
+    if (!(dur > from) || !(every > 0)) return [];
     var out = [];
-    for (var t = 0; t < dur - 0.2; t += every) {
+    for (var t = from; t < dur - 0.2; t += every) {
       var end = Math.min(t + every, dur);
       out.push({ caption: (keep && keep[out.length]) || "",
         ytStart: t, ytEnd: end, dur: end - t, size: 0 });
     }
     return out.length ? out :
-      [{ caption: (keep && keep[0]) || "", ytStart: 0, ytEnd: dur,
-         dur: dur, size: 0 }];
+      [{ caption: (keep && keep[0]) || "", ytStart: from, ytEnd: dur,
+         dur: dur - from, size: 0 }];
   };
   /* Tap-to-split while the video plays: each tap ends the next
      line at the current time. Line 1 runs from 0 (or a marked
@@ -122,6 +124,81 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     if (dur - start < 0.5) return null;
     return { caption: "", ytStart: start, ytEnd: dur,
       dur: dur - start, size: 0 };
+  };
+
+  /* Redesign (Dec 19): splits are cut points on the timeline,
+     lines are what is between cuts. insertCut merges a new cut
+     in time order — replaying and splitting again refines the
+     lesson instead of duplicating it. A cut within 1s of an
+     existing boundary is ignored. Splitting a captioned line
+     keeps the caption with the FIRST part; the second is blank.
+     Returns {ok, lines, index} or {ok:false, reason, message}. */
+  YT.insertCut = function (lines, now, dur, startAt) {
+    lines = (lines || []).slice().sort(function (a, b) { return a.ytStart - b.ytStart });
+    now = +now || 0;
+    var start0 = Math.max(0, +startAt || 0);
+    if (dur > 0 && now > dur) now = dur;
+    for (var k = 0; k < lines.length; k++)
+      if (Math.abs(now - lines[k].ytStart) <= 1 || Math.abs(now - lines[k].ytEnd) <= 1)
+        return { ok: false, reason: "duplicate", message: "Already a split there.", lines: lines };
+    function mk(a, b, caption) {
+      return { caption: caption || "", ytStart: a, ytEnd: b, dur: b - a, size: 0 };
+    }
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i];
+      if (now > l.ytStart && now < l.ytEnd) {
+        var first = Object.assign({}, l, { ytEnd: now, dur: now - l.ytStart });
+        var second = mk(now, l.ytEnd, "");
+        lines.splice(i, 1, first, second);
+        return { ok: true, lines: lines, index: i + 1 };
+      }
+      if (now < l.ytStart) {
+        var gapStart = i === 0 ? start0 : lines[i - 1].ytEnd;
+        if (now - gapStart < 0.5)
+          return { ok: false, reason: "close", message: "Too close to the last split.", lines: lines };
+        lines.splice(i, 0, mk(gapStart, now, ""));
+        return { ok: true, lines: lines, index: i };
+      }
+    }
+    var from = lines.length ? lines[lines.length - 1].ytEnd : start0;
+    if (now - from < 0.5)
+      return { ok: false, reason: "close", message: "Too close to the last split.", lines: lines };
+    lines.push(mk(from, now, ""));
+    return { ok: true, lines: lines, index: lines.length - 1 };
+  };
+  /* Extend a line's end boundary by delta seconds (Review:
+     -10/-2/+2/+10). A contiguous neighbour's start follows, so
+     no gap opens; clamped so no line goes to 0.5s or less or
+     crosses the neighbour's end / the next line / the video end. */
+  YT.extendLine = function (lines, i, delta, dur) {
+    lines = (lines || []).map(function (l) { return Object.assign({}, l) });
+    var line = lines[i];
+    if (!line) return lines;
+    var next = lines[i + 1] || null;
+    var contiguous = next && Math.abs(next.ytStart - line.ytEnd) < 0.01;
+    var maxEnd = next ? (contiguous ? next.ytEnd - 0.5 : next.ytStart)
+      : (dur > 0 ? dur : line.ytEnd + delta);
+    var newEnd = Math.max(line.ytStart + 0.5,
+      Math.min(maxEnd, line.ytEnd + (+delta || 0)));
+    line.ytEnd = newEnd; line.dur = newEnd - line.ytStart;
+    if (contiguous) { next.ytStart = newEnd; next.dur = next.ytEnd - newEnd }
+    return lines;
+  };
+  /* Merge line i with the one above (dir -1) or below (+1);
+     captions join with a space. Merging across a deleted-line
+     gap fills the gap — that is what merge means. */
+  YT.mergeLines = function (lines, i, dir) {
+    lines = (lines || []).map(function (l) { return Object.assign({}, l) });
+    var j = i + (dir < 0 ? -1 : 1);
+    if (!lines[i] || !lines[j]) return lines;
+    var a = lines[Math.min(i, j)], b = lines[Math.max(i, j)];
+    var merged = Object.assign({}, a, {
+      ytStart: Math.min(a.ytStart, b.ytStart),
+      ytEnd: Math.max(a.ytEnd, b.ytEnd),
+      caption: [a.caption, b.caption].filter(Boolean).join(" ") });
+    merged.dur = merged.ytEnd - merged.ytStart;
+    lines.splice(Math.min(i, j), 2, merged);
+    return lines;
   };
   YT.snapRate = function (v) {
     var rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], best = 1;

@@ -1,96 +1,193 @@
-/* Teacher: YouTube lesson editor. Paste a link, the video plays
-   large here, Mark start / Mark end makes Line 1, 2, 3… with a
-   caption under each line. Only the link + markers are saved —
-   on this phone (IndexedDB) and, when Drive is connected, as
-   <Lesson name>.txt in the lesson folder. */
+/* Teacher: YouTube lesson editor, redesigned Dec 19, 2026.
+   Three phases, never mixed:
+     1 Setup  — link + every split setting (method Listening /
+                Every 30/45/60/90s, speed, skip intro, captions)
+     2 Split  — clean: small ✂ Split pill ON the player, timeline
+                cuts, lines forming, quiet Undo/Settings/Finish.
+                Listening is the main flow; replaying and tapping
+                again refines (cuts merge in, renumber automatic).
+     3 Review — tap a line to preview + Extend −10/−2/+2/+10,
+                Merge ↑/↓, small 🗑 next to each line, captions,
+                Save (local) / Push to Drive stays separate.
+   Only the link + markers are saved — on this phone (IndexedDB)
+   and, when Drive is connected, as <Lesson name>.txt. */
 (function (M) {
   var YT = window.MeerlyYouTube;
-  var lesson = null, player = null, ready = false, pendingStart = null;
-  var previewEnd = null, previewInt = null, saving = false, durInt = null, durFailed = false;
-  var splitStack = []; /* lines made by Split here, for Undo */
+  var lesson = null, player = null, ready = false;
+  var previewEnd = null, previewInt = null, saving = false;
+  var durInt = null, durFailed = false, tickInt = null;
+  var phase = "setup", method = "listening", captionsOn = true;
+  var expanded = -1, splitStack = []; /* line snapshots, for Undo split */
   function duration() {
     if (!ready || !player) return 0;
     try { return player.getDuration() || 0 } catch (e) { return 0 }
   }
-  (M.SCREENS=M.SCREENS||[]).push("tYouTubeScreen");
+  function nowT() {
+    if (!ready || !player) return 0;
+    try { return player.getCurrentTime() || 0 } catch (e) { return 0 }
+  }
+  function skipIntro() { return YT.parseTime(M.$("ytSkipIntro").value) }
+  function snapshot() {
+    return (lesson ? lesson.lines : []).map(function (l) {
+      return Object.assign({}, l);
+    });
+  }
+  (M.SCREENS = M.SCREENS || []).push("tYouTubeScreen");
 
   function msg(t) {
     var e = M.$("ytEditError");
     e.textContent = t || "";
     e.classList.toggle("hidden", !t);
   }
+  function setPhase(p) {
+    phase = p;
+    M.$("ytSetup").classList.toggle("hidden", p !== "setup");
+    M.$("ytSplitPhase").classList.toggle("hidden", p !== "split");
+    M.$("ytReview").classList.toggle("hidden", p !== "review");
+    M.$("ytSplitPillBtn").classList.toggle("hidden", p !== "split");
+    M.$("ytPhaseTitle").textContent =
+      p === "setup" ? "Setup" : p === "split" ? "Split" : "Review";
+    if (p === "split") startTick(); else stopTick();
+    paint();
+  }
   function paint() {
-    /* Load stays tappable with any text so a wrong link gets a
-       plain explanation, not a dead-looking button */
     M.$("ytLoadBtn").disabled = !M.$("ytLink").value.trim();
-    M.$("ytSplitHereBtn").disabled = !ready;
+    var dur = duration();
+    M.$("ytMethodListening").classList.toggle("is-picked", method === "listening");
+    M.$("ytMethodListening").setAttribute("aria-checked", String(method === "listening"));
+    M.$("ytMethodEvery").classList.toggle("is-picked", method === "every");
+    M.$("ytMethodEvery").setAttribute("aria-checked", String(method === "every"));
+    M.$("ytEverySel").disabled = method !== "every" || !dur;
+    M.$("ytStartBtn").disabled = !ready || (method === "every" && !dur);
+    M.$("ytStartBtn").textContent = method === "every" ? "Split" : "Start splitting";
+    var note = M.$("ytSplitNote");
+    note.textContent = method !== "every" || dur ? "" : durFailed
+      ? "Couldn't get the video length. Tap Load to try again."
+      : (ready ? "Waiting for the video length…" : "Load a video first");
+    note.classList.toggle("hidden", !note.textContent);
+    M.$("ytClearLinesBtn").classList.toggle("hidden",
+      !(lesson && lesson.lines.length));
+    M.$("ytSplitPillBtn").disabled = !ready;
     M.$("ytUndoSplitBtn").classList.toggle("hidden", !splitStack.length);
-    M.$("ytMarkStartBtn").disabled = !ready;
-    M.$("ytMarkEndBtn").disabled = !ready || pendingStart == null;
-    var p = M.$("ytPending");
-    p.classList.toggle("hidden", pendingStart == null);
-    if (pendingStart != null)
-      p.textContent = "Line " + ((lesson ? lesson.lines.length : 0) + 1) +
-        " starts at " + YT.fmt(pendingStart) + " — tap Mark end";
-    else if (splitStack.length && lesson && lesson.lines.length) {
-      p.classList.remove("hidden");
-      p.textContent = "Line " + (lesson.lines.length + 1) + " from " +
-        YT.fmt(lesson.lines[lesson.lines.length - 1].ytEnd) +
-        " — tap Split here";
-    }
     M.$("ytSaveBtn").disabled = saving || !lesson ||
       !lesson.youtubeId || !lesson.lines.length;
     M.$("ytSaveBtn").textContent = saving ? "Saving…" : "Save lesson";
-    /* Split needs the video length; say why while it is unknown */
-    var dur = duration();
-    M.$("ytSplitBtn").disabled = !dur;
-    M.$("ytEverySel").disabled = !dur;
-    var note = M.$("ytSplitNote");
-    note.textContent = dur ? "" : durFailed
-      ? "Couldn't get the video length. Tap Load to try again."
-      : (ready ? "Waiting for the video length…" : "Load a video first");
-    note.classList.toggle("hidden", !!dur);
   }
-  function renderLines() {
+  function currentIdx(t) {
+    var lines = lesson ? lesson.lines : [];
+    for (var i = 0; i < lines.length; i++) {
+      if (t < lines[i].ytStart) return i;
+      if (t < lines[i].ytEnd) return i;
+    }
+    return lines.length;
+  }
+  function renderTimeline() {
+    var box = M.$("ytTimelineCuts"), dur = duration();
+    box.innerHTML = "";
+    if (!dur) return;
+    (lesson ? lesson.lines : []).forEach(function (l) {
+      [l.ytStart, l.ytEnd].forEach(function (t) {
+        var m = document.createElement("i");
+        m.style.left = Math.min(100, Math.max(0, t / dur * 100)) + "%";
+        box.appendChild(m);
+      });
+    });
+  }
+  function renderSplitLines() {
+    var box = M.$("ytSplitLines"); box.innerHTML = "";
+    var cur = currentIdx(nowT());
+    (lesson ? lesson.lines : []).forEach(function (line, i) {
+      var d = document.createElement("div");
+      d.className = "yt-line" + (i === cur ? " playing-now" : "");
+      d.innerHTML = '<div class="yt-line-head"><span>Line ' + (i + 1) +
+        '</span><span class="yt-times">' + YT.fmt(line.ytStart) + "–" +
+        YT.fmt(line.ytEnd) + "</span></div>";
+      box.appendChild(d);
+    });
+    renderTimeline();
+  }
+  function renderReviewLines() {
     var box = M.$("ytLines"); box.innerHTML = "";
     (lesson ? lesson.lines : []).forEach(function (line, i) {
       var d = document.createElement("div"); d.className = "yt-line";
+      var last = lesson.lines.length - 1;
       d.innerHTML =
-        '<div class="yt-line-head"><span>Line ' + (i + 1) + '</span>' +
-        '<span class="yt-times">' + YT.fmt(line.ytStart) + "–" + YT.fmt(line.ytEnd) + "</span></div>" +
-        '<input class="yt-caption" type="text" placeholder="Caption" aria-label="Caption for Line ' +
-        (i + 1) + '" autocomplete="off" value="' + esc(line.caption || "") + '">' +
-        '<div class="yt-line-btns">' +
-        '<button type="button" data-act="preview">▶ Preview</button>' +
-        '<button type="button" data-act="start-now">Start = now</button>' +
-        '<button type="button" data-act="end-now">End = now</button>' +
-        '<button type="button" data-act="delete">Delete</button></div>';
-      d.querySelector(".yt-caption").addEventListener("input", function () {
-        line.caption = this.value;
-      });
-      d.querySelectorAll("[data-act]").forEach(function (b) {
-        b.disabled = b.dataset.act !== "delete" && !ready;
+        '<div class="yt-line-head"><button type="button" class="yt-line-main" ' +
+        'aria-label="Preview Line ' + (i + 1) + '">▶ Line ' + (i + 1) + "</button>" +
+        '<span class="yt-times">' + YT.fmt(line.ytStart) + "–" + YT.fmt(line.ytEnd) + "</span>" +
+        '<button type="button" class="yt-line-delete" data-act="delete" ' +
+        'aria-label="Delete Line ' + (i + 1) + '">🗑</button></div>' +
+        (captionsOn
+          ? '<input class="yt-caption" type="text" placeholder="Caption" ' +
+            'aria-label="Caption for Line ' + (i + 1) + '" autocomplete="off" value="' +
+            esc(line.caption || "") + '">'
+          : "") +
+        (expanded === i
+          ? '<div class="yt-line-btns">' +
+            '<button type="button" data-ext="-10">−10s</button>' +
+            '<button type="button" data-ext="-2">−2s</button>' +
+            '<button type="button" data-ext="2">+2s</button>' +
+            '<button type="button" data-ext="10">+10s</button>' +
+            '<button type="button" data-merge="-1"' + (i === 0 ? " disabled" : "") + ">Merge ↑</button>" +
+            '<button type="button" data-merge="1"' + (i === last ? " disabled" : "") + ">Merge ↓</button>" +
+            "</div>"
+          : "");
+      d.querySelector(".yt-line-main").onclick = function () {
+        expanded = expanded === i ? -1 : i;
+        renderReviewLines(); paint();
+        if (expanded === i) preview(line);
+      };
+      var cap = d.querySelector(".yt-caption");
+      if (cap) cap.addEventListener("input", function () { line.caption = this.value });
+      d.querySelector('[data-act="delete"]').onclick = function () {
+        /* immediate delete + Undo; a middle line leaves a gap —
+           neighbours never merge across it, lines renumber */
+        var gone = lesson.lines.splice(i, 1)[0];
+        expanded = -1; splitStack = [];
+        renderLines(); paint();
+        M.showUndo("Deleted Line " + (i + 1), function () {
+          lesson.lines.splice(Math.min(i, lesson.lines.length), 0, gone);
+          renderLines(); paint();
+        });
+      };
+      d.querySelectorAll("[data-ext]").forEach(function (b) {
         b.onclick = function () {
-          var now = ready && player ? player.getCurrentTime() : 0;
-          if (b.dataset.act === "preview") preview(line);
-          else if (b.dataset.act === "start-now") {
-            if (now < line.ytEnd - 0.2) { line.ytStart = now; line.dur = line.ytEnd - now; renderLines(); paint() }
-          } else if (b.dataset.act === "end-now") {
-            if (now > line.ytStart + 0.2) { line.ytEnd = now; line.dur = now - line.ytStart; renderLines(); paint() }
-          } else if (b.dataset.act === "delete") {
-            var gone = lesson.lines.splice(i, 1)[0];
-            splitStack = []; renderLines(); paint();
-            M.showUndo("Deleted Line " + (i + 1), function () {
-              lesson.lines.splice(Math.min(i, lesson.lines.length), 0, gone);
-              renderLines(); paint();
-            });
-          }
+          lesson.lines = YT.extendLine(lesson.lines, i, +b.dataset.ext, duration());
+          renderLines(); paint();
+        };
+      });
+      d.querySelectorAll("[data-merge]").forEach(function (b) {
+        b.onclick = function () {
+          var before = snapshot();
+          lesson.lines = YT.mergeLines(lesson.lines, i, +b.dataset.merge);
+          expanded = Math.min(i, lesson.lines.length - 1);
+          renderLines(); paint();
+          M.showUndo("Merged lines", function () {
+            lesson.lines = before; renderLines(); paint();
+          });
         };
       });
       box.appendChild(d);
     });
-    paint();
   }
+  function renderLines() { renderSplitLines(); renderReviewLines() }
+  function startTick() {
+    stopTick();
+    tickInt = setInterval(function () {
+      if (phase !== "split") return;
+      var t = nowT(), dur = duration(), lines = lesson ? lesson.lines : [];
+      var head = M.$("ytPlayhead");
+      if (dur) head.style.left = Math.min(100, t / dur * 100) + "%";
+      var cur = currentIdx(t);
+      M.$("ytSplitStatus").textContent =
+        YT.fmt(t) + (dur ? " / " + YT.fmt(dur) : "") + " · " +
+        (cur < lines.length
+          ? "Line " + (cur + 1) + " of " + lines.length + " · listening…"
+          : "Line " + (lines.length + 1) + " · listening…");
+      renderTimeline();
+    }, 250);
+  }
+  function stopTick() { clearInterval(tickInt); tickInt = null }
   function preview(line) {
     if (!ready || !player) return;
     clearInterval(previewInt);
@@ -102,19 +199,16 @@
     } catch (e) {}
     previewInt = setInterval(function () {
       if (!player) { clearInterval(previewInt); return }
-      var t = 0; try { t = player.getCurrentTime() || 0 } catch (e) {}
-      if (t >= previewEnd - 0.05) {
+      if (nowT() >= previewEnd - 0.05) {
         clearInterval(previewInt);
         try { player.pauseVideo() } catch (e) {}
       }
     }, 100);
   }
-  /* Leaving the editor must silence it and leave no dead end:
-     the lesson (link + lines) stays in the list, reopening it
-     recreates a controllable player here. */
   M.stopYouTubeEditor = function () {
     clearInterval(previewInt); previewInt = null;
     clearInterval(durInt); durInt = null;
+    stopTick();
     YT.unexpand("ytEditBox");
     if (player) {
       try { player.pauseVideo() } catch (e) {}
@@ -127,7 +221,7 @@
   function loadVideo(id) {
     if (player) { try { player.destroy() } catch (e) {} YT.forget(player); player = null }
     lesson.youtubeId = id;
-    ready = false; pendingStart = null; player = null; splitStack = []; durFailed = false;
+    ready = false; player = null; durFailed = false;
     M.$("ytEditBox").classList.remove("hidden");
     M.$("ytEditHost").innerHTML = '<div id="ytEditPlayer"></div>';
     msg(""); paint(); renderLines();
@@ -136,10 +230,6 @@
         player = p; ready = true;
         try { p.setPlaybackRate(YT.snapRate(+M.$("ytSpeed").value)) } catch (e) {}
         renderLines(); paint();
-        /* getDuration() is often 0 until the video is cued/played
-           (stuck "Waiting for the video length…" for minutes).
-           Poll, nudge cue -> muted play, and after ~10s say so
-           plainly with Load as the retry — never hang. */
         clearInterval(durInt);
         if (!duration()) {
           var tries = 0;
@@ -148,7 +238,7 @@
             if (duration()) {
               clearInterval(durInt); durInt = null;
               try { p.pauseVideo(); p.unMute() } catch (e) {}
-              paint(); return;
+              paint(); renderTimeline(); return;
             }
             if (tries === 8) {
               try { p.cueVideoById(id) } catch (e) {}
@@ -165,22 +255,26 @@
       })
       .catch(function () { msg("This video couldn't load. Try again."); paint() });
   }
-  /* Open the editor for a YouTube lesson (new or existing).
-     Editing works on the lesson itself; Save lesson persists. */
+  /* Existing lines/captions preserved: lines -> Review, fresh -> Setup. */
   M.openYouTubeEditor = function (l) {
     M.stopYouTubeEditor(); YT.stopAll();
-    lesson = l; M.current = l; pendingStart = null; ready = false; player = null; splitStack = [];
+    lesson = l; M.current = l; ready = false; player = null;
+    splitStack = []; expanded = -1; method = "listening"; captionsOn = true;
     if (window.__studentStop) window.__studentStop();
     M.$("studentView").classList.add("hidden");
     M.$("teacherView").classList.remove("hidden");
     M.show("tYouTubeScreen");
     M.$("ytLessonTitle").textContent = l.name;
     M.$("ytSplitConfirm").hidden = true;
+    M.$("ytCaptionsToggle").checked = true;
     M.$("ytLink").value = l.youtubeId
       ? "https://www.youtube.com/watch?v=" + l.youtubeId : "";
-    M.$("ytSpeed").value = 1; /* editor always starts at 1x */
+    M.$("ytSkipIntro").value = l.lines && l.lines.length && l.lines[0].ytStart > 0
+      ? YT.fmt(l.lines[0].ytStart) : "0:00";
+    M.$("ytSpeed").value = 1;
     paintSpeed();
-    msg(l.youtubeId ? "" : "");
+    msg("");
+    setPhase(l.lines && l.lines.length ? "review" : "setup");
     if (l.youtubeId) loadVideo(l.youtubeId);
     else { M.$("ytEditBox").classList.add("hidden"); renderLines(); paint() }
   };
@@ -194,7 +288,6 @@
       try { player.setPlaybackRate(YT.snapRate(+M.$("ytSpeed").value)) } catch (e) {}
   });
   YT.wireExpand("ytEditExpandBtn", "ytEditBox");
-  /* no confirmation: tap deletes (local-first; Drive on Push) */
   M.$("ytDeleteBtn").onclick = function () {
     if (lesson && !lesson.bundled) M.deleteLesson(lesson);
   };
@@ -203,82 +296,107 @@
     var id = YT.parseId(M.$("ytLink").value);
     if (!id) { msg("That doesn't look like a YouTube link."); return }
     if (lesson && lesson.youtubeId && lesson.youtubeId !== id && lesson.lines.length) {
-      /* a different video means the old markers no longer fit */
-      lesson.lines = [];
+      lesson.lines = []; splitStack = [];
     }
     loadVideo(id);
   };
-  M.$("ytMarkStartBtn").onclick = function () {
-    if (!ready || !player) return;
-    pendingStart = player.getCurrentTime() || 0;
-    paint();
-  };
-  M.$("ytMarkEndBtn").onclick = function () {
-    if (!ready || !player || pendingStart == null) return;
-    var end = player.getCurrentTime() || 0;
-    if (end <= pendingStart + 0.2) {
-      msg("Mark end after the start."); return;
-    }
-    msg("");
-    lesson.lines.push({ caption: "", ytStart: pendingStart, ytEnd: end,
-      dur: end - pendingStart, size: 0 });
-    pendingStart = null; splitStack = [];
+  M.$("ytMethodListening").onclick = function () { method = "listening"; paint() };
+  M.$("ytMethodEvery").onclick = function () { method = "every"; paint() };
+  M.$("ytCaptionsToggle").addEventListener("change", function () {
+    captionsOn = this.checked; renderReviewLines();
+  });
+  M.$("ytClearLinesBtn").onclick = function () {
+    if (!lesson || !lesson.lines.length) return;
+    var before = snapshot();
+    lesson.lines = []; splitStack = []; expanded = -1;
     renderLines(); paint();
+    M.showUndo("Cleared lines", function () {
+      lesson.lines = before; renderLines(); paint();
+    });
   };
-  /* Split here: tap while it plays, each tap ends the next line
-     at the current time and the video keeps playing. Lines
-     appear below as they are made; captions are typed after. */
-  M.$("ytSplitHereBtn").onclick = function () {
-    if (!ready || !player || !lesson) return;
-    var now = 0;
-    try { now = player.getCurrentTime() || 0 } catch (e) {}
-    var r = YT.splitHere(lesson.lines, now, duration(), pendingStart);
-    if (!r.ok) { msg(r.message); return }
-    msg("");
-    lesson.lines.push(r.line);
-    splitStack.push(r.line);
-    pendingStart = null;
-    renderLines(); paint();
-  };
-  M.$("ytUndoSplitBtn").onclick = function () {
-    var line = splitStack.pop();
-    if (!line || !lesson) { paint(); return }
-    var i = lesson.lines.indexOf(line);
-    if (i >= 0) lesson.lines.splice(i, 1);
-    msg("");
-    renderLines(); paint();
-  };
-  /* Split the whole video every 30s/45s/1 min/90s, like full song.
-     Existing lines are replaced only after an inline confirm;
-     captions stay with their line number. */
   function applySplit() {
     var dur = duration();
     if (!lesson || !dur) { paint(); return }
     var keep = lesson.lines.map(function (l) { return l.caption });
-    lesson.lines = YT.splitEvery(dur, +M.$("ytEverySel").value || 60, keep);
-    pendingStart = null; splitStack = [];
+    lesson.lines = YT.splitEvery(dur, +M.$("ytEverySel").value || 60, keep, skipIntro());
+    splitStack = []; expanded = -1;
     M.$("ytSplitConfirm").hidden = true;
     msg("");
-    renderLines(); paint();
+    renderLines();
+    setPhase("review"); /* auto-split lands in Review — that is the preview */
   }
-  M.$("ytSplitBtn").onclick = function () {
-    if (!duration()) { paint(); return }
-    if (lesson && lesson.lines.length)
-      M.$("ytSplitConfirm").hidden = false;
-    else applySplit();
+  M.$("ytStartBtn").onclick = function () {
+    if (!ready || !player || !lesson) return;
+    msg("");
+    if (method === "every") {
+      if (!duration()) { paint(); return }
+      if (lesson.lines.length) M.$("ytSplitConfirm").hidden = false;
+      else applySplit();
+      return;
+    }
+    setPhase("split");
+    renderLines();
+    try {
+      player.setPlaybackRate(YT.snapRate(+M.$("ytSpeed").value));
+      player.seekTo(skipIntro(), true);
+      player.playVideo();
+    } catch (e) {}
   };
   M.$("ytSplitYes").onclick = applySplit;
-  M.$("ytSplitNo").onclick = function () {
-    M.$("ytSplitConfirm").hidden = true;
+  M.$("ytSplitNo").onclick = function () { M.$("ytSplitConfirm").hidden = true };
+  /* Small pill on the player: tap while it plays, a cut lands at
+     the current time and merges in. Never pauses/seeks/scrolls. */
+  M.$("ytSplitPillBtn").onclick = function () {
+    if (!ready || !player || !lesson) return;
+    var before = snapshot();
+    var r = YT.insertCut(lesson.lines, nowT(), duration(), skipIntro());
+    if (!r.ok) { msg(r.message); return }
+    msg("");
+    splitStack.push(before);
+    lesson.lines = r.lines;
+    renderLines(); paint();
+  };
+  M.$("ytUndoSplitBtn").onclick = function () {
+    var before = splitStack.pop();
+    if (!before || !lesson) { paint(); return }
+    lesson.lines = before;
+    msg("");
+    renderLines(); paint();
+  };
+  M.$("ytSettingsBtn").onclick = function () {
+    if (player) try { player.pauseVideo() } catch (e) {}
+    setPhase("setup");
+  };
+  M.$("ytReviewSettingsBtn").onclick = function () { setPhase("setup") };
+  M.$("ytFinishBtn").onclick = function () {
+    if (lesson) {
+      var t = Math.min(nowT(), duration() || nowT());
+      var lines = lesson.lines;
+      var from = lines.length ? lines[lines.length - 1].ytEnd : skipIntro();
+      if (t - from >= 0.5) {
+        splitStack.push(snapshot());
+        lines.push({ caption: "", ytStart: from, ytEnd: t, dur: t - from, size: 0 });
+      }
+    }
+    if (player) try { player.pauseVideo() } catch (e) {}
+    expanded = -1;
+    renderLines();
+    setPhase("review");
+  };
+  M.$("ytSplitAgainBtn").onclick = function () {
+    setPhase("split");
+    renderLines();
+    if (ready && player) try {
+      player.setPlaybackRate(YT.snapRate(+M.$("ytSpeed").value));
+      player.seekTo(skipIntro(), true);
+      player.playVideo();
+    } catch (e) {}
   };
   M.$("tYouTubeBack").onclick = function () {
     M.stopYouTubeEditor();
     M.renderTeacherLessons();
   };
-  /* Drive: <Lesson name>.txt in the lesson folder. An existing
-     marker (old 000 - youtube.txt, or the old lesson name after
-     a rename) is renamed in place — same file, no copy — then
-     updated; students read the same file. */
+  /* Drive: <Lesson name>.txt; existing marker renamed in place. */
   M.saveYouTubeToDrive = async function (l) {
     if (!M.token) return false;
     await M.ensureLessonFolder(l);
@@ -313,18 +431,6 @@
   };
   M.$("ytSaveBtn").onclick = async function () {
     if (!lesson || saving || !lesson.lines.length) return;
-    /* tap-to-split leaves the last partial line open; close it
-       to the end of the video so nothing is lost on Save */
-    if (splitStack.length) {
-      /* close the open line where she stopped listening, not
-         to the end of a possibly hour-long video */
-      var nowT = 0;
-      try { nowT = player ? player.getCurrentTime() || 0 : 0 } catch (e) {}
-      var tail = YT.finishLine(lesson.lines,
-        nowT > 0 ? Math.min(nowT, duration() || nowT) : duration());
-      if (tail) lesson.lines.push(tail);
-      splitStack = [];
-    }
     saving = true; paint(); msg("");
     try {
       lesson.type = "youtube";
