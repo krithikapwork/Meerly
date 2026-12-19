@@ -112,6 +112,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--marigold);outli
   filter:saturate(.92) sepia(.07) contrast(.99)}
 #firstScreen .setup-lotus{width:132px;height:132px;margin-top:18px}
 .empty-state .setup-lotus{width:110px;height:110px;margin-top:0}
+/* Home brand: Mirabai medallion + Meerly + tagline, always on home */
+.home-brand{display:flex;align-items:center;gap:14px;min-width:0}
+.home-medallion{margin-bottom:0}
+.home-medallion .setup-lotus{width:76px;height:76px;margin:0}
+
 
 /* 1 · first launch / app settings */
 .setup-state{flex:1;display:flex;flex-direction:column;min-height:0}
