@@ -9,6 +9,11 @@ M.driveList=function driveList(parent){
     "&fields=files(id,name,mimeType,size)&orderBy=name&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&key="+M.CFG.DRIVE_API_KEY;
   return fetch(u,{cache:"no-store"}).then(function(r){if(!r.ok){var e=new Error("folder");e.status=r.status;throw e}return r.json()})
     .then(function(j){return j.files||[]})}
+M.driveMeta=function driveMeta(id){
+  return fetch("https://www.googleapis.com/drive/v3/files/"+id+
+    "?fields=id,name,mimeType&supportsAllDrives=true&key="+M.CFG.DRIVE_API_KEY,
+    {cache:"no-store"}).then(function(r){
+      if(!r.ok){var e=new Error("folder");e.status=r.status;throw e}return r.json()})}
 M.parseLine=function parseLine(f){var m=f.name.match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
   return Object.assign({},f,{num:m?+m[1]:999,caption:m?m[2]:"",
     src:"https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media&key="+M.CFG.DRIVE_API_KEY})}
@@ -65,14 +70,39 @@ M.collectLessons=async function collectLessons(files,depth,state){
   }
   return found;
 };
-M.driveConnected=false;M.driveMsg="";
+M.driveConnected=false;M.driveMsg="";M.driveState="";
+M.driveFolderName="";M.driveLessonCount=null;
+try{var _fi=JSON.parse(localStorage.meerlyFolderInfo||"null");
+  if(_fi){M.driveFolderName=_fi.name||"";M.driveLessonCount=_fi.count;
+    M.driveState=_fi.state||""}}catch(e){}
+M.folderDetailText=function folderDetailText(){
+  if(M.connecting)return"Connecting to Drive\u2026";
+  if(M.driveState==="empty")return"This folder is empty";
+  if(M.driveState==="no-lessons")return"No lessons in this folder";
+  if(M.driveState==="unreadable")
+    return"Can't read this folder. Share: Anyone with link, Viewer.";
+  if(M.driveState==="network")return"Couldn't connect to Drive";
+  if(M.driveLessonCount!=null&&M.driveConnected)
+    return M.driveLessonCount+(M.driveLessonCount===1?" lesson":" lessons")+" found";
+  return""};
+M.paintFolderCard=function paintFolderCard(){
+  var n=M.$("folderNameText"),d=M.$("folderDetail");
+  if(n)n.textContent=M.driveFolderName||"No folder connected";
+  if(d)d.textContent=M.folderDetailText();
+  var pill=M.$("connectedPill");
+  if(pill)pill.style.display=M.driveConnected?"":"none";};
 M.paintDriveHome=function paintDriveHome(){
   var saved="";try{saved=localStorage.meerlyFolder||M.lastLink||""}catch(e){}
   var btn=M.$("connectDriveBtn"),msg=M.$("driveMsg");
   if(btn)btn.classList.toggle("hidden",!!(saved||M.driveConnected||M.connecting));
   if(msg){msg.textContent=M.connecting?"Connecting to Drive…":(M.driveMsg||"");
     msg.classList.toggle("hidden",!(M.connecting||M.driveMsg))}
-  var act=M.$("driveActions");if(act)act.classList.toggle("hidden",M.connecting||!M.driveMsg);
+  var act=M.$("driveActions");
+  if(act)act.classList.toggle("hidden",!(M.connecting||M.driveMsg));
+  var retry=M.$("driveRetryBtn");
+  if(retry){retry.disabled=!!M.connecting;
+    retry.textContent=M.connecting?"Connecting\u2026":"Retry"}
+  if(M.paintFolderCard)M.paintFolderCard();
 };
 /* Exact home sequence: built-in Hare Rama paints instantly,
    "Connecting to Drive…" shows under Lessons while the folder
@@ -83,6 +113,8 @@ M.homeVisible=function homeVisible(){
   var el=M.$("lessonsScreen");
   return !!el&&!el.classList.contains("hidden")};
 M.connect=async function connect(link,origin){
+  if(M.connecting)return;
+  var startedAt=Date.now();
   M.lastLink=link;
   if(origin&&M.setBackLabel){M.errOrigin=origin;M.setBackLabel("errBack",origin)}
   var explicit=!!origin&&origin!=="lessonsScreen";
@@ -90,7 +122,8 @@ M.connect=async function connect(link,origin){
     if(explicit){var et=document.querySelector("#folderErrorScreen .err-title");
       if(et)et.innerHTML=M.CFG.DRIVE_API_KEY?"Can't open<br>this folder":"Drive isn't<br>connected yet";
       M.show("folderErrorScreen");return}
-    M.driveConnected=false;M.driveMsg="Couldn't connect to Drive";
+    M.driveConnected=false;M.driveState="unreadable";
+    M.driveMsg="Can't read this folder";
     if(!M.lessons.length)M.lessons=[M.DEFAULT_LESSON];
     M.renderLessons();return}
   M.connecting=true;M.driveMsg="";
@@ -103,20 +136,36 @@ M.connect=async function connect(link,origin){
     if(!M.lessons.length)M.lessons=[M.DEFAULT_LESSON];
     M.renderLessons();}
   try{
-    var top=await M.driveList(M.folderId(link)),state={failed:false},
+    var fid=M.folderId(link),
+        meta=await M.driveMeta(fid).catch(function(e){
+          if(e&&e.status)throw e;return null}),
+        top=await M.driveList(fid),state={failed:false},
         found=await M.collectLessons(top,0,state);
-    if(!found.length&&state.failed)throw new Error("folder");
+    if(meta&&meta.name)M.driveFolderName=meta.name;
+    if(!found.length&&state.failed){
+      var fe=new Error("folder");fe.status=403;throw fe}
     try{localStorage.meerlyFolder=link}catch(e){}
-    M.driveConnected=true;
+    M.driveConnected=true;M.driveLessonCount=found.length;
+    M.driveState=found.length?"connected":(top.length?"no-lessons":"empty");
     M.lessons=M.studentLessons([M.DEFAULT_LESSON].concat(found));
-    M.driveMsg=M.lessons.length>1?"":"No Drive lessons yet";
+    M.driveMsg=found.length?"":(top.length?
+      "No lessons in this folder":"This folder is empty");
     M.offline=false;
   }catch(e){
-    M.driveConnected=false;
-    if(!navigator.onLine){M.offline=true;M.driveMsg=""}
-    else M.driveMsg="Couldn't connect to Drive";
+    M.driveConnected=false;M.driveLessonCount=null;
+    if(e&&e.status){M.driveState="unreadable";
+      M.driveMsg="Can't read this folder";M.offline=false}
+    else{M.driveState="network";M.offline=!navigator.onLine;
+      M.driveMsg="Couldn't connect to Drive"}
     M.lessons=[M.DEFAULT_LESSON];
   }finally{
+    /* hold the Connecting indicator long enough to be seen,
+       so Retry never looks like a dead tap */
+    var wait=(M.minConnectMs==null?650:M.minConnectMs)-(Date.now()-startedAt);
+    if(wait>0)await new Promise(function(r){setTimeout(r,wait)});
+    try{localStorage.meerlyFolderInfo=JSON.stringify(
+      {name:M.driveFolderName,count:M.driveLessonCount,
+       state:M.driveState})}catch(e){}
     M.connecting=false;
     if(M.$("connectBtn"))M.$("connectBtn").textContent="Connect";
     if(M.$("changeFolderBtn"))M.$("changeFolderBtn").disabled=false;

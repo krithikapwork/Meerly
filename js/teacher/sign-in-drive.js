@@ -79,10 +79,19 @@ M.clearCachedToken=function clearCachedToken(){
   M.token=null;M.entered=false;
   try{localStorage.removeItem(M.TOKEN_KEY)}catch(e){}
   var so=M.$("signOutBtn");if(so)so.classList.add("hidden");
-  if(M.show)M.show("tSigninScreen")};
+  /* a background 401 must not yank her out of student view */
+  var tv=M.$("teacherView");
+  if(M.show&&(!tv||!tv.classList.contains("hidden")))
+    M.show("tSigninScreen")};
 M.enterTeacher=async function enterTeacher(){
   M.entered=true;
   try{await M.loadLocal()}catch(e){}
+  var tv=M.$("teacherView");
+  if(tv&&tv.classList.contains("hidden")){
+    /* silent refresh finished while she is in student view:
+       token is cached, lessons load, screen stays put */
+    try{await M.loadDriveLessons()}catch(e){}
+    return}
   M.renderTeacherLessons();
   try{await M.loadDriveLessons();M.renderTeacherLessons()}
   catch(e){if(e&&e.status===401)return;
@@ -101,13 +110,15 @@ M.requestToken=function requestToken(silent){
     callback:function(r){
       M.signingIn=false;M.paintSignin();
       if(!r||!r.access_token){
-        if(!silent)M.signinMsg("Sign-in didn't finish. Try again.");
+        M.signinMsg(silent?"Sign-in expired. Sign in again.":
+          "Sign-in didn't finish. Try again.");
         return}
       M.cacheToken(r);M.enterTeacher();
     },
     error_callback:function(){
       M.signingIn=false;M.paintSignin();
-      if(!silent)M.signinMsg("Sign-in didn't finish. Try again.");
+      M.signinMsg(silent?"Sign-in expired. Sign in again.":
+        "Sign-in didn't finish. Try again.");
     }
   });
   /* silent refresh: empty prompt reuses prior consent, no UI */
@@ -127,6 +138,7 @@ M.restoreSignin=function restoreSignin(){
     (function waitGis(){
       if(window.google&&google.accounts){M.requestToken(true);return}
       if(++tries<30)setTimeout(waitGis,100);
+      else M.signinMsg("Sign-in expired. Sign in again.");
     })();
   }
 };

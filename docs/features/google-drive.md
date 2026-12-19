@@ -94,7 +94,7 @@ Meerly Lessons/
   Google Cloud project (confirmed enabled Dec 19, 2026).
 
 ## Sharing and student connect (implemented Dec 19, 2026)
-- Teacher shares the top-level **Meerly Lessons** folder: Anyone with the link → Viewer. Students paste that folder link (gear or Connect Drive) or open a student link carrying `?folder=<id>` to auto-connect. API-key reads only work for anyone-with-link folders; an unshared folder reads as "Couldn't connect to Drive" + Retry on home (sharing guidance only inside Drive folder settings).
+- Teacher shares the top-level **Meerly Lessons** folder: Anyone with the link → Viewer. Students paste that folder link (gear or Connect Drive) or open a student link carrying `?folder=<id>` to auto-connect. API-key reads only work for anyone-with-link folders; an unshared folder reads as "Can't read this folder" + Retry on home (sharing guidance only inside Drive folder settings, which also shows the real folder name and lessons-found count).
 - Save to Drive anytime: any teacher lesson with phone/not-saved (orange/red) lines, or a phone-only YouTube lesson, shows **Save to Drive** whenever signed in (lessons list and lesson page). Lessons save locally first, then push; icons become ✓ and the student view then shows the lesson. Includes lessons recorded before sign-in.
 
 ## Teacher sign-in persistence (Dec 19, 2026)
@@ -104,4 +104,8 @@ Meerly Lessons/
   expired it tries a silent refresh (empty prompt, prior consent)
   before showing sign-in; sign-in shows only when needed.
 - A Drive 401 or **Sign out** (quiet, bottom of Your lessons)
-  clears the cached token and returns to sign-in.
+  clears the cached token and returns to sign-in. A background 401
+  or silent refresh never yanks her out of student view. If silent
+  refresh fails, sign-in says "Sign-in expired. Sign in again."
+  Note: Safari and the home-screen app keep separate local storage
+  on iOS, so the cache is per context.
