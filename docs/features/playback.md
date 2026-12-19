@@ -54,16 +54,31 @@ loop, at a chosen speed, with time to repeat after the teacher.
   rates (0.25/0.5/0.75/1/1.25/1.5/1.75/2).
 - Deselecting the currently playing line skips to the next selected
   line. Clear all stops playback.
-- A line that fails to load shows "This line couldn't load" with
-  **Retry**, is deselected, and doesn't break the loop. Waveform
-  failure alone never blocks playback.
+- A line that fails to load shows "This line couldn't load
+  (reason)" with **Retry**, is deselected, and doesn't break the
+  loop. Waveform failure alone never blocks playback.
+- **No silent playback failure:** a refused `play()`, a media
+  error, a YouTube error, or a 3-second no-progress stall (after one automatic reload/re-prime retry) stops
+  cleanly (Play resets, place kept) and shows "Couldn't play
+  Line N — tap Play to try again. (reason)" — autoplay blocked /
+  file couldn't load / video can't be embedded / playback
+  stalled. Tap Play retries that line.
 
 ## iOS playback mechanism (why it is built this way)
 
-- Each line has **its own media element**, created with its `src`
-  when the lesson opens and **primed inside the Play tap** (played
-  and paused the moment playback really begins, so no sound
-  escapes). Advancing is just `play()` on an already-primed element.
+- Each line has **its own media element**, **primed inside the
+  Play tap** (played and paused the moment playback really begins,
+  so no sound escapes). Advancing is just `play()` on an
+  already-primed element.
+- **Drive lines play from a blob URL, never the Drive URL:**
+  Drive `alt=media` answers `Content-Disposition: attachment`,
+  which iOS Safari refuses to stream into an `<audio>` element
+  (Prahlada Stuti WAVs "couldn't load" although file/CORS/range
+  were fine). Each Drive line is fetched **once, sequentially**
+  (not preload + peaks + cache in parallel), played from the
+  blob, peaks decoded from the same bytes, and that same
+  response put in the audio cache. Full-song lines sharing one
+  file share one download.
 - **Never swap `src` on a shared element** — iPhone refuses playback
   outside a tap after the first line (this failed on a real iPhone:
   "Nope not playing the second line").

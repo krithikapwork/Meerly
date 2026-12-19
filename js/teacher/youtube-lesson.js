@@ -6,7 +6,7 @@
 (function (M) {
   var YT = window.MeerlyYouTube;
   var lesson = null, player = null, ready = false, pendingStart = null;
-  var previewEnd = null, previewInt = null, saving = false, durInt = null;
+  var previewEnd = null, previewInt = null, saving = false, durInt = null, durFailed = false;
   function duration() {
     if (!ready || !player) return 0;
     try { return player.getDuration() || 0 } catch (e) { return 0 }
@@ -37,8 +37,9 @@
     M.$("ytSplitBtn").disabled = !dur;
     M.$("ytEverySel").disabled = !dur;
     var note = M.$("ytSplitNote");
-    note.textContent = dur ? "" :
-      (ready ? "Waiting for the video length…" : "Load a video first");
+    note.textContent = dur ? "" : durFailed
+      ? "Couldn't get the video length. Tap Load to try again."
+      : (ready ? "Waiting for the video length…" : "Load a video first");
     note.classList.toggle("hidden", !!dur);
   }
   function renderLines() {
@@ -112,7 +113,7 @@
   function loadVideo(id) {
     if (player) { try { player.destroy() } catch (e) {} YT.forget(player); player = null }
     lesson.youtubeId = id;
-    ready = false; pendingStart = null; player = null;
+    ready = false; pendingStart = null; player = null; durFailed = false;
     M.$("ytEditBox").classList.remove("hidden");
     M.$("ytEditHost").innerHTML = '<div id="ytEditPlayer"></div>';
     msg(""); paint(); renderLines();
@@ -121,13 +122,28 @@
         player = p; ready = true;
         try { p.setPlaybackRate(YT.snapRate(+M.$("ytSpeed").value)) } catch (e) {}
         renderLines(); paint();
-        /* duration can arrive after ready; enable Split when it does */
+        /* getDuration() is often 0 until the video is cued/played
+           (stuck "Waiting for the video length…" for minutes).
+           Poll, nudge cue -> muted play, and after ~10s say so
+           plainly with Load as the retry — never hang. */
         clearInterval(durInt);
         if (!duration()) {
           var tries = 0;
           durInt = setInterval(function () {
-            if (duration() || ++tries > 40) {
+            tries++;
+            if (duration()) {
               clearInterval(durInt); durInt = null;
+              try { p.pauseVideo(); p.unMute() } catch (e) {}
+              paint(); return;
+            }
+            if (tries === 8) {
+              try { p.cueVideoById(id) } catch (e) {}
+            } else if (tries === 16) {
+              try { p.mute(); p.playVideo() } catch (e) {}
+            } else if (tries > 40) {
+              clearInterval(durInt); durInt = null; durFailed = true;
+              try { p.pauseVideo(); p.unMute() } catch (e) {}
+              msg("Couldn't get the video length. Tap Load to try again.");
             }
             paint();
           }, 250);

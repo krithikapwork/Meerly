@@ -19,3 +19,96 @@ function waveBars(peaks){
 }
 function fmtDur(s){if(!isFinite(s)||s==null)return"";
   return Math.floor(s/60)+":"+String(Math.round(s%60)).padStart(2,"0")}
+
+/* Playback failures must never be silent (Krithika, Dec 19):
+   every play() rejection, media error, YouTube error and stall
+   ends in this plain visible message, with a short reason. */
+window.MeerlyPlayError={
+  reason:function(err,media){
+    if(err&&err.name==="NotAllowedError")return "autoplay blocked";
+    if(err&&err.name==="NotSupportedError")return "file couldn't load";
+    if(err&&err.reason)return err.reason;
+    var code=media&&media.error&&media.error.code;
+    if(code===2)return "file couldn't load";
+    if(code===3)return "file couldn't be decoded";
+    if(code===4)return "file couldn't load";
+    if(err&&err.message==="load")return "file couldn't load";
+    return "playback stalled";
+  },
+  show:function(M,idx,reason){
+    var e=M.$&&M.$("playError");if(!e)return;
+    e.textContent="Couldn't play Line "+(idx+1)+
+      " — tap Play to try again. ("+reason+")";
+    e.classList.remove("hidden");
+  },
+  clear:function(M){
+    var e=M.$&&M.$("playError");
+    if(e){e.textContent="";e.classList.add("hidden")}
+  }
+};
+/* Drive media root cause (Prahlada Stuti WAVs, Dec 19): Drive
+   alt=media answers Content-Disposition: attachment, which iOS
+   Safari refuses to stream into an <audio> element — the line
+   "couldn't load" even though the file, CORS and range all work.
+   So Drive lines are fetched ONCE (sequentially, never 6 lines x
+   preload+peaks+cache at once), played from a blob URL, peaks
+   decoded from the same bytes, and the same response put in the
+   audio cache — one download per line, no attachment header. */
+window.MeerlyQueueLine=function(M,line,media,paint,fail){
+  var gen=M._openGen||0;
+  line.ready=false;
+  function done(r){if(gen===(M._openGen||0))paint(r)}
+  function bad(e){if(gen===(M._openGen||0))fail(e)}
+  if(!line.id||!/^https?:/.test(line.src||"")){
+    line.ready=true;line._loadPromise=Promise.resolve(true);
+    M.peaks(line.src).then(done,function(){done(null)});
+    return;
+  }
+  M._srcLoads=M._srcLoads||{};
+  if(!M._srcLoads[line.src]){
+    var task=async function(){
+      var resp=null;
+      try{
+        if("caches" in window){
+          var c=await caches.open("meerly-audio");
+          resp=await c.match(line.src);
+        }
+      }catch(e){}
+      if(!resp){
+        resp=await fetch(line.src);
+        if(!resp.ok){var er=new Error("load");er.status=resp.status;throw er}
+        try{
+          if("caches" in window){
+            var c2=await caches.open("meerly-audio");
+            await c2.put(line.src,resp.clone());
+          }
+        }catch(e){}
+      }
+      var blob=await resp.blob();
+      var url=URL.createObjectURL(blob);
+      var peaks=null;
+      try{peaks=await M.peaks(await blob.arrayBuffer())}catch(e){}
+      return{url:url,peaks:peaks};
+    };
+    M._loadChain=(M._loadChain||Promise.resolve()).then(task,task);
+    M._srcLoads[line.src]=M._loadChain;
+  }
+  line._loadPromise=M._srcLoads[line.src].then(function(r){
+    if(gen!==(M._openGen||0))return false;
+    if(media){media.src=r.url;media.preload="auto"}
+    line.ready=true;done(r.peaks);return true;
+  },function(e){bad(e);return false});
+};
+
+/* No network call may hang the UI: Drive reads time out in 10s
+   and surface as the plain couldn't-connect state with Retry. */
+window.MeerlyFetchTimeout=function(url,opts,ms){
+  opts=opts||{};
+  if(window.AbortController){
+    var c=new AbortController();opts.signal=c.signal;
+    var t=setTimeout(function(){c.abort()},ms||10000);
+    return fetch(url,opts).then(function(r){clearTimeout(t);return r},
+      function(e){clearTimeout(t);throw e});
+  }
+  return fetch(url,opts);
+};

@@ -122,9 +122,10 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
           events: {
             onReady: function () { livePlayers.push(player); res(player) },
             onError: function (e) {
-              if (onError) onError(e && (e.data === 101 || e.data === 150)
+              var code = e && e.data;
+              if (onError) onError(code === 101 || code === 150
                 ? "This video can't play here. Try another video."
-                : "This video couldn't load. Try again.");
+                : "This video couldn't load. Try again.", code);
               res(player);
             }
           }
@@ -199,8 +200,8 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     }
     function restoreVolume() {
       if (!player || savedVol == null) return;
-      try { if (player.setVolume) player.setVolume(savedVol);
-        if (savedMuted) { if (player.mute) player.mute(); }
+      try { if (player.setVolume) player.setVolume(savedVol || 100);
+        if (savedMuted && savedVol) { if (player.mute) player.mute(); }
         else if (player.unMute) player.unMute(); } catch (e) {}
       savedVol = null;
     }
@@ -208,7 +209,8 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     M.ytBlocked = false;
     function isYt() { return !!(M.current && M.current.type === "youtube") }
     function el(id) { return document.getElementById(id) }
-    function speed() { var s = el("speed"); return s ? +s.value : 1 }
+    function speed() { var s = el("speed"), v = s ? +s.value : 1;
+      return v > 0 ? v : 1 }
     function mode() {
       var m = document.querySelector('#modeList .mode[aria-checked="true"]');
       return m ? m.dataset.mode : "along";
@@ -242,10 +244,14 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       playerFor = lesson.youtubeId; ready = false; player = null;
       var host = el("ytPlayerHost");
       host.innerHTML = '<div id="ytPlayer"></div>';
-      YT.createPlayer(el("ytPlayer"), lesson.youtubeId, function (msg) {
+      YT.createPlayer(el("ytPlayer"), lesson.youtubeId, function (msg, code) {
         if (playerFor !== lesson.youtubeId) return;
         M.ytBlocked = true;
         if (err) { err.textContent = msg; err.classList.remove("hidden") }
+        if (M.playing && curIdx >= 0 && window.MeerlyPlayError)
+          window.MeerlyPlayError.show(M, curIdx,
+            code === 101 || code === 150 ? "video can't be embedded"
+              : "file couldn't load");
         M.ytStop(true); hooks.refresh();
       }).then(function (p) {
         if (playerFor !== lesson.youtubeId) { try { p.destroy() } catch (e) {} return }
@@ -256,7 +262,9 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         if (playerFor !== lesson.youtubeId) return;
         M.ytBlocked = true;
         if (err) { err.textContent = "This video couldn't load. Try again."; err.classList.remove("hidden") }
-        hooks.refresh();
+        if (M.playing && curIdx >= 0 && window.MeerlyPlayError)
+          window.MeerlyPlayError.show(M, curIdx, "file couldn't load");
+        M.ytStop(true); hooks.refresh();
       });
     };
     M.ytClose = function () {
@@ -313,8 +321,24 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         if (phase && phase.quiet && line.badge) line.badge.textContent = "Your turn";
         line.el.scrollIntoView({ block: "center", behavior: "smooth" });
       }
-      if (!ready || !player) { pendingIdx = idx; pendingPhase = phase; return }
-      if (phase && phase.quiet) muteForYourTurn(); else restoreVolume();
+      if (!ready || !player) {
+        pendingIdx = idx; pendingPhase = phase;
+        var pgen = gen;
+        setTimeout(function () {
+          if (M.playing && pgen === gen && pendingIdx === idx) {
+            M.ytStop();
+            if (window.MeerlyPlayError)
+              window.MeerlyPlayError.show(M, idx, "playback stalled");
+            hooks.refresh();
+          }
+        }, 15000);
+        return;
+      }
+      if (phase && phase.quiet) muteForYourTurn();
+      else { restoreVolume();
+        try { if (player.unMute) player.unMute();
+          if (player.getVolume && player.getVolume() === 0 &&
+              player.setVolume) player.setVolume(100); } catch (e) {} }
       try {
         player.setPlaybackRate(YT.snapRate(speed()));
         /* Seek to the line, then play. A seek issued while the
@@ -324,13 +348,32 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
            no mode can sit stopped while the app says Playing. */
         player.seekTo(a, true);
         player.playVideo();
-      } catch (e) {}
+      } catch (e) {
+        var fi2 = idx; M.ytStop();
+        if (window.MeerlyPlayError)
+          window.MeerlyPlayError.show(M, fi2, "playback stalled");
+        hooks.refresh(); return;
+      }
       clearInterval(tickInt);
       var myGen = gen, startedAt = Date.now(), reseeked = false, lastPlayTry = Date.now();
+      var lastT = -1, lastProgress = Date.now(), stallRetried = false;
       tickInt = setInterval(function () {
         if (!M.playing || myGen !== gen || !player) return;
         var t = 0;
         try { t = player.getCurrentTime() || 0 } catch (e) {}
+        if (Math.abs(t - lastT) > 0.01) { lastT = t; lastProgress = Date.now() }
+        else if (Date.now() - lastProgress > 3000) {
+          if (!stallRetried) {
+            stallRetried = true; lastProgress = Date.now();
+            try { player.seekTo(segStart, true); player.playVideo() }
+            catch (e) {}
+          } else {
+            var fi = curIdx; M.ytStop();
+            if (window.MeerlyPlayError)
+              window.MeerlyPlayError.show(M, fi, "playback stalled");
+            hooks.refresh(); return;
+          }
+        }
         /* Watchdog: while the app is Playing a segment, the
            player must be playing (state 1) or buffering (3).
            Paused/cued/ended here means a seek or mode change
@@ -379,6 +422,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         if (line.el) { line.el.classList.add("selected"); line.el.setAttribute("aria-pressed", "true") }
         if (hooks.updateCount) hooks.updateCount();
       }
+      if (window.MeerlyPlayError) window.MeerlyPlayError.clear(M);
       M.playing = true; setUi(true); hooks.refresh();
       playIdx(idx);
     };

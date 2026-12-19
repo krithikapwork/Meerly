@@ -11,7 +11,7 @@ M.primeEl=function primeEl(m){
   try{
     m.muted=true;
     var pr=m.play();
-    if(pr&&pr.catch)pr.catch(function(){});
+    if(pr&&pr.catch)pr.catch(function(e){m._primeError=e});
     m.pause();
     try{m.currentTime=0}catch(e){}
   }catch(e){}
@@ -81,11 +81,16 @@ M.stop=function stop(){
 /* iOS refused an automatic start (no tap behind it). Never leave a
    stuck "Playing" with no sound, and never lose the place: the
    next tap on Play resumes at this line, not back at line 1. */
-M.blockedStop=function blockedStop(idx){
+M.blockedStop=function blockedStop(idx,reason){
   M.stop();M.resumeIdx=idx;
+  window.MeerlyPlayError.show(M,idx,reason||"autoplay blocked");
+}
+M.failStop=function failStop(idx,err,media){
+  M.blockedStop(idx,window.MeerlyPlayError.reason(err,media));
 }
 M.startPlayback=function startPlayback(idx,fromTimer){
   if(!M.current||idx<0)return;
+  window.MeerlyPlayError.clear(M);
   M.resumeIdx=null;
   M.playing=true;M.cur=-1;
   M.$("playBtn").classList.add("is-playing");
@@ -120,6 +125,19 @@ M.advance=function advance(){
   M.playLine(idx);
 }
 M.playLine=function playLine(idx,fromTimer){
+  var waitLine=M.current.lines[idx];
+  if(waitLine&&waitLine._loadPromise&&!waitLine.ready&&!waitLine.error){
+    var wseg=M.seg;
+    var to=setTimeout(function(){
+      if(M.playing&&wseg===M.seg)
+        M.failStop(idx,{reason:"playback stalled"},waitLine.mediaEl)},20000);
+    waitLine._loadPromise.then(function(ok){
+      clearTimeout(to);
+      if(!M.playing||wseg!==M.seg)return;
+      if(ok)M.playLine(idx,fromTimer);
+      else M.failStop(idx,{reason:"file couldn't load"},waitLine.mediaEl)});
+    return;
+  }
   var mySeg=++M.seg;
   M.cur=idx;
   var line=M.current.lines[idx],m=M.mediaFor(line);
@@ -133,7 +151,8 @@ M.playLine=function playLine(idx,fromTimer){
     if(l!==line&&l.mediaEl){l.mediaEl.onended=null;l.mediaEl.pause()}});
   m.muted=false;m.volume=1;
   try{m.preservesPitch=true}catch(e){}
-  m.playbackRate=+M.$("speed").value;
+  m.playbackRate=(+M.$("speed").value>0?+M.$("speed").value:1);
+  if(line.end-line.start<0.03){line.start=0;line.end=1}
   var startFrac=line.start;
   var FS=window.MeerlyFullSong,seg=FS&&FS.isSegment(line);
   function segStartT(){return seg?FS.segStart(line):startFrac*dur}
@@ -160,7 +179,7 @@ M.playLine=function playLine(idx,fromTimer){
      and the repeated play() calls kept interrupting each other,
      so nothing ever sounded. No end check may fire until playback
      has genuinely begun this time around. */
-  var started=false;
+  var started=false,lastCt=-1,lastProgress=Date.now(),stallRetried=false;
   if(m._startedHandler)m.removeEventListener("playing",m._startedHandler);
   m._startedHandler=function(){if(mySeg===M.seg)started=true};
   m.addEventListener("playing",m._startedHandler);
@@ -207,6 +226,8 @@ M.playLine=function playLine(idx,fromTimer){
     M.finish(line,Math.max(0,endT-startT),+M.$("speed").value,mySeg);
   }
   m.onended=handleEnd;
+  m.onerror=function(){
+    if(mySeg===M.seg&&M.playing&&!endHandled)M.failStop(idx,null,m)};
   /* play() FIRST, before any UI work: on the first line this runs
      straight inside the tap; on later lines straight inside the
      previous line's ended event. No await, no load(), no pause()
@@ -238,8 +259,9 @@ M.playLine=function playLine(idx,fromTimer){
       },err&&err.name==="AbortError"?160:300);
       return;
     }
-    if(fromTimer){M.stop();M.pendingGestureIdx=idx;M.resumeIdx=idx;return}
-    M.blockedStop(idx);
+    if(fromTimer){M.stop();M.pendingGestureIdx=idx;M.resumeIdx=idx;
+      window.MeerlyPlayError.show(M,idx,window.MeerlyPlayError.reason(err,m));return}
+    M.failStop(idx,err,m);
   }
   tryPlay();
   M.clearPlaying();
@@ -264,6 +286,13 @@ M.playLine=function playLine(idx,fromTimer){
     var endT=seg?FS.segEnd(line):
       (dur?(line.end<0.999?line.end*dur:dur):Infinity);
     var ct=m.currentTime;
+    if(Math.abs(ct-lastCt)>0.01){lastCt=ct;lastProgress=Date.now()}
+    else if(Date.now()-lastProgress>3000&&!endHandled){
+      if(!stallRetried){stallRetried=true;lastProgress=Date.now();
+        /* one automatic reload/re-prime retry before giving up */
+        try{m.load();m.currentTime=startT}catch(e){}
+        m.muted=false;m.volume=1;tryPlay();
+      }else{M.failStop(idx,{reason:"playback stalled"},m);return}}
     if(dur){
       head.style.left=((seg?FS.segFrac(line,ct):ct/dur)*100)+"%";
       /* Only the selected portion fills as it plays: bars before

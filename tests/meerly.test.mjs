@@ -457,7 +457,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v27/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v28/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -556,7 +556,7 @@ test("student lessons always latest, no cached list fallback", () => {
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     const t = read(rel);
-    assert.match(t, /fetch\(u,\{cache:"no-store"\}\)/, rel + " Drive fetch no-store");
+    assert.match(t, /MeerlyFetchTimeout\(u,\{cache:"no-store"\},10000\)/, rel + " Drive fetch no-store");
     assert.match(t, /M\.refreshLessons=function/, rel);
     assert.match(t, /M\.renderLessons\(\);\s*if\(link&&M\.CFG\.DRIVE_API_KEY&&M\.folderId\(link\)\)M\.connect\(link,"lessonsScreen"\)/, rel + " instant paint, then background fetch");
     assert.match(t, /M\.offline=!navigator\.onLine/, rel + " offline: built-in only, no cached list");
@@ -565,7 +565,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v27/);
+  assert.match(sw, /meerly-v28/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -580,8 +580,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=27/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=19/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=28/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=20/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -689,8 +689,8 @@ test("student view shows only Drive + built-in, never phone-saved", () => {
     /M\.current=lesson\|\|M\.lessons\[i\]/);
   // Only Drive audio is cached for offline; phone audio never is.
   for (const rel of ["js/student/lesson-lines.js", "js/teacher-practice/lesson-lines.js"])
-    assert.match(read(rel), /if\(line\.bundled\|\|!line\.id\|\|!line\.src\|\|!\("caches" in window\)\)return;/,
-      `${rel}: cache only Drive lines`);
+    assert.match(read("js/shared/helpers.js"), /caches\.open\("meerly-audio"\)/,
+      "Drive audio cached from the single fetch");
   // Teacher view still sees phone-saved lessons/lines.
   assert.match(read("js/teacher/lessons.js"), /M\.tLessons\.forEach/);
   assert.match(read("js/teacher/state.js"), /return"phone"/);
@@ -1238,8 +1238,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=19/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v27/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=20/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v28/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1897,8 +1897,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=27$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=27/, "student css versioned");
+    assert.match(m[1], /\?v=28$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=28/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -2167,4 +2167,114 @@ test("duplicate names: Create blocked; offline conflict never overwrites Drive",
   await M.pushLessonToDrive(tracked);
   assert.equal(created.length, before, "tracked lesson creates no folder");
   assert.equal(tracked.unsynced, false, "tracked lesson updates normally");
+});
+
+test("Drive lines: single sequential fetch to blob URL, errors visible", async () => {
+  // Prahlada Stuti root cause: Drive alt=media is an attachment
+  // iOS won't stream; loader must fetch once per line, in order.
+  const s = { console, setTimeout, clearTimeout, Promise, URL,
+    document: { querySelectorAll: () => [] }, location: { hash: "" },
+    navigator: {} };
+  s.window = s; s.globalThis = s;
+  vm.runInNewContext(read("js/shared/helpers.js"), s);
+  let inFlight = 0, maxInFlight = 0, fetches = 0;
+  s.fetch = async () => {
+    fetches++; inFlight++; maxInFlight = Math.max(maxInFlight, inFlight);
+    await new Promise((r) => setTimeout(r, 5)); inFlight--;
+    const blob = new Blob(["x"], { type: "audio/wav" });
+    return { ok: true, blob: async () => blob, clone() { return this; } };
+  };
+  const M = { _openGen: 1, _srcLoads: {}, _loadChain: Promise.resolve(),
+    peaks: async () => ({ p: [0.5], dur: 28 }) };
+  const lines = [1, 2, 3].map((n) => ({
+    id: "f" + n, src: "https://www.googleapis.com/drive/v3/files/f" + n +
+      "?alt=media&key=K" }));
+  const medias = lines.map(() => ({}));
+  lines.forEach((l, i) =>
+    s.window.MeerlyQueueLine(M, l, medias[i], () => {}, () => {}));
+  await Promise.all(lines.map((l) => l._loadPromise));
+  assert.equal(fetches, 3, "one download per line (no preload/peaks/cache triple)");
+  assert.equal(maxInFlight, 1, "lines load sequentially, not all at once");
+  assert.ok(medias.every((m) => /^blob:/.test(m.src)),
+    "media plays from blob URL, not the attachment URL");
+  assert.ok(lines.every((l) => l.ready));
+  // Full-song lines sharing one src share one download.
+  const M2 = { _openGen: 1, _srcLoads: {}, _loadChain: Promise.resolve(),
+    peaks: M.peaks };
+  const a = { id: "full", src: lines[0].src }, b = { id: "full", src: lines[0].src };
+  s.window.MeerlyQueueLine(M2, a, {}, () => {}, () => {});
+  s.window.MeerlyQueueLine(M2, b, {}, () => {}, () => {});
+  await Promise.all([a._loadPromise, b._loadPromise]);
+  assert.equal(fetches, 4, "shared full-song src fetched once");
+  // Failure is reported with a reason, never swallowed.
+  s.fetch = async () => ({ ok: false, status: 403 });
+  const M3 = { _openGen: 1, _srcLoads: {}, _loadChain: Promise.resolve(),
+    peaks: M.peaks };
+  let failErr = null;
+  const bad = { id: "x", src: "https://www.googleapis.com/drive/v3/files/x?alt=media&key=K" };
+  s.window.MeerlyQueueLine(M3, bad, {}, () => {}, (e) => { failErr = e; });
+  await bad._loadPromise;
+  assert.equal(s.window.MeerlyPlayError.reason(failErr, null),
+    "file couldn't load");
+  assert.equal(s.window.MeerlyPlayError.reason(
+    { name: "NotAllowedError" }, null), "autoplay blocked");
+  assert.equal(s.window.MeerlyPlayError.reason(null,
+    { error: { code: 4 } }), "file couldn't load");
+  const errEl = { textContent: "", classList: { add() {}, remove() {} } };
+  s.window.MeerlyPlayError.show({ $: () => errEl }, 0, "playback stalled");
+  assert.match(errEl.textContent,
+    /Couldn't play Line 1 — tap Play to try again\. \(playback stalled\)/);
+});
+
+test("playback failures surface on every path, no silent skip", () => {
+  for (const f of ["js/student/playback.js",
+                   "js/teacher-practice/playback.js"]) {
+    const src = read(f);
+    assert.match(src, /onerror/, f + " media error captured");
+    assert.match(src, /playback stalled/, f + " stall watchdog");
+    assert.match(src, /MeerlyPlayError\.show|failStop/, f + " visible message");
+    assert.doesNotMatch(src, /pr\.catch\(function\(\)\{\}\)/,
+      f + " no swallowed play() rejection");
+  }
+  assert.doesNotMatch(read("js/teacher-practice/playback.js"),
+    /failStreak\+\+[\s\S]{0,200}playLine\(nxt/,
+    "teacher no longer skips silently past a failed line");
+  const yt = read("js/shared/youtube.js");
+  assert.match(yt, /video can't be embedded/, "YouTube embed code mapped");
+  assert.match(yt, /playback stalled/, "YouTube stall watchdog");
+  for (const f of ["index.html", TEACHER_HTML])
+    assert.match(read(f), /id="playError"/, f + " visible play error slot");
+  for (const f of ["js/student/lesson-lines.js",
+                   "js/teacher-practice/lesson-lines.js"]) {
+    assert.doesNotMatch(read(f), /cacheAudio\(line\)/,
+      f + " no extra cache download per line");
+    assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
+  }
+  assert.match(read("sw.js"), /meerly-v28/);
+});
+
+test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
+  for (const f of ["js/student/playback.js",
+                   "js/teacher-practice/playback.js",
+                   "js/shared/youtube.js"]) {
+    assert.match(read(f), /lastProgress > ?3000|lastProgress>3000/,
+      f + " 3s progress watchdog");
+    assert.match(read(f), /stallRetried/, f + " one auto retry");
+  }
+  assert.match(read("js/shared/youtube.js"), /getVolume\(\) === 0/,
+    "muted/volume-0 restore cannot leave YouTube silent");
+  assert.match(read("js/shared/helpers.js"), /MeerlyFetchTimeout/);
+  for (const f of ["js/student/lessons-drive.js",
+                   "js/teacher-practice/lessons-drive.js"])
+    assert.match(read(f), /MeerlyFetchTimeout\([\s\S]{0,200}10000/,
+      f + " Drive reads time out at 10s");
+});
+
+test("YouTube split duration never hangs waiting", () => {
+  const src = read("js/teacher/youtube-lesson.js");
+  assert.match(src, /cueVideoById/, "cues video to surface duration");
+  assert.match(src, /p\.mute\(\); p\.playVideo\(\)/, "muted play nudge");
+  assert.match(src, /Couldn't get the video length\. Tap Load to try again\./,
+    "10s timeout is a plain error with retry, not a hang");
+  assert.match(src, /durFailed/, "failed state painted, not Waiting forever");
 });

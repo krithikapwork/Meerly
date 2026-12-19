@@ -1,7 +1,7 @@
 /* Student: opening a lesson, line rows, trim/long-press, media load + cache. */
 (function(M){
 M.openLesson=function openLesson(i){
-  M.stop();
+  M.stop();M._openGen=(M._openGen||0)+1;M._srcLoads={};M._loadChain=Promise.resolve();window.MeerlyPlayError.clear(M);
   M.current=M.lessons[i];M.$("lessonTitle").textContent=M.current.name;M.show("practiceScreen");
   var box=M.$("lines");box.innerHTML="";box.classList.remove("has-playing");
   M.current.lines.forEach(function(line,idx){
@@ -30,10 +30,12 @@ M.openLesson=function openLesson(i){
     var isVid=/video/.test(line.mimeType||"");
     var mel=isYt?null:document.createElement(isVid?"video":"audio");
     if(mel){
-      mel.preload=M.current.lines.length<=12?"auto":"metadata";
+      mel.preload="none";
       mel.setAttribute("playsinline","");
       if(isVid)mel.className="line-video";
-      mel.src=line.src;
+      /* Drive lines get a blob URL from the single-fetch loader;
+         local/bundled lines play from their src directly. */
+      if(!line.id||!/^https?:/.test(line.src||""))mel.src=line.src;
       d.appendChild(mel);
     }
     line.mediaEl=mel;
@@ -130,20 +132,20 @@ M.openLesson=function openLesson(i){
     }
     line.cv.addEventListener("pointerup",function(){endDrag(false)});
     line.cv.addEventListener("pointercancel",function(){endDrag(true)});
-    if(!isYt){M.loadLine(line,idx);M.cacheAudio(line)}
+    if(!isYt)M.loadLine(line,idx)
   });
   M.updateCount();
   if(M.current.type==="youtube"){if(M.ytOpen)M.ytOpen(M.current)}
   else if(M.ytClose)M.ytClose();
-  /* Opening a lesson happens inside the lesson tap, so prime
-     every line's element now while iOS is listening. */
-  M.primeSelected(null);
+  /* No priming on open: Drive lines are still loading (one at a
+     time) and priming would start every download at once. The
+     Play tap primes the other lines then. */
 }
 M.loadLine=function loadLine(line,idx){
-  M.peaks(line.src).then(function(r){
+  window.MeerlyQueueLine(M,line,line.mediaEl,function(r){
     line.error=false;
+    if(!r)return; /* waveform only — the line still plays */
     if(line.fsEnd!=null&&r.dur){
-      /* waveform shows only this line's slice of the full song */
       var a=line.fsStart/r.dur,b=line.fsEnd/r.dur;
       line.peaks=r.p.map(function(_,i){
         return r.p[Math.min(r.p.length-1,
@@ -158,38 +160,19 @@ M.loadLine=function loadLine(line,idx){
     line.durEl.textContent=fmtDur(r.dur);
     line.cv.querySelectorAll("i").forEach(function(bar,i){
       bar.style.height=Math.max(14,Math.round(r.p[i]*100))+"%"});
-  }).catch(function(){
-    /* waveform could not be drawn (e.g. Drive file without CORS) —
-       the line may still play perfectly well through the media
-       element, so check that before calling it an error */
-    var probe=document.createElement(/video/.test(line.mimeType||"")?"video":"audio");
-    probe.preload="metadata";
-    probe.onloadedmetadata=function(){
-      if(isFinite(probe.duration)&&probe.duration){line.dur=probe.duration;line.durKnown=true;
-        line.durEl.textContent=fmtDur(probe.duration)}
-      line.error=false;
-    };
-    probe.onerror=function(){
-      /* E3 · this line couldn't load */
-      line.error=true;line.sel=false;
-      line.el.className="line line-error";
-      line.el.setAttribute("aria-disabled","true");line.el.tabIndex=-1;
-      line.el.innerHTML='<span class="row1"><span class="label-block">'+
-        '<span class="label">Line '+(idx+1)+'</span>'+
-        '<span class="err-line-msg">This line couldn\'t load</span></span>'+
-        '<button class="line-retry-btn" type="button">Retry</button></span>';
-      line.el.querySelector(".line-retry-btn").onclick=function(){
-        this.disabled=true;M.openLesson(M.lessons.indexOf(M.current))};
-      M.updateCount();
-    };
-    probe.src=line.src;
+  },function(e){
+    /* E3 · this line couldn't load — with the reason, not silent */
+    line.error=true;line.sel=false;
+    line.el.className="line line-error";
+    line.el.setAttribute("aria-disabled","true");line.el.tabIndex=-1;
+    line.el.innerHTML='<span class="row1"><span class="label-block">'+
+      '<span class="label">Line '+(idx+1)+'</span>'+
+      '<span class="err-line-msg">This line couldn\'t load ('+
+      window.MeerlyPlayError.reason(e,line.mediaEl)+')</span></span>'+
+      '<button class="line-retry-btn" type="button">Retry</button></span>';
+    line.el.querySelector(".line-retry-btn").onclick=function(){
+      this.disabled=true;M.openLesson(M.lessons.indexOf(M.current))};
+    M.updateCount();
   });
-}
-M.cacheAudio=async function cacheAudio(line){
-  try{if(line.bundled||!line.id||!line.src||!("caches" in window))return;
-    var c=await caches.open("meerly-audio"),keys=await c.keys(),cap=M.CFG.CACHE_CAP_MB||200;
-    if(keys.length>cap/2)await c.delete(keys[0]);
-    if(!(await c.match(line.src)))await c.add(line.src);
-  }catch(e){}
 }
 })(window.MeerlyStudent);
