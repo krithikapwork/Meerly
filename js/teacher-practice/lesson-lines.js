@@ -19,16 +19,17 @@ M.openLesson=function openLesson(i,asTeacher){
     d.innerHTML='<span class="row1">'+TICK+
       '<span class="label-block"><span class="label">Line '+(idx+1)+'</span>'+
       (line.caption?'<span class="transcript"><span class="transcript-text">'+esc(line.caption)+'</span></span>':'')+
+      (M.teacherMode&&window.MeerlyTeacher?window.MeerlyTeacher.stateIcon(window.MeerlyTeacher.lineState(line)):'')+
       '</span><span class="now-badge" aria-hidden="true">Playing</span>'+
       '<span class="dur"></span>'+
-      (M.teacherMode?
+      (M.teacherMode&&!line.bundled?
         '<button type="button" class="drag-handle" aria-label="Move Line '+(idx+1)+' — drag to reorder">'+M.GRIP+'</button>'+
         '<button type="button" class="edit-btn" aria-label="Edit Line '+(idx+1)+'">'+M.PENCIL+'</button>'+
         '<button type="button" class="trash-btn" aria-label="Delete Line '+(idx+1)+'">'+M.TRASH+'</button>':'')+
       '</span>'+
       '<span class="wave" aria-label="Drag to trim Line '+(idx+1)+'">'+waveBars(null)+
       '<span class="playhead"></span><span class="handle h-start"></span><span class="handle h-end"></span></span>'+
-      (M.teacherMode?
+      (M.teacherMode&&!line.bundled?
         '<span class="delete-inline" hidden role="alertdialog" aria-label="Delete Line '+(idx+1)+'?">'+
         '<span class="di-q">Delete Line '+(idx+1)+'?</span>'+
         '<button type="button" class="di-delete">Delete</button>'+
@@ -233,7 +234,7 @@ M.loadLine=function loadLine(line,idx){
       '<button class="line-retry-btn" type="button">Retry</button>'+
       (M.teacherMode?'<button type="button" class="trash-btn" aria-label="Delete Line '+(idx+1)+'">'+M.TRASH+'</button>':'')+
       '</span>'+
-      (M.teacherMode?
+      (M.teacherMode&&!line.bundled?
         '<span class="delete-inline" hidden role="alertdialog" aria-label="Delete Line '+(idx+1)+'?">'+
         '<span class="di-q">Delete Line '+(idx+1)+'?</span>'+
         '<button type="button" class="di-delete">Delete</button>'+

@@ -7,7 +7,7 @@ M.driveList=function driveList(parent){
   var q=encodeURIComponent("'"+parent+"' in parents and trashed=false");
   var u="https://www.googleapis.com/drive/v3/files?q="+q+
     "&fields=files(id,name,mimeType,size)&orderBy=name&pageSize=1000&key="+M.CFG.DRIVE_API_KEY;
-  return fetch(u).then(function(r){if(!r.ok)throw new Error("folder");return r.json()})
+  return fetch(u,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("folder");return r.json()})
     .then(function(j){return j.files||[]})}
 M.parseLine=function parseLine(f){var m=f.name.match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
   return Object.assign({},f,{num:m?+m[1]:999,caption:m?m[2]:"",
@@ -43,6 +43,14 @@ M.connect=async function connect(link){
     M.$("folderRetryBtn").disabled=!M.lastLink;
   }
 }
+/* Student always sees the latest: every entry to student home
+   refetches the Drive folder fresh (no-store). Cache is only the
+   offline fallback when the network fails. */
+M.refreshLessons=function refreshLessons(){
+  var link=M.lastLink||"";
+  try{link=link||localStorage.meerlyFolder||""}catch(e){}
+  if(link&&M.CFG.DRIVE_API_KEY&&M.folderId(link)){M.connect(link);return}
+  M.renderLessons()};
 M.renderLessons=function renderLessons(){
   M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");
   M.show("lessonsScreen");
