@@ -330,11 +330,9 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 
 /* ===== teacher (this link only) ===== */
 .view-switch{
-  display:inline-flex;align-items:center;gap:6px;flex:none;min-height:40px;
-  background:var(--btn);color:#f6e7c3;border:1.5px solid rgba(217,164,65,.7);
-  font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
-  border-radius:99px;padding:6px 12px;box-shadow:0 6px 14px rgba(109,18,32,.22);
-  transition:transform .12s}
+  display:inline-flex;align-items:center;gap:6px;flex:none;min-height:44px;
+  background:none;border:none;color:var(--ink-dim);
+  font-size:15px;font-weight:600;padding:8px 16px}
 .view-switch:active{transform:scale(.96)}
 .lessons-head-right{display:flex;align-items:flex-start;gap:8px}
 .lessons-head-right .view-switch{margin-top:14px}
@@ -569,12 +567,10 @@ button:disabled{cursor:not-allowed}
 #tRecordScreen .app-title{overflow-wrap:break-word}
 .storage-row{flex-wrap:wrap;gap:4px 10px}
 
-/* Explicit top bar on teacher screens — clear, own row, never
-   over the tagline. Student view switch stays as-is. */
-.teacher-view-bar{width:100%;text-align:center;padding:7px 12px;margin-top:6px;
-  border-radius:99px;background:var(--btn);color:#f6e7c3;
-  border:1.5px solid rgba(217,164,65,.7);box-shadow:0 6px 14px rgba(109,18,32,.22);
-  font-size:13px;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
+/* Teacher view label: explicit but quiet, own row at top */
+.teacher-view-bar{width:100%;text-align:center;padding:2px 12px;margin-top:4px;
+  color:var(--ink-dim);font-size:11px;font-weight:600;
+  letter-spacing:.18em;text-transform:uppercase}
 .signin-state .teacher-view-bar{align-self:stretch}
 
 /* where stored: small, quiet */

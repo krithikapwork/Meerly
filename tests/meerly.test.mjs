@@ -401,7 +401,9 @@ test("explicit Teacher view top bar on teacher screens, student switch kept", ()
     "sign-in, Your lessons, record, teacher lesson practice");
   assert.doesNotMatch(html, /teacher-pill/, "old pill replaced by top bar");
   assert.match(html, /id="studentViewBtn"[^>]*>Student view</, "student view switch as-is");
-  assert.match(read("css/teacher.css"), /\.teacher-view-bar\{width:100%/);
+  assert.match(read("css/teacher.css"), /\.teacher-view-bar\{width:100%[^}]*color:var\(--ink-dim\)/, "quiet teacher bar");
+  assert.doesNotMatch(read("css/teacher.css"), /\.teacher-view-bar\{[^}]*background:var\(--btn\)/);
+  assert.match(read("css/teacher.css"), /\.view-switch\{[^}]*background:none[^}]*color:var\(--ink-dim\)/, "teacher switch = student switch style");
   assert.match(read("js/teacher-practice/lesson-lines.js"), /teacherViewBar.*toggle\("hidden",!M\.teacherMode\)/);
   assert.doesNotMatch(read("index.html"), /Teacher view/, "student page has no teacher bar");
 });
