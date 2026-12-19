@@ -106,7 +106,6 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--marigold);outli
 #firstScreen .setup-title{margin-top:14px}
 #firstScreen .connect-btn{min-height:64px;font-size:21px}
 #firstScreen .err-top-row{justify-content:flex-start}
-#firstScreen .view-switch{margin-left:auto}
 .empty-state .setup-lotus{width:110px;height:110px;margin-top:0}
 /* Home brand: Mirabai medallion + Meerly + tagline, always on home */
 .home-brand{display:flex;align-items:center;gap:14px;min-width:0}
@@ -335,7 +334,6 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
   font-size:15px;font-weight:600;padding:8px 16px}
 .view-switch:active{transform:scale(.96)}
 .lessons-head-right{display:flex;align-items:flex-start;gap:8px}
-.lessons-head-right .view-switch{margin-top:14px}
 .teacher-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;flex-wrap:wrap}
 .signin-state .teacher-top{margin-top:2px}
 .teacher-pill{display:inline-flex;align-items:center;gap:6px;
@@ -371,6 +369,9 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 .teacher-lesson-list .lesson{padding:19px 20px;min-height:72px}
 .lesson-main{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
 .student-view-btn{align-self:center;margin-top:auto;padding-top:18px}
+/* view switch: action at the bottom, quiet; top label is info only */
+.view-switch-bottom{align-self:center;margin-top:auto;padding-top:18px}
+#teacherExtras .view-switch-bottom{display:block;margin:0 auto}
 /* teacher on the practice page: same page, plus record/edit/delete */
 #teacherExtras{margin-top:2px}
 .edit-btn{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;
@@ -576,14 +577,15 @@ button:disabled{cursor:not-allowed}
 /* where stored: small, quiet */
 .lesson-text{display:flex;flex-direction:column;gap:2px;min-width:0}
 .where{display:block;font-size:12.5px;font-weight:600;letter-spacing:.02em;color:var(--muted,#7a6a4a)}
-.drive-status{margin:14px 2px 0;font-size:13px;line-height:1.4;color:var(--muted,#7a6a4a)}
+.drive-status{margin:14px 2px 0;font-size:11.5px;line-height:1.4;color:var(--muted,#7a6a4a);opacity:.8;text-align:center}
 #teacherExtras .drive-status{margin:0 0 10px}
 
 .state-icon{font-size:11px;margin-left:6px;vertical-align:middle}
 .state-drive{color:#2e7d32;font-weight:700}
 .state-phone{color:#d97706}
 .state-not-saved{color:#c62828}
-.state-legend{font-size:10.5px;color:var(--muted,#7a6a4a);margin:8px 2px}
+.state-legend{font-size:9.5px;color:var(--muted,#7a6a4a);opacity:.72;margin:8px 2px;text-align:center}
+#tRecordScreen .state-legend{margin-top:auto;padding-top:16px}
 
 /* iPhone home-screen: keep header below notch/status bar, clickable */
 .phone{margin-top:calc(10px + env(safe-area-inset-top,0px));min-height:calc(100dvh - 20px - env(safe-area-inset-top,0px))}

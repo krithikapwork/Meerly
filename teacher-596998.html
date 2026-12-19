@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="css/teacher.css?v=6">
+<link rel="stylesheet" href="css/teacher.css?v=7">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -30,7 +30,6 @@
     <div class="err-top-row">
       <button class="home-btn" id="firstHome" type="button" aria-label="Home — Lessons" title="Home — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button>
       <div class="brand-line"><span class="eyebrow" id="brandEyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
-      <button class="view-switch" type="button" data-to-teacher>Teacher</button>
     </div>
     <div class="setup-state">
       <div class="medallion-wrap"><div class="setup-lotus"><img class="mirabai-img" alt="Mirabai playing the veena, in a Kangra miniature painting"></div></div>
@@ -42,6 +41,7 @@
       </div>
       <button class="connect-btn is-empty" id="connectBtn" type="button" disabled>Connect</button>
     </div>
+    <button class="view-switch view-switch-bottom" type="button" data-to-teacher>Switch to teacher view</button>
   </section>
 
   <!-- 1b · App settings (gear) -->
@@ -82,7 +82,7 @@
           <h2 class="app-title">Lessons</h2>
         </div>
       </div>
-      <span class="lessons-head-right"><button class="view-switch" type="button" data-to-teacher>Teacher</button>
+      <span class="lessons-head-right">
       <button class="gear-btn" id="gearBtn" type="button" aria-label="App settings">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
       </button></span>
@@ -92,6 +92,7 @@
       <div><div class="err-big">You're offline.</div></div>
     </div>
     <div class="lesson-list" id="lessonList"></div>
+    <button class="view-switch view-switch-bottom" type="button" data-to-teacher>Switch to teacher view</button>
   </section>
 
   <!-- 3 · Practice (+ E3 line couldn't load) -->
@@ -119,6 +120,7 @@
         <span class="dot"></span><span id="recordNextLabel">Record Line 1</span>
       </button>
       <button class="save-order-btn hidden" id="saveOrderBtn" type="button">Save to Drive</button>
+      <button class="quiet-btn view-switch-bottom" id="practiceStudentBtn" type="button">Switch to student view</button>
       <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
     </div>
     <div class="bottom-bar">
@@ -216,6 +218,7 @@
         <span>Sign in with Google</span>
       </button>
       <button class="quiet-btn hidden" id="tContinueBtn" type="button">Continue</button>
+      <button class="quiet-btn view-switch-bottom" id="tSigninStudentBtn" type="button">Switch to student view</button>
     </div>
   </section>
 
@@ -235,9 +238,9 @@
       <input id="newLessonName" type="text" placeholder="Lesson name" aria-label="Name the new lesson" autocomplete="off">
       <button class="create-lesson-btn" id="createLessonBtn" type="button" disabled>Create</button>
     </div>
+    <div class="lesson-list teacher-lesson-list" id="teacherLessonList"></div>
     <p class="drive-status" id="tDriveStatus" role="status"></p>
     <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
-    <div class="lesson-list teacher-lesson-list" id="teacherLessonList"></div>
     <div class="state-banner warn hidden" id="tStorageBanner" role="status">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 4 2.5 20h19Z"/><path d="M12 10v4.5M12 17.3v.1"/></svg>
       <div><div class="sb-big" id="tStorageBannerText"></div></div>
@@ -251,7 +254,7 @@
         <div class="storage-fill" id="tStorageFill"></div>
       </div>
     </div>
-    <button class="quiet-btn student-view-btn" id="studentViewBtn" type="button">Student view</button>
+    <button class="quiet-btn student-view-btn" id="studentViewBtn" type="button">Switch to student view</button>
   </section>
 
   <!-- 7 · Inside one lesson is the practice page itself (above),
