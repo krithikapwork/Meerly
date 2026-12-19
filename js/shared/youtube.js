@@ -189,7 +189,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
        updateCount() (optional) */
   YT.attach = function (M, hooks) {
     var player = null, playerFor = null, ready = false, pendingIdx = null;
-    var timer = null, tickInt = null, curIdx = -1, segEnd = 0, segLen = 0, segStart = 0, gen = 0;
+    var timer = null, tickInt = null, curIdx = -1, segEnd = 0, segLen = 0, segStart = 0, gen = 0, twiceCount = 0;
     M.ytBlocked = false;
     function isYt() { return !!(M.current && M.current.type === "youtube") }
     function el(id) { return document.getElementById(id) }
@@ -267,7 +267,15 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       clearInterval(tickInt); tickInt = null;
       if (player) try { player.pauseVideo() } catch (e) {}
       var line = M.current.lines[curIdx], myGen = gen;
-      var pauses = mode() === "along" ? 0 : mode() === "repeat" ? 1 : 2;
+      /* Repeat twice: hear the line twice, then move on. */
+      if (mode() === "twice" && twiceCount < 1) {
+        twiceCount++; playIdx(curIdx); return;
+      }
+      /* Practice along: straight on. Repeat after teacher: one
+         line-length pause (player paused, "Your turn"), then the
+         next selected line plays — the timer below must restart
+         the player, not leave it stopped. */
+      var pauses = mode() === "repeat" ? 1 : 0;
       if (!pauses || !(segLen > 0)) { advance(); return }
       if (line && line.el) {
         line.el.classList.remove("playing-now");
@@ -282,6 +290,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (!M.playing || !isYt()) return;
       var idx = nextSelected(curIdx);
       if (idx < 0) { M.ytStop(); return }
+      twiceCount = 0;
       playIdx(idx);
     }
     function playIdx(idx) {
@@ -302,18 +311,31 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (!ready || !player) { pendingIdx = idx; return }
       try {
         player.setPlaybackRate(YT.snapRate(speed()));
-        /* Play first, then seek: a paused/cued iOS player often
-           ignores seekTo, so app Play used to start from the
-           video cursor instead of the first selected line. */
-        player.playVideo();
+        /* Seek to the line, then play. A seek issued while the
+           player is paused (after a repeat pause, or cued) leaves
+           it paused on iOS — the tick watchdog below keeps
+           re-issuing playVideo until it is actually playing, so
+           no mode can sit stopped while the app says Playing. */
         player.seekTo(a, true);
+        player.playVideo();
       } catch (e) {}
       clearInterval(tickInt);
-      var myGen = gen, startedAt = Date.now(), reseeked = false;
+      var myGen = gen, startedAt = Date.now(), reseeked = false, lastPlayTry = Date.now();
       tickInt = setInterval(function () {
         if (!M.playing || myGen !== gen || !player) return;
         var t = 0;
         try { t = player.getCurrentTime() || 0 } catch (e) {}
+        /* Watchdog: while the app is Playing a segment, the
+           player must be playing (state 1) or buffering (3).
+           Paused/cued/ended here means a seek or mode change
+           left it stopped — restart it. */
+        var st = null;
+        try { st = player.getPlayerState && player.getPlayerState() } catch (e) {}
+        if (st != null && st !== 1 && st !== 3 &&
+            Date.now() - lastPlayTry > 500) {
+          lastPlayTry = Date.now();
+          try { player.playVideo() } catch (e) {}
+        }
         /* paint the portion filling, like the waveform does */
         if (line.cv) {
           var frac = (t - line.ytStart) / len;
@@ -352,6 +374,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         if (hooks.updateCount) hooks.updateCount();
       }
       M.playing = true; setUi(true); hooks.refresh();
+      twiceCount = 0;
       playIdx(idx);
     };
     M.ytStop = function (quiet) {

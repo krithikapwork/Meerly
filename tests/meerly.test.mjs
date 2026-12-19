@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v23/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v24/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -490,7 +490,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v23/);
+  assert.match(sw, /meerly-v24/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -505,7 +505,7 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=23/, "stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=24/, "stylesheet cache-bust");
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=18/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
@@ -683,8 +683,10 @@ test("YouTube practice playback + student view guard", () => {
   assert.match(shared, /This video can't play here\. Try another video\./);
   assert.match(shared, /seekTo\(a, true\)/);
   assert.match(shared, /nextSelected\(curIdx\)/, "auto-advance + loop");
-  assert.match(shared, /mode\(\) === "along" \? 0 : mode\(\) === "repeat" \? 1 : 2/,
-    "repeat pauses");
+  assert.match(shared, /mode\(\) === "repeat" \? 1 : 0/,
+    "repeat-after pause, along/twice no silent pause");
+  assert.match(shared, /mode\(\) === "twice" && twiceCount < 1/,
+    "repeat twice replays the line");
   assert.match(shared, /ytSkipIfCurrent/, "deselect playing line skips");
   // existing per-line media playback untouched for other lessons
   for (const rel of ["js/student/youtube-playback.js",
@@ -1162,7 +1164,7 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=18/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v23/, "SW bump");
+  assert.match(read("sw.js"), /meerly-v24/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1820,8 +1822,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=23$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=23/, "student css versioned");
+    assert.match(m[1], /\?v=24$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=24/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -1861,12 +1863,99 @@ test("youtube app Play seeks to first selected line, not video cursor", () => {
   const yt = read("js/shared/youtube.js");
   // Play starts at first selected line (nextSelected(-1) -> playIdx)
   assert.match(yt, /idx = nextSelected\(-1\)/);
-  // play-then-seek (paused iOS player ignores seek-then-play)
-  assert.match(yt, /player\.playVideo\(\);\s*\n\s*player\.seekTo\(a, true\)/);
+  // seek to the line, then play; watchdog restarts a paused player
+  assert.match(yt, /player\.seekTo\(a, true\);\s*\n\s*player\.playVideo\(\)/);
+  assert.match(yt, /getPlayerState/);
   // corrective re-seek if still outside the segment
   assert.match(yt, /t < segStart - 0\.75 \|\| t > segEnd \+ 1/);
   assert.match(yt, /player\.seekTo\(segStart, true\)/);
   for (const rel of ["js/student/youtube-playback.js",
                      "js/teacher-practice/youtube-playback.js"])
     assert.match(read(rel), /M\.ytPlayFrom\(-1\)/, rel + " app Play from first selected");
+});
+
+test("youtube modes actually play: along, repeat pause, twice", async () => {
+  const els = {};
+  const fakeEl = (id) => els[id] || (els[id] = {
+    id, dataset: {}, textContent: "", value: id === "speed" ? "2" : "",
+    classList: { _s: new Set(), add(c) { this._s.add(c) },
+      remove(c) { this._s.delete(c) }, contains(c) { return this._s.has(c) },
+      toggle(c, on) { on ? this._s.add(c) : this._s.delete(c) } },
+    setAttribute() {}, scrollIntoView() {},
+    querySelector: () => null, querySelectorAll: () => [],
+  });
+  let curMode = "along", player = null;
+  const seeks = [];
+  class FakePlayer {
+    constructor(el, opts) { player = this; this.time = 0; this.state = 5;
+      this.plays = 0; this.ignorePlay = false;
+      setTimeout(() => opts.events.onReady(), 0); }
+    seekTo(t) { this.time = t; this.state = 2; seeks.push(t); }
+    playVideo() { this.plays++; if (!this.ignorePlay) this.state = 1; }
+    pauseVideo() { this.state = 2; }
+    stopVideo() { this.state = 5; }
+    destroy() {}
+    setPlaybackRate() {}
+    getCurrentTime() { return this.time; }
+    getPlayerState() { return this.state; }
+  }
+  const s = { console, setTimeout, setInterval, clearTimeout, clearInterval,
+    document: { getElementById: fakeEl, addEventListener() {},
+      querySelector: () => ({ dataset: { mode: curMode } }),
+      querySelectorAll: () => [], createElement: () => fakeEl("x") } };
+  s.window = { addEventListener() {}, YT: { Player: FakePlayer } };
+  vm.runInNewContext(read("js/shared/youtube.js"), s);
+  const M = { playing: false };
+  s.window.MeerlyYouTube.attach(M, { refresh() {}, updateCount() {} });
+  const mkLine = (a, b) => ({ ytStart: a, ytEnd: b, sel: true, start: 0, end: 1,
+    el: fakeEl("line" + a), badge: fakeEl("badge" + a), cv: null });
+  M.current = { type: "youtube", youtubeId: "SoeO0lfM2sk",
+    lines: [mkLine(0, 1), mkLine(1, 2)] };
+  M.ytOpen(M.current);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(player, "player created");
+  const waitFor = async (cond, what) => {
+    for (let i = 0; i < 60; i++) {
+      if (cond()) return;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.fail("timed out: " + what);
+  };
+  const endLine = async (t) => {
+    await new Promise((r) => setTimeout(r, 360));
+    player.time = t;
+  };
+  // Practice along: seek leaves player paused + first play ignored
+  // (iOS shape) — watchdog must restart it, then advance with no pause.
+  player.ignorePlay = true;
+  M.ytPlayFrom(-1);
+  assert.equal(seeks.at(-1), 0, "along seeks first selected line");
+  assert.equal(player.state, 2, "seek left player paused");
+  await waitFor(() => player.plays >= 2, "watchdog re-issues playVideo");
+  player.ignorePlay = false;
+  await waitFor(() => player.state === 1, "player actually playing");
+  await endLine(0.99);
+  await waitFor(() => seeks.at(-1) === 1 && player.state === 1,
+    "along advances to line 2 playing");
+  M.ytStop();
+  // Repeat after teacher: line plays, one line-length pause, next plays.
+  curMode = "repeat"; seeks.length = 0;
+  M.ytPlayFrom(-1);
+  assert.equal(player.state, 1, "repeat starts playing");
+  await endLine(0.99);
+  await waitFor(() => player.state === 2 &&
+    M.current.lines[0].el.classList.contains("waiting"), "your-turn pause");
+  await waitFor(() => seeks.at(-1) === 1 && player.state === 1,
+    "after pause, next line plays (not left stopped)");
+  M.ytStop();
+  // Repeat twice: same line again, then next.
+  curMode = "twice"; seeks.length = 0;
+  M.ytPlayFrom(-1);
+  await endLine(0.99);
+  await waitFor(() => seeks.filter((x) => x === 0).length === 2 &&
+    player.state === 1, "twice replays line 1");
+  await endLine(0.99);
+  await waitFor(() => seeks.at(-1) === 1 && player.state === 1,
+    "twice then moves to line 2");
+  M.ytStop();
 });

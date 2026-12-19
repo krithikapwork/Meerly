@@ -51,9 +51,10 @@ practise those portions from the embedded player.
 - The same practice page, with the player large above the lines and
   **⛶ Expand**. Select/deselect, portions (trim within a marked
   line), Play all selected in order, auto-advance, loop, Stop,
-  modes + repeat pauses, speed, long-press play-from-here, caption
+  modes (Practice along plays through; Repeat after teacher pauses one line-length then plays the next selected line; Repeat twice plays each line twice), speed, long-press play-from-here, caption
   under the line, now-playing highlight — all as in
   [playback](playback.md).
+- While the app says Playing, a watchdog restarts the player if a seek or mode change left it paused, so no mode sits stopped.
 - Segment timing guards against stale player time after a seek, so
   a line never finishes early or loops on itself.
 - A video that blocks embedding shows plain words —
