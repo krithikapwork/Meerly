@@ -14,7 +14,10 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
   M.$("practiceBack").title=backLabel;
   var box=M.$("lines");box.innerHTML="";box.classList.remove("has-playing");
   M.current.lines.forEach(function(line,idx){
-    Object.assign(line,{sel:true,start:0,end:1,peaks:[],dur:line.ytEnd!=null?line.ytEnd-line.ytStart:(line.dur||4),error:false});
+    Object.assign(line,{sel:true,start:0,end:1,peaks:[],
+      dur:line.ytEnd!=null?line.ytEnd-line.ytStart:
+        (line.fsEnd!=null?line.fsEnd-line.fsStart:(line.dur||4)),
+      error:false});
     var d=document.createElement("div");d.className="line selected";
     d.setAttribute("role","button");d.setAttribute("aria-pressed","true");
     d.innerHTML='<span class="row1">'+TICK+
@@ -224,7 +227,19 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
 }
 M.loadLine=function loadLine(line,idx){
   M.peaks(line.src).then(function(r){
-    line.peaks=r.p;line.dur=r.dur;line.error=false;line.warmed=true;
+    line.error=false;line.warmed=true;
+    if(line.fsEnd!=null&&r.dur){
+      var a=line.fsStart/r.dur,b=line.fsEnd/r.dur;
+      line.peaks=r.p.map(function(_,i){
+        return r.p[Math.min(r.p.length-1,
+          Math.floor((a+(b-a)*i/BARS)*r.p.length))]});
+      line.dur=line.fsEnd-line.fsStart;
+      line.durEl.textContent=fmtDur(line.dur);
+      line.cv.querySelectorAll("i").forEach(function(bar,i){
+        bar.style.height=Math.max(12,Math.round(line.peaks[i]*100))+"%"});
+      return;
+    }
+    line.peaks=r.p;line.dur=r.dur;
     line.durEl.textContent=fmtDur(r.dur);
     line.cv.querySelectorAll("i").forEach(function(bar,i){
       bar.style.height=Math.max(12,Math.round(r.p[i]*100))+"%"});

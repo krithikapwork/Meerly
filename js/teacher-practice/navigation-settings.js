@@ -138,7 +138,8 @@ window.__studentPractice=function(teacherLesson){
     return{num:i+1,caption:l.caption||"",src:l.src||null,
       mimeType:l.mimeType||"",dur:l.dur||0,bundled:!!l.bundled,
       id:l.id||null,name:l.name||"",size:l.size||0,
-      ytStart:l.ytStart,ytEnd:l.ytEnd,ytDrive:!!l.ytDrive}});
+      ytStart:l.ytStart,ytEnd:l.ytEnd,ytDrive:!!l.ytDrive,
+      fsStart:l.fsStart,fsEnd:l.fsEnd,fsDrive:!!l.fsDrive}});
   M.openLesson(-1,true,{name:teacherLesson.name,type:teacherLesson.type||null,
     youtubeId:teacherLesson.youtubeId||null,lines:copy,fromTeacher:true});
 };

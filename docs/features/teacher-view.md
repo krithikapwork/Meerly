@@ -26,9 +26,9 @@ would — on the same practice page, not a separate preview.
    **Switch to student view**.
 3. **New lesson form** (expands under + New lesson) — name input
    full-width on its own row (placeholder "Lesson name"), lesson
-   type row **Line by line** / **YouTube video** (radio choice,
-   one type per lesson), **Create** full-width below, disabled
-   until a name is typed. Enter also creates. The form must stay
+   type row **Line by line** / **YouTube video** / **Full song**
+   (radio choice, one type per lesson), **Create** full-width
+   below. Name auto-fills the next unused "Lesson N", editable. Enter also creates. The form must stay
    usable at 390px and narrower — the name field never squeezes.
 4. **Inside a lesson** — the student practice page itself, plus:
    "Teacher view" label, per-line saved-state icon, drag grip,

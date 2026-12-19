@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="css/teacher.css?v=13">
+<link rel="stylesheet" href="css/teacher.css?v=14">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -254,6 +254,7 @@
       <div class="lesson-type-row" role="radiogroup" aria-label="Lesson type">
         <button class="lesson-type is-picked" id="typeLinesBtn" type="button" role="radio" aria-checked="true">Line by line</button>
         <button class="lesson-type" id="typeYoutubeBtn" type="button" role="radio" aria-checked="false">YouTube video</button>
+        <button class="lesson-type" id="typeFullBtn" type="button" role="radio" aria-checked="false">Full song</button>
       </div>
       <button class="create-lesson-btn" id="createLessonBtn" type="button" disabled>Create</button>
     </div>
@@ -375,6 +376,58 @@
     </div>
     <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
   </section>
+  <!-- 10 · Full song: upload/record once, split into lines -->
+  <section class="screen hidden" id="tFullScreen">
+    <div class="teacher-view-bar" role="status">Teacher view</div>
+    <div class="teacher-top">
+      <button class="back-btn" id="tFullBack" type="button" aria-label="Back — Your lessons" title="Back — Your lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+    </div>
+    <h2 class="app-title" id="fsLessonTitle"></h2>
+    <div class="fs-source-row">
+      <button class="ctl-btn" id="fsUploadBtn" type="button">Upload audio</button>
+      <button class="ctl-btn" id="fsRecordBtn" type="button">● Record</button>
+      <input id="fsFile" type="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg" hidden aria-label="Upload full audio file">
+    </div>
+    <p class="settings-note">Voice Memos: Save to Files first, then Upload.</p>
+    <div id="fsWaveWrap" class="hidden">
+      <div class="wave fs-wave" id="fsWave" aria-label="Full song waveform with cut handles"></div>
+      <div class="fs-play-row">
+        <button class="ctl-btn" id="fsPlayBtn" type="button" disabled>▶ Play</button>
+        <span class="yt-times" id="fsTime">0:00.0 / 0:00.0</span>
+      </div>
+      <div class="yt-speed-row">
+        <span class="settings-label" style="margin:0">Speed</span>
+        <input type="range" id="fsSpeed" min="0.25" max="2" step="0.05" value="1" aria-label="Playback speed while splitting">
+        <span class="speed-value"><span id="fsSpeedValue">1</span><small>×</small></span>
+      </div>
+    </div>
+    <audio id="fsAudio" preload="metadata" playsinline></audio>
+    <div class="fs-split-row hidden" id="fsSplitRow">
+      <select id="fsPauseSel" aria-label="Split at pauses">
+        <option value="1">Pauses ≥1s</option>
+        <option value="1.5">Pauses ≥1.5s</option>
+        <option value="2" selected>Pauses ≥2s</option>
+        <option value="3">Pauses ≥3s</option>
+      </select>
+      <span class="fs-split-or">|</span>
+      <select id="fsEverySel" aria-label="Split every N seconds">
+        <option value="30">Every 30s</option>
+        <option value="45" selected>Every 45s</option>
+        <option value="60">Every 60s</option>
+        <option value="90">Every 90s</option>
+      </select>
+    </div>
+    <p class="yt-error hidden" id="fsError" role="status"></p>
+    <div class="yt-lines" id="fsLines"></div>
+    <button class="done-btn" id="fsSaveBtn" type="button" disabled>Save lesson</button>
+    <button class="yt-delete-btn" id="fsDeleteBtn" type="button">Delete lesson</button>
+    <div class="delete-inline" id="fsDeleteConfirm" hidden>
+      <span class="di-q">Delete this lesson?</span>
+      <button class="di-delete" id="fsDeleteYes" type="button">Delete</button>
+      <button class="di-cancel" id="fsDeleteNo" type="button">Keep</button>
+    </div>
+    <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
+  </section>
 </div>
 
 </div></div></main>
@@ -389,6 +442,7 @@
 <script src="assets/bundled-lesson.js"></script>
 <script src="js/shared/helpers.js"></script>
 <script src="js/shared/youtube.js"></script>
+<script src="js/shared/full-song.js"></script>
 <script src="js/teacher-practice/state.js"></script>
 <script src="js/teacher-practice/lessons-drive.js"></script>
 <script src="js/teacher-practice/waveform-controls.js"></script>
@@ -407,5 +461,6 @@
 <script src="js/teacher/save-upload.js"></script>
 <script src="js/teacher-practice/youtube-playback.js"></script>
 <script src="js/teacher/youtube-lesson.js"></script>
+<script src="js/teacher/full-song.js"></script>
 </body>
 </html>

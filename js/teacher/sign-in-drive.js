@@ -43,7 +43,31 @@ M.loadDriveLessons=async function loadDriveLessons(){
         continue;
       }
     }
-    var lines=fs.filter(function(f){return /audio|video/.test(f.mimeType||"")})
+    var fullFile=fs.filter(function(f){return window.MeerlyFullSong.isFullFile(f)})[0],
+        linesFile=fs.filter(function(f){return window.MeerlyFullSong.isLinesFile(f)})[0];
+    if(fullFile&&linesFile){
+      var parsedFull=null;
+      try{
+        var rf=await fetch("https://www.googleapis.com/drive/v3/files/"+linesFile.id+"?alt=media",
+          {headers:{Authorization:"Bearer "+M.token}});
+        if(rf.ok)parsedFull=window.MeerlyFullSong.parseMarkers(await rf.text());
+      }catch(e){}
+      if(parsedFull){
+        var ext=(fullFile.name.match(/(\.[^.]+)$/)||[])[1]||".m4a";
+        loaded.push({id:folders[i].id,name:folders[i].name,type:"full",
+          fullId:fullFile.id,fullName:fullFile.name,fullExt:ext.toLowerCase(),
+          fullMime:fullFile.mimeType,fullSize:+fullFile.size||0,
+          linesFileId:linesFile.id,
+          fullDur:parsedFull.reduce(function(a,x){return Math.max(a,x.fsEnd)},0),
+          lines:parsedFull.map(function(x,k){
+            return{num:k+1,caption:x.caption,fsStart:x.fsStart,fsEnd:x.fsEnd,
+              dur:x.dur,size:0,id:fullFile.id,fsDrive:true,
+              mimeType:fullFile.mimeType,src:null}})});
+        continue;
+      }
+    }
+    var lines=fs.filter(function(f){return /audio|video/.test(f.mimeType||"")&&
+      !window.MeerlyFullSong.isFullFile(f)})
       .map(function(f){
         var m=f.name.match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
         return{id:f.id,name:f.name,mimeType:f.mimeType,
