@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="css/teacher.css?v=7">
+<link rel="stylesheet" href="css/teacher.css?v=8">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -110,6 +110,10 @@
         <button id="clearPortions" type="button" disabled
           aria-label="Clear all portion selections" title="Clear all portion selections">Clear portions</button>
       </span>
+    </div>
+    <div id="ytBox" class="yt-box hidden">
+      <div id="ytPlayerHost" class="yt-host"></div>
+      <p class="yt-error hidden" id="ytError" role="status"></p>
     </div>
     <div id="videoBox"></div>
     <div class="lines" id="lines"></div>
@@ -236,6 +240,10 @@
     <button class="new-lesson-btn" id="newLessonBtn" type="button" aria-expanded="false">+ New lesson</button>
     <div class="new-lesson-row" id="newLessonRow" hidden>
       <input id="newLessonName" type="text" placeholder="Lesson name" aria-label="Name the new lesson" autocomplete="off">
+      <div class="lesson-type-row" role="radiogroup" aria-label="Lesson type">
+        <button class="lesson-type is-picked" id="typeLinesBtn" type="button" role="radio" aria-checked="true">Line by line</button>
+        <button class="lesson-type" id="typeYoutubeBtn" type="button" role="radio" aria-checked="false">YouTube video</button>
+      </div>
       <button class="create-lesson-btn" id="createLessonBtn" type="button" disabled>Create</button>
     </div>
     <div class="lesson-list teacher-lesson-list" id="teacherLessonList"></div>
@@ -319,6 +327,35 @@
     </div>
     <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
   </section>
+  <!-- 9 · YouTube lesson: paste link, mark lines, captions -->
+  <section class="screen hidden" id="tYouTubeScreen">
+    <div class="teacher-view-bar" role="status">Teacher view</div>
+    <div class="teacher-top">
+      <button class="back-btn" id="tYouTubeBack" type="button" aria-label="Back — Your lessons" title="Back — Your lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+    </div>
+    <h2 class="app-title" id="ytLessonTitle"></h2>
+    <div class="yt-link-row">
+      <input id="ytLink" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="YouTube link" aria-label="YouTube link">
+      <button class="create-lesson-btn" id="ytLoadBtn" type="button" disabled>Load</button>
+    </div>
+    <div class="yt-box hidden" id="ytEditBox">
+      <div id="ytEditHost" class="yt-host"></div>
+    </div>
+    <p class="yt-error hidden" id="ytEditError" role="status"></p>
+    <div class="yt-speed-row">
+      <span class="settings-label" style="margin:0">Speed</span>
+      <input type="range" id="ytSpeed" min="0.25" max="2" step="0.05" value="1" aria-label="Playback speed while marking">
+      <span class="speed-value"><span id="ytSpeedValue">1</span><small>×</small></span>
+    </div>
+    <div class="yt-mark-row">
+      <button class="ctl-btn" id="ytMarkStartBtn" type="button" disabled>Mark start</button>
+      <button class="ctl-btn" id="ytMarkEndBtn" type="button" disabled>Mark end</button>
+    </div>
+    <p class="yt-pending hidden" id="ytPending" role="status"></p>
+    <div class="yt-lines" id="ytLines"></div>
+    <button class="done-btn" id="ytSaveBtn" type="button" disabled>Save lesson</button>
+    <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
+  </section>
 </div>
 
 </div></div></main>
@@ -332,6 +369,7 @@
 <script src="assets/mirabai.js"></script>
 <script src="assets/bundled-lesson.js"></script>
 <script src="js/shared/helpers.js"></script>
+<script src="js/shared/youtube.js"></script>
 <script src="js/teacher-practice/state.js"></script>
 <script src="js/teacher-practice/lessons-drive.js"></script>
 <script src="js/teacher-practice/waveform-controls.js"></script>
@@ -347,5 +385,7 @@
 <script src="js/teacher/record.js"></script>
 <script src="js/teacher/record-trim-playback.js"></script>
 <script src="js/teacher/save-upload.js"></script>
+<script src="js/teacher-practice/youtube-playback.js"></script>
+<script src="js/teacher/youtube-lesson.js"></script>
 </body>
 </html>

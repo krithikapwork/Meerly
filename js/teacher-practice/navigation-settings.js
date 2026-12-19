@@ -113,13 +113,15 @@ window.__studentHome=M.goLessons;window.__studentRefresh=function(){M.stop();M.t
    is opened on its own and NEVER put in M.lessons: that list is the
    student view, which shows only built-in + Drive. Phone-saved
    lines live here in teacher mode only. */
-window.__studentPractice=function(name,teacherLines){
+window.__studentPractice=function(teacherLesson){
   M.stop();
-  var copy=teacherLines.map(function(l,i){
+  var copy=teacherLesson.lines.map(function(l,i){
     return{num:i+1,caption:l.caption||"",src:l.src||null,
       mimeType:l.mimeType||"",dur:l.dur||0,bundled:!!l.bundled,
-      id:l.id||null,name:l.name||"",size:l.size||0}});
-  M.openLesson(-1,true,{name:name,lines:copy,fromTeacher:true});
+      id:l.id||null,name:l.name||"",size:l.size||0,
+      ytStart:l.ytStart,ytEnd:l.ytEnd,ytDrive:!!l.ytDrive}});
+  M.openLesson(-1,true,{name:teacherLesson.name,type:teacherLesson.type||null,
+    youtubeId:teacherLesson.youtubeId||null,lines:copy,fromTeacher:true});
 };
 document.querySelectorAll("[data-to-teacher]").forEach(function(b){
   b.onclick=function(){if(window.__toTeacher)window.__toTeacher()}});

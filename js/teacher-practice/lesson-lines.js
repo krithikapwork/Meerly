@@ -13,7 +13,7 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
   M.$("practiceBack").title=backLabel;
   var box=M.$("lines");box.innerHTML="";box.classList.remove("has-playing");
   M.current.lines.forEach(function(line,idx){
-    Object.assign(line,{sel:true,start:0,end:1,peaks:[],dur:line.dur||4,error:false});
+    Object.assign(line,{sel:true,start:0,end:1,peaks:[],dur:line.ytEnd!=null?line.ytEnd-line.ytStart:(line.dur||4),error:false});
     var d=document.createElement("div");d.className="line selected";
     d.setAttribute("role","button");d.setAttribute("aria-pressed","true");
     d.innerHTML='<span class="row1">'+TICK+
@@ -38,13 +38,16 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
        swapped: iPhone lets an element that played inside a tap play
        again later, but refuses a fresh src outside one — that is
        what stopped line 2 following line 1 */
+    var isYt=M.current.type==="youtube";
     var isVid=/video/.test(line.mimeType||line.mime||"");
-    var media=document.createElement(isVid?"video":"audio");
+    var media=isYt?null:document.createElement(isVid?"video":"audio");
+    if(media){
     media.preload="auto";
     if(isVid){media.playsInline=true;media.setAttribute("playsinline","");
       media.className="hidden";M.$("videoBox").appendChild(media)}
     else M.$("audioBox").appendChild(media);
-    if(line.src){media.src=line.src;
+    }
+    if(media&&line.src){media.src=line.src;
       /* start loading now — a just-recorded blob line especially —
          so its element is ready to prime inside the Play tap */
       try{media.load()}catch(e){}}
@@ -63,7 +66,7 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
       if(e.target.closest(".edit-btn,.trash-btn,.delete-inline,.drag-handle"))return;
       line.sel=!line.sel;d.classList.toggle("selected",line.sel);
       d.setAttribute("aria-pressed",String(line.sel));M.updateCount();
-      if(M.playing&&!line.sel&&line===M.nowLine)M.skipLine();
+      if(M.playing&&!line.sel&&(line===M.nowLine||(M.current&&M.current.type==="youtube")))M.skipLine();
     };
     /* long-press (hold still ~half a second) plays from this line,
        then the selected lines in order, looping around. A tap still
@@ -212,10 +215,11 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
       if(line.end-line.start<.03){line.start=0;line.end=1}
       drag=null;preDrag=null;M.paintWave(line);
     });
-    M.loadLine(line,idx);
-    M.cacheAudio(line);
+    if(!isYt){M.loadLine(line,idx);M.cacheAudio(line)}
   });
   M.updateCount();
+  if(M.current.type==="youtube"){if(M.ytOpen)M.ytOpen(M.current)}
+  else if(M.ytClose)M.ytClose();
 }
 M.loadLine=function loadLine(line,idx){
   M.peaks(line.src).then(function(r){
@@ -259,7 +263,7 @@ M.loadLine=function loadLine(line,idx){
   });
 }
 M.cacheAudio=async function cacheAudio(line){
-  try{if(line.bundled||!line.id||!("caches" in window))return;
+  try{if(line.bundled||!line.id||!line.src||!("caches" in window))return;
     var c=await caches.open("meerly-audio"),keys=await c.keys(),cap=M.CFG.CACHE_CAP_MB||200;
     while(keys.length>cap/2){await c.delete(keys[0]);keys=await c.keys()}
     if(!(await c.match(line.src)))await c.add(line.src);

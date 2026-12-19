@@ -1,0 +1,270 @@
+/* YouTube lessons: one video + line markers (start/end seconds
+   and a caption under each line). No clips are stored. The same
+   practice page plays the selected portions from the embedded
+   player, in order, looping, with the usual modes and speed. */
+window.MeerlyYouTube = window.MeerlyYouTube || {};
+(function (YT) {
+  YT.parseId = function (s) {
+    s = String(s || "").trim();
+    if (/^[\w-]{11}$/.test(s)) return s;
+    var m = s.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/);
+    return m ? m[1] : null;
+  };
+  function secs(t) {
+    t = String(t || "").trim();
+    if (/^\d+(\.\d+)?$/.test(t)) return parseFloat(t);
+    var p = t.split(":").map(Number);
+    if (p.some(isNaN) || p.length > 3) return NaN;
+    return p.reduce(function (a, x) { return a * 60 + x }, 0);
+  }
+  YT.fmt = function (s) {
+    s = Math.max(0, Math.round(s || 0));
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  };
+  /* Marker file (000 - youtube.txt) in the lesson folder:
+       Meerly YouTube lesson
+       https://www.youtube.com/watch?v=VIDEOID
+       0:00-0:42 caption words
+       0:44-1:20 more words
+     Plain text, so it can be read or fixed by hand in Drive. */
+  YT.serialize = function (lesson) {
+    var out = ["Meerly YouTube lesson",
+      "https://www.youtube.com/watch?v=" + lesson.youtubeId];
+    (lesson.lines || []).forEach(function (l) {
+      out.push(YT.fmt(l.ytStart) + "-" + YT.fmt(l.ytEnd) +
+        (l.caption ? " " + String(l.caption).replace(/\s+/g, " ").trim() : ""));
+    });
+    return out.join("\n") + "\n";
+  };
+  YT.parseMarkers = function (text) {
+    var id = YT.parseId(text), lines = [];
+    String(text || "").split(/\r?\n/).forEach(function (row) {
+      var m = row.trim().match(/^([\d:.]+)\s*[-–]\s*([\d:.]+)\s*(.*)$/);
+      if (!m) return;
+      var a = secs(m[1]), b = secs(m[2]);
+      if (isFinite(a) && isFinite(b) && b > a)
+        lines.push({ ytStart: a, ytEnd: b, caption: (m[3] || "").trim(), dur: b - a });
+    });
+    return id && lines.length ? { youtubeId: id, lines: lines } : null;
+  };
+  /* The embedded player only offers these rates; snap the
+     0.25x-2x slider to the nearest one it can actually do. */
+  YT.snapRate = function (v) {
+    var rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], best = 1;
+    rates.forEach(function (r) { if (Math.abs(r - v) < Math.abs(best - v)) best = r });
+    return best;
+  };
+  var apiPromise = null;
+  YT.loadApi = function () {
+    if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+    if (apiPromise) return apiPromise;
+    apiPromise = new Promise(function (res, rej) {
+      var prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = function () {
+        if (prev) try { prev() } catch (e) {}
+        res(window.YT);
+      };
+      var s = document.createElement("script");
+      s.src = "https://www.youtube.com/iframe_api";
+      s.onerror = function () { apiPromise = null; rej(new Error("youtube api")) };
+      document.head.appendChild(s);
+      setTimeout(function () {
+        if (!(window.YT && window.YT.Player)) { apiPromise = null; rej(new Error("youtube api")) }
+      }, 15000);
+    });
+    return apiPromise;
+  };
+  /* Create a player in `el` (replaced by the iframe). Resolves
+     once ready; onError gets a plain-words message, e.g. when a
+     video does not allow playing inside other pages. */
+  YT.createPlayer = function (el, videoId, onError) {
+    return YT.loadApi().then(function (api) {
+      return new Promise(function (res) {
+        var player = new api.Player(el, {
+          videoId: videoId,
+          playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+          events: {
+            onReady: function () { res(player) },
+            onError: function (e) {
+              if (onError) onError(e && (e.data === 101 || e.data === 150)
+                ? "This video can't play here. Try another video."
+                : "This video couldn't load. Try again.");
+              res(player);
+            }
+          }
+        });
+      });
+    });
+  };
+
+  /* Attach practice playback to a page namespace M. Only lessons
+     with type "youtube" use it; every other lesson keeps the
+     existing per-line media playback untouched. hooks:
+       refresh()  repaint Play/Stop/select button states
+       updateCount() (optional) */
+  YT.attach = function (M, hooks) {
+    var player = null, playerFor = null, ready = false, pendingIdx = null;
+    var timer = null, tickInt = null, curIdx = -1, segEnd = 0, segLen = 0, gen = 0;
+    M.ytBlocked = false;
+    function isYt() { return !!(M.current && M.current.type === "youtube") }
+    function el(id) { return document.getElementById(id) }
+    function speed() { var s = el("speed"); return s ? +s.value : 1 }
+    function mode() {
+      var m = document.querySelector('#modeList .mode[aria-checked="true"]');
+      return m ? m.dataset.mode : "along";
+    }
+    function setUi(playing) {
+      var b = el("playBtn"); if (!b) return;
+      b.classList.toggle("is-playing", playing);
+      b.setAttribute("aria-pressed", String(playing));
+      el("playLabel").textContent = playing ? "Playing" : "Play";
+    }
+    function clearMarks() {
+      document.querySelectorAll(".playing-now,.waiting").forEach(function (e) {
+        e.classList.remove("playing-now", "waiting");
+      });
+      var box = el("lines"); if (box) box.classList.remove("has-playing");
+      if (M.current) M.current.lines.forEach(function (l) {
+        if (l.badge) l.badge.textContent = "Playing";
+        if (l.cv) l.cv.querySelectorAll("i.played").forEach(function (x) { x.classList.remove("played") });
+      });
+    }
+    M.ytOpen = function (lesson) {
+      M.ytStop(true);
+      var box = el("ytBox");
+      if (!box) return;
+      if (!lesson || lesson.type !== "youtube") { box.classList.add("hidden"); return }
+      box.classList.remove("hidden");
+      M.ytBlocked = false;
+      var err = el("ytError"); if (err) { err.textContent = ""; err.classList.add("hidden") }
+      if (player && playerFor === lesson.youtubeId) return;
+      playerFor = lesson.youtubeId; ready = false; player = null;
+      var host = el("ytPlayerHost");
+      host.innerHTML = '<div id="ytPlayer"></div>';
+      YT.createPlayer(el("ytPlayer"), lesson.youtubeId, function (msg) {
+        if (playerFor !== lesson.youtubeId) return;
+        M.ytBlocked = true;
+        if (err) { err.textContent = msg; err.classList.remove("hidden") }
+        M.ytStop(true); hooks.refresh();
+      }).then(function (p) {
+        if (playerFor !== lesson.youtubeId) { try { p.destroy() } catch (e) {} return }
+        player = p; ready = true;
+        try { p.setPlaybackRate(YT.snapRate(speed())) } catch (e) {}
+        if (pendingIdx != null && M.playing) { var i = pendingIdx; pendingIdx = null; playIdx(i) }
+      }).catch(function () {
+        if (playerFor !== lesson.youtubeId) return;
+        M.ytBlocked = true;
+        if (err) { err.textContent = "This video couldn't load. Try again."; err.classList.remove("hidden") }
+        hooks.refresh();
+      });
+    };
+    M.ytClose = function () {
+      M.ytStop(true);
+      var box = el("ytBox"); if (box) box.classList.add("hidden");
+      if (player) { try { player.pauseVideo() } catch (e) {} }
+    };
+    function nextSelected(from) {
+      var lines = M.current.lines, n = lines.length;
+      for (var k = 0; k < n; k++) {
+        var i = from < 0 ? k : (from + 1 + k) % n;
+        if (lines[i].sel && !lines[i].error) return i;
+      }
+      return -1;
+    }
+    function finish() {
+      clearInterval(tickInt); tickInt = null;
+      if (player) try { player.pauseVideo() } catch (e) {}
+      var line = M.current.lines[curIdx], myGen = gen;
+      var pauses = mode() === "along" ? 0 : mode() === "repeat" ? 1 : 2;
+      if (!pauses || !(segLen > 0)) { advance(); return }
+      if (line && line.el) {
+        line.el.classList.remove("playing-now");
+        line.el.classList.add("waiting");
+        if (line.badge) line.badge.textContent = "Your turn";
+      }
+      timer = setTimeout(function () {
+        if (M.playing && myGen === gen && isYt()) advance();
+      }, pauses * segLen * 1000 / speed());
+    }
+    function advance() {
+      if (!M.playing || !isYt()) return;
+      var idx = nextSelected(curIdx);
+      if (idx < 0) { M.ytStop(); return }
+      playIdx(idx);
+    }
+    function playIdx(idx) {
+      if (!isYt() || idx < 0) return;
+      var line = M.current.lines[idx];
+      if (!line) return;
+      curIdx = idx; gen++;
+      var len = Math.max(0.1, line.ytEnd - line.ytStart);
+      var a = line.ytStart + (line.start || 0) * len;
+      segEnd = line.ytStart + (line.end == null ? 1 : line.end) * len;
+      segLen = Math.max(0.1, segEnd - a);
+      clearMarks();
+      var box = el("lines"); if (box) box.classList.add("has-playing");
+      if (line.el) {
+        line.el.classList.add("playing-now");
+        line.el.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+      if (!ready || !player) { pendingIdx = idx; return }
+      try {
+        player.setPlaybackRate(YT.snapRate(speed()));
+        player.seekTo(a, true);
+        player.playVideo();
+      } catch (e) {}
+      clearInterval(tickInt);
+      var myGen = gen, startedAt = Date.now();
+      tickInt = setInterval(function () {
+        if (!M.playing || myGen !== gen || !player) return;
+        var t = 0;
+        try { t = player.getCurrentTime() || 0 } catch (e) {}
+        /* paint the portion filling, like the waveform does */
+        if (line.cv) {
+          var frac = (t - line.ytStart) / len;
+          line.cv.querySelectorAll("i").forEach(function (bar, i) {
+            var mid = (i + .5) / (window.BARS || 34);
+            bar.classList.toggle("played",
+              mid >= (line.start || 0) && mid <= (line.end == null ? 1 : line.end) && mid <= frac);
+          });
+          var head = line.cv.querySelector(".playhead");
+          if (head) head.style.left = Math.min(100, Math.max(0, frac * 100)) + "%";
+        }
+        if (t >= segEnd - 0.05 && Date.now() - startedAt > 300) finish();
+      }, 100);
+    }
+    M.ytPlayFrom = function (idx) {
+      if (!isYt() || M.ytBlocked) return;
+      if (idx == null || idx < 0) idx = nextSelected(-1);
+      if (idx < 0) return;
+      var line = M.current.lines[idx];
+      if (line && !line.sel) {
+        line.sel = true;
+        if (line.el) { line.el.classList.add("selected"); line.el.setAttribute("aria-pressed", "true") }
+        if (hooks.updateCount) hooks.updateCount();
+      }
+      M.playing = true; setUi(true); hooks.refresh();
+      playIdx(idx);
+    };
+    M.ytStop = function (quiet) {
+      gen++; pendingIdx = null; curIdx = -1;
+      clearTimeout(timer); timer = null;
+      clearInterval(tickInt); tickInt = null;
+      if (player) try { player.pauseVideo() } catch (e) {}
+      if (M.playing || !quiet) { M.playing = false; setUi(false) }
+      clearMarks();
+      if (!quiet) hooks.refresh();
+    };
+    M.ytSkipIfCurrent = function (line) {
+      if (!M.playing || !isYt()) return;
+      if (M.current.lines[curIdx] !== line) return;
+      gen++; clearTimeout(timer); clearInterval(tickInt);
+      if (player) try { player.pauseVideo() } catch (e) {}
+      advance();
+    };
+    M.ytSetRate = function (v) {
+      if (player && ready) try { player.setPlaybackRate(YT.snapRate(v)) } catch (e) {}
+    };
+    M.ytIsActive = isYt;
+  };
+})(window.MeerlyYouTube);
