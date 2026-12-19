@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v12/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v13/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -490,7 +490,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v12/);
+  assert.match(sw, /meerly-v13/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -958,4 +958,95 @@ test("honest Drive status: read-fail and empty folder are plain", () => {
     assert.match(js, /driveConnected=false/, rel + " fail clears connected");
     assert.match(js, /driveActions/, rel + " retry/change shown");
   }
+});
+
+test("disconnect Drive + paste field editable first time", () => {
+  for (const rel of ["index.html", TEACHER_HTML]) {
+    const html = read(rel);
+    assert.match(html, /id="disconnectDriveBtn"[^>]*>Disconnect</, rel);
+    assert.doesNotMatch(html, /id="folder2"[^>]*readonly/,
+      rel + " folder field not read-only in markup");
+  }
+  for (const rel of ["js/student/connect-settings.js",
+                     "js/teacher-practice/navigation-settings.js"]) {
+    const js = read(rel);
+    // not connected: empty, directly pasteable; no Change-folder tap first
+    assert.match(js, /folder2"\)\.value=M\.driveConnected\?saved:""/,
+      rel + " empty field when not connected");
+    assert.match(js, /folder2"\)\.readOnly=false/, rel + " field editable");
+    assert.doesNotMatch(js, /readOnly=true/, rel + " never read-only");
+    assert.match(js, /"Save folder":"Connect"/, rel + " button label");
+    // disconnect clears saved link + status, back to built-in lessons
+    assert.match(js, /removeItem\("meerlyFolder"\)/, rel + " clears saved link");
+    assert.match(js, /M\.lastLink="";M\.driveConnected=false;M\.driveMsg=""/,
+      rel + " honest status resets");
+    assert.match(js, /M\.lessons=\[M\.DEFAULT_LESSON\]/,
+      rel + " built-in only after disconnect");
+    assert.match(js, /"Disconnect\?"/, rel + " inline confirm");
+    assert.match(js, /disconnectDriveBtn"\)\.classList\.toggle\("hidden",!saved\)/,
+      rel + " disconnect only when a folder is saved");
+  }
+  // Connect Drive button returns on home after disconnect:
+  // paintDriveHome shows it whenever not connected with no message
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"])
+    assert.match(read(rel),
+      /connectDriveBtn[\s\S]*driveConnected&&!M\.driveMsg/,
+      rel + " Connect Drive returns when disconnected");
+});
+
+test("navigation audit: every screen has Home/Back, teacher home is Your lessons", () => {
+  const student = read("index.html"), teacher = read(TEACHER_HTML);
+  // student home = Lessons (brand); home control on Lessons itself
+  for (const html of [student, teacher]) {
+    assert.match(html, /id="lessonsHome"[^>]*aria-label="Home — Lessons"/);
+    assert.match(html, /id="practiceBack"[^>]*aria-label="Back — Lessons"/);
+    assert.match(html, /id="settingsBack"/);
+    assert.match(html, /id="appBack"/);
+    assert.match(html, /id="emptyHome"[^>]*aria-label="Home — Lessons"/);
+  }
+  assert.match(student, /id="firstBack"/);
+  assert.match(student, /id="errBack"/);
+  assert.match(teacher, /id="firstHome"[^>]*aria-label="Home — Lessons"/);
+  assert.match(teacher, /id="errHome"[^>]*aria-label="Home — Lessons"/);
+  // teacher: sign-in is only a gate — no Home button there;
+  // Your lessons is teacher home, its Home stays in teacher view
+  assert.doesNotMatch(teacher, /tSigninHome/, "no Home on teacher sign-in");
+  assert.match(teacher, /id="tLessonsHome"[^>]*aria-label="Home — Your lessons"/);
+  assert.match(teacher, /id="tRecordBack"/);
+  assert.match(teacher, /id="tYouTubeBack"[^>]*aria-label="Back — Your lessons"/);
+  const vs = read("js/teacher/view-switch.js");
+  assert.doesNotMatch(vs, /tSigninHome/);
+  assert.match(vs, /tLessonsHome"\)\.onclick=function\(\)\{M\.renderTeacherLessons\(\)\}/,
+    "teacher Home goes to Your lessons, not student view");
+  assert.doesNotMatch(vs, /tLessonsHome"\)\.onclick=M\.toStudent/);
+  // handlers: student screens Home/Back targets
+  assert.match(read("js/student/controls-settings.js"),
+    /lessonsHome"\)\.onclick=M\.goLessons/);
+  assert.match(read("js/student/controls-settings.js"),
+    /practiceBack"\)\.onclick=M\.goLessons/);
+  assert.match(read("js/teacher-practice/navigation-settings.js"),
+    /lessonsHome"\)\.onclick=M\.goLessons/);
+  assert.match(read("js/teacher-practice/navigation-settings.js"),
+    /practiceBack"\)\.onclick=M\.backFromPractice/,
+    "teacher-mode practice Back returns to Your lessons");
+});
+
+test("teacher Your lessons: compact list first, quiet things at bottom", () => {
+  const html = read(TEACHER_HTML);
+  const at = (id) => html.indexOf(`id="${id}"`);
+  assert.ok(at("teacherLessonList") > -1);
+  for (const id of ["newLessonBtn","tDriveStatus","tStorageBanner",
+                    "tStorageValue","testModeBtn","studentViewBtn"])
+    assert.ok(at("teacherLessonList") < at(id),
+      `lessons list before ${id} in DOM`);
+  assert.ok(html.indexOf('class="state-legend"', at("teacherLessonList")) >
+            at("teacherLessonList"), "legend below lessons");
+  const css = read("css/teacher.css");
+  assert.match(css, /\.teacher-lesson-list \.lesson\{padding:12px 16px;min-height:52px\}/,
+    "compact teacher rows");
+  assert.match(css, /\.teacher-lesson-list \.lesson \.name\{font-size:20px\}/);
+  assert.match(css, /\.new-lesson-btn\{[^}]*min-height:44px/,
+    "New lesson modest, not a big banner button");
+  assert.doesNotMatch(css, /\.new-lesson-btn\{[^}]*width:100%/);
 });

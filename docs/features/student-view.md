@@ -29,8 +29,14 @@ controls — and none of that code is even shipped on this page.
    "Repeat twice", **Done**. Back returns to the lesson; playback
    keeps going while settings change.
 5. **App settings** (gear) — "App settings", "Google Drive",
-   "Your lessons" with a "Connected" pill when a folder is set, the
-   folder link (read-only until **Change folder** → **Save folder**),
+   "Your lessons" with a "Connected" pill only after the folder was
+   actually read, the folder link field (empty and directly pasteable
+   when not connected — no **Change folder** tap needed first; when
+   connected the link is shown editable and tapping it selects it so
+   paste replaces it), **Connect** / **Save folder**, **Disconnect**
+   (only when a folder is saved; two taps — **Disconnect** →
+   **Disconnect?** — clears the saved link, returns to built-in
+   lessons with **Connect Drive** back on home, status reset),
    **Done**.
 6. **Can't open this folder** — "Can't open this folder", **Retry**
    (disabled with no previous link), **Change folder**.
@@ -87,3 +93,15 @@ controls — and none of that code is even shipped on this page.
 - A student link with `?folder=<folder-id>` auto-connects on open, no pasting.
 - Honest status: "Connected" shows only after the folder was actually read. If the folder is unreadable, home says "Can't read lessons from Drive" with **Retry / Change folder**; if readable but empty, "No lessons in this folder yet" with Retry / Change folder. Never silently built-in only.
 - The teacher must share **Meerly Lessons** in Drive as Anyone with the link → Viewer; students get only that folder link, never the whole Drive.
+
+- Disconnect (Dec 19, 2026): gear → **Disconnect** → **Disconnect?**
+  forgets the folder on this phone only (Drive files untouched);
+  home shows built-in Hare Rama + **Connect Drive** again.
+- First-time paste: opening App settings / Connect Drive with no
+  folder connected shows an empty, editable link field — paste
+  immediately, then **Connect**.
+- Navigation audit (Dec 19, 2026): Lessons is home (Mirabai/brand)
+  and carries a Home icon → Lessons; practice Back → Lessons;
+  playback settings Back → practice; app settings Back/Done →
+  where it was opened from; connect Back → previous; folder-error
+  Back → previous; empty Home → Lessons. No dead ends.

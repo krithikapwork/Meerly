@@ -86,3 +86,20 @@ would — on the same practice page, not a separate preview.
 
 ## Save to Drive anytime (implemented Dec 19, 2026)
 - See google-drive.md: phone/not-saved lessons can be pushed to Drive at any time when signed in, not only at record time.
+
+## Navigation (audited Dec 19, 2026)
+- Teacher home is **Your lessons**. The sign-in page is only the gate
+  before it and has **no Home button** (explicit **Switch to student
+  view** at the bottom is the way to student view).
+- Home icon on **Your lessons** → Your lessons (teacher home, never
+  student view). Record Back → the lesson; YouTube editor Back →
+  Your lessons; practice Back in teacher mode → Your lessons.
+- Student screens in the teacher link: Lessons is student home
+  (Mirabai/brand + Home icon → Lessons); practice Back → Lessons;
+  settings/app-settings Back → previous screen; connect/error/empty
+  Home → Lessons. No screen is a dead end.
+- Your lessons layout (Dec 19, 2026): compact lesson list is the
+  primary content at top (rows like student lessons); **+ New
+  lesson** is a modest pill below the list; Drive note, legend,
+  storage, Test mode, and Switch to student view are quiet at the
+  very bottom. Same bottom-quiet rule on every teacher screen.

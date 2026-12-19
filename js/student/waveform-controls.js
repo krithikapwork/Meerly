@@ -65,8 +65,8 @@ M.refreshButtons=function refreshButtons(){
   M.$("connectBtn").disabled=M.connecting||!M.$("folder").value.trim();
   M.$("pasteBtn").disabled=M.connecting;
   M.$("folder").disabled=M.connecting;
-  M.$("changeFolderBtn").disabled=M.connecting||
-    (!M.$("folder2").readOnly&&!M.$("folder2").value.trim());
+  M.$("changeFolderBtn").disabled=M.connecting||!M.$("folder2").value.trim();
+  M.$("disconnectDriveBtn").disabled=M.connecting;
   M.$("appDoneBtn").disabled=M.connecting;
   M.$("appBack").disabled=M.connecting;
   M.$("folderRetryBtn").disabled=M.connecting;

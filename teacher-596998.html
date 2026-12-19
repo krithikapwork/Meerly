@@ -65,9 +65,10 @@
       </div>
       <div class="link-field app-link-field" id="appField">
         <span class="link-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
-        <input id="folder2" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" readonly placeholder="drive.google.com/…" aria-label="Connected Google Drive folder link">
+        <input id="folder2" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="drive.google.com/…" aria-label="Connected Google Drive folder link">
       </div>
       <button class="change-btn" id="changeFolderBtn" type="button">Change folder</button>
+      <button class="change-btn hidden" id="disconnectDriveBtn" type="button">Disconnect</button>
       <button class="done-btn" id="appDoneBtn" type="button" style="margin-top:auto">Done</button>
     </div>
   </section>
@@ -84,6 +85,7 @@
         </div>
       </div>
       <span class="lessons-head-right">
+      <button class="home-btn" id="lessonsHome" type="button" aria-label="Home — Lessons" title="Home — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button>
       <button class="gear-btn" id="gearBtn" type="button" aria-label="App settings">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
       </button></span>
@@ -216,7 +218,6 @@
     <div class="signin-state">
       <div class="teacher-view-bar" role="status">Teacher view</div>
       <div class="teacher-top">
-        <button class="home-btn" id="tSigninHome" type="button" aria-label="Student view — Lessons" title="Student view — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button>
         
       </div>
       <div class="medallion-wrap"><div class="setup-lotus"><img class="mirabai-img" alt="Mirabai playing the veena, in a Kangra miniature painting"></div></div>
@@ -238,7 +239,7 @@
   <!-- 6 · All your lessons -->
   <section class="screen hidden" id="tLessonsScreen">
     <div class="teacher-view-bar" role="status">Teacher view</div>
-    <div class="teacher-top"><button class="home-btn" id="tLessonsHome" type="button" aria-label="Student view — Lessons" title="Student view — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button></div>
+    <div class="teacher-top"><button class="home-btn" id="tLessonsHome" type="button" aria-label="Home — Your lessons" title="Home — Your lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button></div>
     <div class="home-brand">
       <div class="medallion-wrap home-medallion"><div class="setup-lotus"><img class="mirabai-img" alt="Mirabai playing the veena, in a Kangra miniature painting"></div></div>
       <div>
@@ -246,6 +247,7 @@
         <h2 class="app-title">Your lessons</h2>
       </div>
     </div>
+    <div class="lesson-list teacher-lesson-list" id="teacherLessonList"></div>
     <button class="new-lesson-btn" id="newLessonBtn" type="button" aria-expanded="false">+ New lesson</button>
     <div class="new-lesson-row" id="newLessonRow" hidden>
       <input id="newLessonName" type="text" placeholder="Lesson name" aria-label="Name the new lesson" autocomplete="off">
@@ -255,7 +257,6 @@
       </div>
       <button class="create-lesson-btn" id="createLessonBtn" type="button" disabled>Create</button>
     </div>
-    <div class="lesson-list teacher-lesson-list" id="teacherLessonList"></div>
     <p class="drive-status" id="tDriveStatus" role="status"></p>
     <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
     <div class="state-banner warn hidden" id="tStorageBanner" role="status">
