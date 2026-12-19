@@ -34,7 +34,7 @@ would — on the same practice page, not a separate preview.
    "Teacher view" label, per-line saved-state icon, drag grip,
    pencil (edit) and trash (delete, inline confirm) on her own
    lines only, **Record Line N** (or **Add line** for YouTube),
-   **Save to Drive** when order changed, "Switch to student view",
+   **Push to Drive** when order changed, "Switch to student view",
    legend at the bottom. Built-in lines have no grip/edit/delete.
 5. **Record** — see [line-by-line lessons](line-by-line-lessons.md).
 6. **YouTube editor** — see [youtube lessons](youtube-lessons.md).
@@ -63,9 +63,9 @@ would — on the same practice page, not a separate preview.
   + Drive line sizes.
 - **Reorder**: drag a line's grip (or arrow keys on it); lines
   renumber in the app immediately. Nothing is written to Drive on
-  the move; **Save to Drive** then renames files to `001, 002, …`
+  the move; **Push to Drive** then renames files to `001, 002, …`
   (or rewrites the YouTube marker file). Saving without sign-in
-  prompts sign-in ("Sign in to save to Drive.").
+  prompts sign-in ("Sign in to push to Drive.").
 - **Delete lesson**: trash in the list or in the YouTube editor,
   inline confirm, built-in never deletable. The Drive folder is
   deleted too when signed in; the phone copy always goes; deletion
@@ -84,8 +84,8 @@ would — on the same practice page, not a separate preview.
 - Built-in Hare Rama always whole (2 lines) in teacher view; a
   stored snapshot can never drop its lines.
 
-## Save to Drive anytime (implemented Dec 19, 2026)
-- See google-drive.md: phone/not-saved lessons can be pushed to Drive at any time when signed in, not only at record time.
+## Local-first save + Push to Drive (Dec 19, 2026)
+- Save (record/upload/YouTube/full song), edit, reorder and delete are local only, even signed in. Orange ● = not pushed; explicit **Push to Drive** syncs (incl. pending deletes); ✓ after push; later changes go orange again. See google-drive.md.
 
 ## Navigation (audited Dec 19, 2026)
 - Teacher home is **Your lessons**. The sign-in page is only the gate

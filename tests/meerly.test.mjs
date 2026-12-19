@@ -315,7 +315,7 @@ test("teacher lessons persist locally (IndexedDB) across reload", () => {
   for (const rel of ["js/teacher/lessons.js","js/teacher/save-upload.js","js/teacher/lesson-edit.js"]) {
     assert.match(read(rel), /saveLocal\(\)/, `${rel} must persist changes`);
   }
-  assert.match(read("js/teacher/sign-in-drive.js"), /localOnly/, "Drive load keeps local-only lessons");
+  assert.match(read("js/teacher/sign-in-drive.js"), /localKeep/, "Drive load keeps local-only lessons");
 });
 
 test("service worker caches shell + bundled lesson, both pages register", () => {
@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v16/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v17/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -490,7 +490,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v16/);
+  assert.match(sw, /meerly-v17/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -506,7 +506,7 @@ test("iPhone home-screen safe-area top inset", () => {
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
   assert.match(read("index.html"), /styles\.css\?v=11/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=14/, "teacher stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=15/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -661,7 +661,7 @@ test("YouTube lessons: markers only, one type per lesson", () => {
   assert.ok(editor.includes('data-act="preview"'));
   assert.match(editor, /Start = now/);
   assert.match(editor, /"000 - youtube\.txt"/, "Drive marker file name");
-  assert.match(editor, /Saved on this phone\. Drive didn't save/);
+  assert.match(editor, /local only, even signed in/);
   // local persistence of type/markers across reload
   const local = read("js/teacher/local-store.js");
   assert.match(local, /type:l\.type\|\|null/);
@@ -936,7 +936,7 @@ test("Connect Drive home + visible Drive failure + save anytime", () => {
   assert.match(save, /lessonNeedsDrive/);
   assert.match(save, /saveLessonToDrive/);
   assert.match(save, /await M\.saveLocal\(\); \/\* local first, then push \*\//);
-  assert.match(read("js/teacher/lessons.js"), /Save to Drive/);
+  assert.match(read("js/teacher/lessons.js"), /Push to Drive/);
   assert.match(read("js/teacher/lesson-edit.js"),
     /lessonNeedsDrive\(M\.current\)/, "lesson page save anytime");
   // student bundle still has no teacher/save code
@@ -1160,8 +1160,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=14/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v16/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=15/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v17/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1460,7 +1460,7 @@ test("full-song teacher: type, editor controls, save anytime, local persist", ()
   assert.match(editor, /▶ Hear line/);
   assert.match(editor, /"000 - full" \+ \(l\.fullExt/);
   assert.match(editor, /"000 - lines\.txt"/);
-  assert.match(editor, /Saved on this phone\. Drive didn't save/);
+  assert.match(editor, /local only, even signed in/);
   const lessons = read("js/teacher/lessons.js");
   assert.match(lessons, /type:"full",lines:\[\]/);
   assert.match(lessons, /openFullEditor\(lesson\)/);
@@ -1479,4 +1479,82 @@ test("full-song teacher: type, editor controls, save anytime, local persist", ()
     assert.match(read(rel), /isSegment\(line\)/, rel);
     assert.match(read(rel), /segEnd\(line\)/, rel);
   }
+});
+
+test("local-first: Save never writes Drive; Push syncs pending changes", async () => {
+  // Save handlers (all types + create/delete/reorder) contain no Drive write
+  const save = read("js/teacher/save-upload.js");
+  const saveBtn = save.split('M.$("saveBtn").onclick')[1];
+  assert.doesNotMatch(saveBtn, /uploadLine|uploadFile|M\.api\(|fetch\(/,
+    "record Save is local only, even signed in");
+  assert.match(saveBtn, /pendingDeletes/, "replaced line delete waits for Push");
+  for (const [rel, marker] of [
+    ["js/teacher/youtube-lesson.js", 'M.$("ytSaveBtn").onclick'],
+    ["js/teacher/full-song.js", 'M.$("fsSaveBtn").onclick']]) {
+    const handler = read(rel).split(marker)[1];
+    assert.doesNotMatch(handler, /saveYouTubeToDrive|saveFullToDrive|fetch\(/,
+      rel + " Save lesson is local only");
+    assert.match(handler, /markUnsynced/, rel + " save marks orange");
+  }
+  const lessons = read("js/teacher/lessons.js");
+  assert.doesNotMatch(lessons.split("M.createLesson")[1].split("M.paintCreate")[0],
+    /createFolder|loadDriveLessons/, "create lesson makes no Drive folder");
+  assert.doesNotMatch(lessons.split("M.deleteLesson=async")[1].split("M.nextLessonName")[0],
+    /M\.api\(/, "delete lesson is local until Push");
+  assert.match(lessons, /pendingLessonDeletes/, "lesson delete tombstone");
+  assert.match(lessons, /Push to Drive/);
+  const edit = read("js/teacher/lesson-edit.js");
+  assert.doesNotMatch(edit.split("__teacherDeleteLine")[1].split("recordNextBtn")[0],
+    /M\.api\(|saveYouTubeToDrive|saveFullToDrive/,
+    "delete line is local until Push");
+  assert.match(edit, /__teacherReorder[\s\S]*markUnsynced/,
+    "reorder marks unsynced");
+  assert.match(read("js/teacher/sign-in-drive.js"),
+    /unsynced local lessons win/, "Drive reload keeps local edits");
+  assert.match(read(TEACHER_HTML), /id="saveOrderBtn"[^>]*>Push to Drive</);
+
+  // Behavioural: state + push with stubbed Drive
+  const els = {};
+  const s = {
+    Audio: class {}, console,
+    document: { getElementById: (id) => (els[id] ||= {}) },
+    window: { MEERLY_BUNDLED: { name: "Hare Rama", lines: [] },
+              MEERLY_CONFIG: {} },
+    URL, Blob, FormData,
+    fetch: async () => ({ ok: true,
+      json: async () => ({ id: "drive-line-1", size: 10 }) }),
+  };
+  s.window.window = s.window;
+  vm.runInNewContext(read("js/teacher/state.js"), s);
+  const M = s.window.MeerlyTeacher;
+  M.$ = (id) => (els[id] ||= {});
+  M.token = "signed-in";
+  M.tLessons = []; M.rootId = "root";
+  M.saveLocal = async () => true;
+  M.createFolder = async () => ({ id: "folder-1" });
+  const apiCalls = [];
+  M.api = async (path, opts) => { apiCalls.push([path, opts && opts.method]); return {}; };
+  vm.runInNewContext(save, s);
+
+  const lesson = { name: "Lesson 1", unsynced: true,
+    pendingDeletes: ["old-line"],
+    lines: [{ caption: "a", blob: new Blob(["x"]), size: 1, unsynced: true }] };
+  assert.equal(M.lessonState(lesson), "phone", "orange until pushed");
+  assert.equal(M.lineState(lesson.lines[0]), "phone");
+  assert.equal(M.lessonNeedsDrive(lesson), true);
+  await M.pushLessonToDrive(lesson);
+  assert.deepEqual(apiCalls, [["files/old-line", "DELETE"]],
+    "pending delete applied on Push");
+  assert.equal(lesson.lines[0].id, "drive-line-1", "push uploads line");
+  assert.equal(lesson.unsynced, false);
+  assert.equal(M.lessonState(lesson), "drive", "check after push");
+  assert.equal(M.lessonNeedsDrive(lesson), false);
+  // edit after push goes orange again
+  M.markUnsynced(lesson);
+  assert.equal(M.lessonState(lesson), "phone", "edit after push unsynced");
+  assert.equal(M.lessonNeedsDrive(lesson), true);
+  // persisted flags
+  const local = read("js/teacher/local-store.js");
+  assert.match(local, /unsynced:!!l\.unsynced,pendingDeletes/);
+  assert.match(local, /meerlyPendingLessonDeletes/);
 });

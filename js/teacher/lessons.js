@@ -16,13 +16,13 @@ M.renderTeacherLessons=function renderTeacherLessons(){
     row.appendChild(b);
     if(M.lessonNeedsDrive&&M.lessonNeedsDrive(l)){
       var sv=document.createElement("button");
-      sv.className="save-drive-btn";sv.type="button";sv.textContent="Save to Drive";
+      sv.className="save-drive-btn";sv.type="button";sv.textContent="Push to Drive";
       sv.disabled=!M.token||M.savingToDrive;
-      sv.title=M.token?"Save this lesson to Drive":"Sign in to save to Drive";
+      sv.title=M.token?"Push this lesson to Drive":"Sign in to push to Drive";
       sv.onclick=async function(){
-        sv.disabled=true;sv.textContent="Saving…";
+        sv.disabled=true;sv.textContent="Pushing…";
         try{await M.saveLessonToDrive(l)}catch(e){
-          var ds=M.$("tDriveStatus");if(ds)ds.textContent="Couldn't save to Drive. Try again.";}
+          var ds=M.$("tDriveStatus");if(ds)ds.textContent="Couldn't push to Drive. Try again.";}
         M.renderTeacherLessons();
       };
       row.appendChild(sv);
@@ -44,10 +44,30 @@ M.renderTeacherLessons=function renderTeacherLessons(){
     }
     list.appendChild(row);
   });
+  var pendingDeletes=M.pendingLessonDeletes?M.pendingLessonDeletes():[];
+  if(pendingDeletes.length){
+    var prow=document.createElement("div");prow.className="lesson-row";
+    var plabel=document.createElement("span");plabel.className="name";
+    plabel.textContent=pendingDeletes.length+" deleted on this phone";
+    var pbtn=document.createElement("button");
+    pbtn.className="save-drive-btn";pbtn.type="button";
+    pbtn.textContent="Push to Drive";pbtn.disabled=!M.token||M.savingToDrive;
+    pbtn.onclick=async function(){
+      pbtn.disabled=true;pbtn.textContent="Pushing…";
+      try{
+        for(var k=0;k<pendingDeletes.length;k++)
+          await M.api("files/"+pendingDeletes[k].id,{method:"DELETE"});
+        M.setPendingLessonDeletes([]);
+      }catch(e){
+        var ds2=M.$("tDriveStatus");
+        if(ds2)ds2.textContent="Couldn't push to Drive. Try again.";}
+      M.renderTeacherLessons();
+    };
+    prow.appendChild(plabel);prow.appendChild(pbtn);list.appendChild(prow);
+  }
 }
-/* Delete a whole lesson (incl. unsaved / phone-only YouTube).
-   Built-in lesson is never deletable. Drive folder is deleted
-   too when signed in; phone copy always goes. */
+/* Delete a whole lesson locally. Built-in never deletable.
+   A synced Drive folder is deleted only on Push to Drive. */
 M.deleteLesson=async function deleteLesson(l){
   if(!l||l.bundled)return;
   if(M.stopYouTubeEditor)M.stopYouTubeEditor();
@@ -57,7 +77,12 @@ M.deleteLesson=async function deleteLesson(l){
   if(i>=0)M.tLessons.splice(i,1);
   if(M.current===l)M.current=null;
   if(M.picked>=M.tLessons.length)M.picked=Math.max(0,M.tLessons.length-1);
-  if(l.id&&M.token){try{await M.api("files/"+l.id,{method:"DELETE"})}catch(e){}}
+  if(l.id&&M.pendingLessonDeletes){
+    var pending=M.pendingLessonDeletes();
+    if(!pending.some(function(p){return p.id===l.id}))
+      pending.push({id:l.id,name:l.name});
+    M.setPendingLessonDeletes(pending);
+  }
   await M.saveLocal();
   M.$("teacherView").classList.remove("hidden");
   M.$("studentView").classList.add("hidden");
@@ -99,11 +124,8 @@ M.createLesson=async function createLesson(){
     :M.newLessonType==="full"
     ?{name:name,type:"full",lines:[]}
     :{name:name,lines:[]};
-  if(M.token){
-    try{if(!M.rootId)await M.loadDriveLessons();
-      var f=await M.createFolder(name,M.rootId);lesson.id=f.id;
-    }catch(e){/* keep it on this phone for the session */}
-  }
+  /* local only: no Drive folder until Push to Drive */
+  lesson.unsynced=true;
   M.tLessons.unshift(lesson);M.picked=0;M.saveLocal();
   M.$("newLessonName").value="";M.paintCreate();M.$("newLessonRow").hidden=true;
   M.$("newLessonBtn").setAttribute("aria-expanded","false");

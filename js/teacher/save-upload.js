@@ -1,6 +1,6 @@
-/* Teacher: trim/encode WAV, upload/save line to Drive. */
+/* Teacher: trim/encode WAV. Save is local only; Push to Drive uploads. */
 (function(M){
-/* save: trim, encode WAV, upload to Drive when signed in */
+/* save: trim, encode WAV, keep on this phone (never auto-push) */
 M.wavBlob=function wavBlob(buf){
   var d=buf.getChannelData(0),b=new ArrayBuffer(44+d.length*2),v=new DataView(b);
   function ws(o,s){for(var i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))}
@@ -57,11 +57,12 @@ M.uploadLine=async function uploadLine(lesson,file,name){
   return await r.json();
 }
 
-/* Save to Drive anytime: a lesson saved locally first (phone /
-   not-saved lines, incl. recorded before sign-in) can be pushed
-   to Drive whenever she is signed in. */
+/* Local-first: Save always stays on this phone. Only an explicit
+   Push to Drive writes to Drive (incl. pending deletes/reorder). */
 M.lessonNeedsDrive=function lessonNeedsDrive(l){
-  if(!l||l.bundled)return false;
+  if(!l)return false;
+  if(l.unsynced||(l.pendingDeletes&&l.pendingDeletes.length))return true;
+  if(l.bundled)return false;
   if(l.type==="youtube")return !!(l.youtubeId&&l.lines.length&&
     (!l.ytFileId||l.lines.some(function(x){return !x.ytDrive})));
   if(l.type==="full")return !!(l.lines.length&&
@@ -72,10 +73,15 @@ M.lessonNeedsDrive=function lessonNeedsDrive(l){
 M.savingToDrive=false;
 M.saveLessonToDrive=async function saveLessonToDrive(l){
   if(!l||M.savingToDrive)return false;
-  if(!M.token){M.show("tSigninScreen");M.signinMsg("Sign in to save to Drive.");return false}
+  if(!M.token){M.show("tSigninScreen");M.signinMsg("Sign in to push to Drive.");return false}
   M.savingToDrive=true;
   try{
     await M.saveLocal(); /* local first, then push */
+    if(l.pendingDeletes&&l.pendingDeletes.length){
+      for(var d=0;d<l.pendingDeletes.length;d++){
+        try{await M.api("files/"+l.pendingDeletes[d],{method:"DELETE"})}catch(e){}}
+      l.pendingDeletes=[];
+    }
     if(l.type==="youtube"){await M.saveYouTubeToDrive(l)}
     else if(l.type==="full"){await M.saveFullToDrive(l)}
     else{
@@ -94,11 +100,14 @@ M.saveLessonToDrive=async function saveLessonToDrive(l){
       }
       if(M.renumberFiles)await M.renumberFiles(l);
     }
+    l.unsynced=false;
+    l.lines.forEach(function(x){x.unsynced=false});
     if(M.dirtyLesson===l)M.dirtyLesson=null;
     await M.saveLocal();
     return true;
   }finally{M.savingToDrive=false}
 };
+M.pushLessonToDrive=M.saveLessonToDrive;
 M.$("saveBtn").onclick=async function(){
   if(!M.blob||M.saving)return;
   M.stopPlayback();
@@ -111,14 +120,15 @@ M.$("saveBtn").onclick=async function(){
     var old=M.editIdx==null?null:M.current.lines[M.editIdx];
     var line={caption:caption,size:t.file.size,dur:t.dur,name:name,
       mimeType:"audio/wav",src:URL.createObjectURL(t.file),blob:t.file,peaks:null};
-    if(M.token){
-      var up=await M.uploadLine(M.current,t.file,name);
-      line.id=up.id;if(up.size)line.size=+up.size;
-      if(old&&old.id&&old.id!==up.id){
-        try{await M.api("files/"+old.id,{method:"DELETE"})}catch(e){}}
+    /* local only, even signed in: old Drive file is deleted on Push */
+    line.unsynced=true;
+    if(old&&old.id){
+      M.current.pendingDeletes=M.current.pendingDeletes||[];
+      if(M.current.pendingDeletes.indexOf(old.id)<0)
+        M.current.pendingDeletes.push(old.id);
     }
     if(M.editIdx==null)M.current.lines.push(line);else M.current.lines[M.editIdx]=line;
-    M.current.bundled=false;await M.saveLocal();
+    M.current.bundled=false;M.markUnsynced(M.current);await M.saveLocal();
     M.saving=false;btn.textContent="Save";M.paintRecordButtons();
     M.openTeacherLesson(M.tLessons.indexOf(M.current));
   }catch(e){

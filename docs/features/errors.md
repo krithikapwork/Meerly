@@ -23,11 +23,11 @@ glance and know the one thing to tap next.
 | Mark end before start | "Mark end after the start." | Mark end later |
 | Mic not allowed | "Microphone not allowed." | Allow mic, tap record again |
 | Save failure (record) | "Couldn't save. Try again." | Take is kept; Save again |
-| YouTube Drive save failure | "Saved on this phone. Drive didn't save — tap Save lesson again." | Phone copy safe; retry Save lesson |
+| Push to Drive failure | "Couldn't push to Drive. Try again." | Phone copy safe and still orange; retry Push |
 | Phone storage failure | "Couldn't save on this phone. Keep this page open." + red not-saved icons | Keep page open; free space |
 | Storage 80% / full | "Storage almost full" / "Storage full — recording paused" | Delete lessons; YouTube still allowed |
 | Google sign-in problems | "Couldn't reach Google. Try again." / "Sign-in didn't finish. Try again." / "Couldn't open your Drive. Try again." | Try again; phone lessons unaffected |
-| Save to Drive signed out | "Sign in to save to Drive." | Sign in; order change is kept |
+| Push to Drive signed out | "Sign in to push to Drive." | Sign in; local changes are kept |
 
 ## Rules
 

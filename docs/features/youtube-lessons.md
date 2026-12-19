@@ -79,11 +79,11 @@ and a controllable player — no dead end.
 - Students read the marker file from the folder and play portions
   from the embedded player. A phone-only YouTube lesson never
   appears in student view (except teacher test mode).
-- Save failures are honest: "Saved on this phone. Drive didn't
-  save — tap Save lesson again." / "Couldn't save. Try again."
-  Save lesson is disabled until there is a video and ≥1 line.
-- Teacher reorder/delete of lines rewrites the marker file on
-  **Save to Drive** / delete, as with line-by-line lessons.
+- Save lesson is local only (orange ●), even signed in; explicit
+  **Push to Drive** writes/updates the marker file. Save lesson is
+  disabled until there is a video and ≥1 line.
+- Teacher reorder/delete of lines is local and unsynced until
+  **Push to Drive** rewrites the marker file.
 
 ## Acceptance checks
 

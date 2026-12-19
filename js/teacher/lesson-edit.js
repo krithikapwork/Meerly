@@ -87,7 +87,7 @@ window.__teacherEditLine=function(idx){
   if(M.current&&M.current.type==="full"){M.openFullEditor(M.current);return}
   M.toTeacherView();M.editLine(idx)};
 /* a line's file name carries its number: 001, 002, … with its words
-   and extension kept. Save to Drive renames the files to match the
+   and extension kept. Push to Drive renames the files to match the
    order in the app. */
 M.lineFileName=function lineFileName(line,i){
   var m=(line.name||"").match(/(\.[^.]+)$/);
@@ -114,10 +114,10 @@ M.paintSaveOrder=function paintSaveOrder(){
   var needs=M.current&&M.lessonNeedsDrive&&M.lessonNeedsDrive(M.current);
   btn.classList.toggle("hidden",!((M.dirtyLesson&&M.dirtyLesson===M.current)||needs));
   btn.disabled=M.savingOrder;
-  if(!M.savingOrder)btn.textContent="Save to Drive";
+  if(!M.savingOrder)btn.textContent="Push to Drive";
 }
 /* moving lines only reorders them in the app. Nothing is written
-   to Drive until she taps Save to Drive. */
+   to Drive until she taps Push to Drive. */
 window.__teacherReorder=function(ordered){
   if(!M.current)return;
   var lesson=M.current,used=[];
@@ -135,6 +135,7 @@ window.__teacherReorder=function(ordered){
   lesson.lines.forEach(function(l){if(used.indexOf(l)<0)next.push(l)});
   lesson.lines=next;
   lesson.lines.forEach(function(l,i){l.num=i+1});
+  M.markUnsynced(lesson);
   M.dirtyLesson=lesson;M.saveLocal();
   M.paintSaveOrder();
 };
@@ -142,17 +143,19 @@ M.$("saveOrderBtn").onclick=async function(){
   if((!M.dirtyLesson&&!(M.current&&M.lessonNeedsDrive&&M.lessonNeedsDrive(M.current)))||M.savingOrder)return;
   if(!M.token){
     M.toTeacherView();M.show("tSigninScreen");
-    M.signinMsg("Sign in to save to Drive.");
+    M.signinMsg("Sign in to push to Drive.");
     return;
   }
   var btn=M.$("saveOrderBtn");
-  M.savingOrder=true;btn.disabled=true;btn.textContent="Saving…";
+  M.savingOrder=true;btn.disabled=true;btn.textContent="Pushing…";
   try{
     var target=M.dirtyLesson||M.current;
     if(M.lessonNeedsDrive&&M.lessonNeedsDrive(target))await M.saveLessonToDrive(target);
     else if(target.type==="youtube")await M.saveYouTubeToDrive(target);
     else if(target.type==="full")await M.saveFullToDrive(target);
     else await M.renumberFiles(target);
+    target.unsynced=false;
+    target.lines.forEach(function(x){x.unsynced=false});
     M.dirtyLesson=null;M.saveLocal();
   }catch(e){
     /* still unsaved — the button stays for another tap */
@@ -167,16 +170,20 @@ window.__teacherDeleteLine=async function(idx){
   if(M.current.type==="youtube"||M.current.type==="full"){
     M.current.lines.splice(idx,1);
     M.current.lines.forEach(function(l,i){l.num=i+1});
-    if(M.token){try{
-      if(M.current.type==="full")await M.saveFullToDrive(M.current);
-      else await M.saveYouTubeToDrive(M.current)}catch(e){}}
+    M.current.lines.forEach(function(x){
+      x.ytDrive=false;x.fsDrive=false;x.unsynced=true});
+    M.markUnsynced(M.current);M.dirtyLesson=M.current;
     await M.saveLocal();M.deletingLine=false;
     M.openTeacherLesson(M.tLessons.indexOf(M.current));return;
   }
-  if(M.token&&line&&line.id){
-    try{await M.api("files/"+line.id,{method:"DELETE"})}catch(e){}}
+  if(line&&line.id){
+    M.current.pendingDeletes=M.current.pendingDeletes||[];
+    if(M.current.pendingDeletes.indexOf(line.id)<0)
+      M.current.pendingDeletes.push(line.id);
+  }
   M.current.lines.splice(idx,1);
   M.current.lines.forEach(function(l,i){l.num=i+1});
+  M.markUnsynced(M.current);
   M.dirtyLesson=M.current;await M.saveLocal();
   M.deletingLine=false;
   M.openTeacherLesson(M.tLessons.indexOf(M.current));

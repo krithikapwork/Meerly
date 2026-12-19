@@ -26,11 +26,17 @@ use Meerly with their own Drive folder.
 - On sign-in the app finds or creates a **"Meerly Lessons"** folder
   in her Drive; each subfolder is a lesson. Local-only lessons are
   kept alongside Drive lessons (matched by name, case-insensitive).
-- Creating a lesson while signed in creates its Drive folder.
-  Saving a line uploads `001 - caption.wav`; saving a YouTube
-  lesson writes/updates `000 - youtube.txt`; reordering renames
-  files only on **Save to Drive**; deleting a lesson/line deletes
-  the Drive folder/file when signed in.
+- **Local-first (Dec 19, 2026):** creating a lesson, saving a
+  line / YouTube lesson / full-song lesson, editing, reordering
+  and deleting all save **locally only** — never auto-push, even
+  signed in. Play/cut/edit on the phone (orange ●), then explicit
+  **Push to Drive** creates the folder, uploads `001 - caption.wav`
+  / `000 - youtube.txt` / full-song original+markers, renames on
+  reorder, and applies pending line/lesson deletes. Icons become
+  ✓ after push; any later edit/reorder/delete returns to orange
+  until the next push. Unsynced local lessons win over the Drive
+  copy on reload/sign-in, and locally deleted lessons stay deleted
+  (tombstone row with Push to Drive) until pushed.
 - Until a client ID is configured, teacher sign-in shows
   "Google sign-in isn't connected yet." and a temporary **Continue**
   opens the teacher pages with phone-only storage. Once configured,
@@ -83,22 +89,21 @@ Meerly Lessons/
 
 - "Couldn't reach Google. Try again." / "Sign-in didn't finish.
   Try again." / "Couldn't open your Drive. Try again."
-- "Sign in to save to Drive." when saving order signed-out.
+- "Sign in to push to Drive." when saving order signed-out.
 - Upload/save failures keep the phone copy and say so (see
   [youtube lessons](youtube-lessons.md)).
 
 ## Acceptance checks
 
 - Teacher link → Sign in with Google → allow
-  Drive → record/save a line → it lands in "Meerly Lessons" in
-  Drive → student view (folder connected) shows it; student view
+  Drive → record/save a line (orange, phone only) → Push to Drive → it lands in "Meerly Lessons" in Drive → student view (folder connected) shows it; student view
   without the folder still shows built-in only.
 - If sign-in fails, first check the Drive API is enabled in the
   Google Cloud project (confirmed enabled Dec 19, 2026).
 
 ## Sharing and student connect (implemented Dec 19, 2026)
 - Teacher shares the top-level **Meerly Lessons** folder: Anyone with the link → Viewer. Students paste that folder link (gear or Connect Drive) or open a student link carrying `?folder=<id>` to auto-connect. API-key reads only work for anyone-with-link folders; an unshared folder reads as "Can't read this folder" + Retry on home (sharing guidance only inside Drive folder settings, which also shows the real folder name and lessons-found count).
-- Save to Drive anytime: any teacher lesson with phone/not-saved (orange/red) lines, or a phone-only YouTube lesson, shows **Save to Drive** whenever signed in (lessons list and lesson page). Lessons save locally first, then push; icons become ✓ and the student view then shows the lesson. Includes lessons recorded before sign-in.
+- Push to Drive: any unsynced teacher lesson (orange) shows **Push to Drive** (lessons list and lesson page; disabled signed-out on the list, sign-in prompt from the lesson page). Save itself never writes to Drive. After push, icons become ✓ and student view shows the lesson.
 
 ## Teacher sign-in persistence (Dec 19, 2026)
 - Google access tokens live ~1 hour. The teacher page caches the

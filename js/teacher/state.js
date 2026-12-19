@@ -47,14 +47,22 @@ M.usedBytes=function usedBytes(){return M.tLessons.reduce(function(s,l){
 M.fmtGB=function fmtGB(b){if(b<1e7)return (b/1e6).toFixed(1).replace(/\.0$/,"")+" MB";var g=b/1e9;return g.toFixed(g<0.1?2:1).replace(/\.0+$/,"")+" GB"}
 /* tiny saved/pushed indicator: lock built-in, check drive,
    orange dot phone only, red dot not saved */
+M.markUnsynced=function markUnsynced(l){
+  if(!l)return;
+  if(l.bundled&&!l.lines.some(function(x){return !x.bundled}))return;
+  l.unsynced=true;
+  l.lines.forEach(function(x){if(!x.bundled)x.unsynced=true});
+};
 M.lineState=function lineState(x){
   if(x.bundled)return"built-in";
+  if(x.unsynced)return"phone";
   if(x.id||x.ytDrive||x.fsDrive)return"drive";
   if(x.unsaved||M.localSaved===false)return"not-saved";
   return"phone"};
 M.lessonState=function lessonState(l){
   var s=l.lines.map(M.lineState);
   if(s.indexOf("not-saved")>=0)return"not-saved";
+  if(l.unsynced||(l.pendingDeletes&&l.pendingDeletes.length))return"phone";
   if(s.indexOf("phone")>=0)return"phone";
   if(s.length&&s.every(function(x){return x==="built-in"}))return"built-in";
   if(!l.lines.length)return l.id?"drive":"phone";
@@ -66,7 +74,7 @@ M.stateIcon=function stateIcon(s){
 M.legendHTML='<p class="state-legend">\uD83D\uDD12 built-in \u00B7 <span class="state-drive">\u2713</span> drive \u00B7 <span class="state-phone">\u25CF</span> phone \u00B7 <span class="state-not-saved">\u25CF</span> not saved</p>';
 M.driveStatus=function driveStatus(){
   if(!M.CFG.GOOGLE_CLIENT_ID)return"Drive isn't connected yet";
-  if(!M.token)return"Not signed in to Drive \u2014 new lessons stay on this phone";
+  if(!M.token)return"Not signed in to Drive \u2014 lessons stay on this phone until you push";
   return"Connected to Drive"};
 M.signinMsg=function signinMsg(t){M.$("tSigninMsgText").textContent=t;
   M.$("tSigninMsg").classList.toggle("hidden",!t)}
