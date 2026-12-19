@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Meerly Teacher">
 <link rel="manifest" href="manifest-teacher.webmanifest">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon-teacher.png">
-<link rel="icon" id="favicon">
+<link rel="icon" href="assets/icon-teacher-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
@@ -26,7 +26,7 @@
      pages; the student link ships these alone, with no teacher code. -->
 <div id="studentView" class="screen hidden">
   <!-- 1 · First launch -->
-  <section class="screen" id="firstScreen">
+  <section class="screen hidden" id="firstScreen">
     <div class="err-top-row">
       <button class="home-btn" id="firstHome" type="button" aria-label="Home — Lessons" title="Home — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button>
       <div class="brand-line"><span class="eyebrow" id="brandEyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
@@ -73,7 +73,7 @@
   </section>
 
   <!-- 2 · Lessons (+ E1 offline) -->
-  <section class="screen hidden" id="lessonsScreen">
+  <section class="screen" id="lessonsScreen">
     <div class="lessons-head">
       <div class="home-brand">
         <div class="medallion-wrap home-medallion"><div class="setup-lotus"><img class="mirabai-img" alt="Mirabai playing the veena, in a Kangra miniature painting"></div></div>
@@ -202,6 +202,7 @@
         <span class="teacher-pill">Teacher</span>
       </div>
       <div class="medallion-wrap"><div class="setup-lotus"><img class="mirabai-img" alt="Mirabai playing the veena, in a Kangra miniature painting"></div></div>
+      <div class="brand-line signin-brand"><span class="eyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
       <h2 class="signin-title">Teacher</h2>
       <div class="err-banner signin-msg hidden" id="tSigninMsg" role="status">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.1"/></svg>
@@ -327,6 +328,7 @@
 <script src="js/teacher-practice/playback.js"></script>
 <script src="js/teacher-practice/navigation-settings.js"></script>
 <script src="js/teacher/state.js"></script>
+<script src="js/teacher/local-store.js"></script>
 <script src="js/teacher/view-switch.js"></script>
 <script src="js/teacher/sign-in-drive.js"></script>
 <script src="js/teacher/lessons.js"></script>

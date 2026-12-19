@@ -20,7 +20,7 @@ M.connect=async function connect(link){
   M.$("connectBtn").textContent="Connecting…";
   M.$("changeFolderBtn").disabled=true;M.$("folderRetryBtn").disabled=true;
   try{
-  if(!M.folderId(link)||!M.CFG.DRIVE_API_KEY){M.show("folderErrorScreen");return}
+  if(!M.folderId(link)||!M.CFG.DRIVE_API_KEY){var et=document.querySelector("#folderErrorScreen .err-title");if(et)et.innerHTML=M.CFG.DRIVE_API_KEY?"Can't open<br>this folder":"Drive isn't<br>connected yet";M.show("folderErrorScreen");return}
   try{
     try{localStorage.meerlyFolder=link}catch(e){}
     var top=await M.driveList(M.folderId(link)),

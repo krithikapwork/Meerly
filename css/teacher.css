@@ -546,3 +546,9 @@ button:disabled{cursor:not-allowed}
 .ctl-btn:disabled,.playback-btn:disabled,.line-retry-btn:disabled{opacity:.5;box-shadow:none}
 .rec-orb:disabled{opacity:.5;animation:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Bug fix: Teacher button must not cover the tagline */
+.lessons-head .home-brand{flex:1;min-width:0}
+.lessons-head .tagline{white-space:normal}
+.lessons-head-right{flex:none}
+.signin-brand{align-items:center;margin-top:10px}

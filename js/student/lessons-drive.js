@@ -17,7 +17,7 @@ M.byNum=function byNum(a,b){return a.num-b.num}
 M.connect=async function connect(link,origin){
   M.lastLink=link;
   if(origin){M.errOrigin=origin;M.setBackLabel("errBack",M.errOrigin)}
-  if(!M.folderId(link)||!M.CFG.DRIVE_API_KEY){M.show("folderErrorScreen");return}
+  if(!M.folderId(link)||!M.CFG.DRIVE_API_KEY){var et=document.querySelector("#folderErrorScreen .err-title");if(et)et.innerHTML=M.CFG.DRIVE_API_KEY?"Can't open<br>this folder":"Drive isn't<br>connected yet";M.show("folderErrorScreen");return}
   M.connecting=true;M.refreshButtons();
   try{
     try{localStorage.meerlyFolder=link}catch(e){}

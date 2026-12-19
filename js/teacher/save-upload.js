@@ -49,7 +49,7 @@ M.$("saveBtn").onclick=async function(){
     var name=String(num).padStart(3,"0")+(caption?" - "+caption:"")+".wav";
     var old=M.editIdx==null?null:M.current.lines[M.editIdx];
     var line={caption:caption,size:t.file.size,dur:t.dur,name:name,
-      mimeType:"audio/wav",src:URL.createObjectURL(t.file),peaks:null};
+      mimeType:"audio/wav",src:URL.createObjectURL(t.file),blob:t.file,peaks:null};
     if(M.token){
       var up=await M.uploadLine(M.current,t.file,name);
       line.id=up.id;if(up.size)line.size=+up.size;
@@ -57,7 +57,7 @@ M.$("saveBtn").onclick=async function(){
         try{await M.api("files/"+old.id,{method:"DELETE"})}catch(e){}}
     }
     if(M.editIdx==null)M.current.lines.push(line);else M.current.lines[M.editIdx]=line;
-    M.current.bundled=false;
+    M.current.bundled=false;await M.saveLocal();
     M.saving=false;btn.textContent="Save";M.paintRecordButtons();
     M.openTeacherLesson(M.tLessons.indexOf(M.current));
   }catch(e){

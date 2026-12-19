@@ -27,7 +27,7 @@ M.createLesson=async function createLesson(){
       var f=await M.createFolder(name,M.rootId);lesson.id=f.id;
     }catch(e){/* keep it on this phone for the session */}
   }
-  M.tLessons.unshift(lesson);M.picked=0;
+  M.tLessons.unshift(lesson);M.picked=0;M.saveLocal();
   M.$("newLessonName").value="";M.paintCreate();M.$("newLessonRow").hidden=true;
   M.$("newLessonBtn").setAttribute("aria-expanded","false");
   M.openTeacherLesson(0);

@@ -36,7 +36,8 @@ M.loadDriveLessons=async function loadDriveLessons(){
   }
   if(!loaded.some(function(l){return l.name.toLowerCase()===window.MEERLY_BUNDLED.name.toLowerCase()}))
     loaded.unshift(M.bundledLesson());
-  M.tLessons=loaded;M.picked=0;
+  var localOnly=M.tLessons.filter(function(l){return !l.id&&!l.bundled&&!loaded.some(function(d){return d.name.toLowerCase()===l.name.toLowerCase()})});
+  M.tLessons=loaded.concat(localOnly);M.picked=0;M.saveLocal();
 }
 M.signingIn=false;
 M.paintSignin=function paintSignin(){M.$("googleSigninBtn").disabled=M.signingIn}
@@ -65,6 +66,6 @@ M.$("googleSigninBtn").onclick=function(){
    recording then stays on this phone for the session. Once a client
    ID is set, sign-in is the only way in. */
 if(!M.CFG.GOOGLE_CLIENT_ID)M.$("tContinueBtn").classList.remove("hidden");
-M.$("tContinueBtn").onclick=function(){M.entered=true;M.renderTeacherLessons()};
+M.$("tContinueBtn").onclick=async function(){await M.loadLocal();M.entered=true;M.renderTeacherLessons()};
 
 })(window.MeerlyTeacher);
