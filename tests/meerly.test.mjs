@@ -612,7 +612,7 @@ test("iPhone home-screen safe-area top inset", () => {
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
   assert.match(read("index.html"), /styles\.css\?v=35/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=24/, "teacher stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=25/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -1282,7 +1282,7 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=24/, "cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=25/, "cache-bust");
   assert.match(read("sw.js"), /meerly-v35/, "SW bump");
 });
 
