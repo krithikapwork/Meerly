@@ -2,7 +2,7 @@
    Also drops any URL fragment and paints the Mirabai image. */
 if(location.hash){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
 document.querySelectorAll("img.mirabai-img").forEach(function(im){im.src=window.MEERLY_MIRABAI});
-var fav=document.getElementById("favicon");if(fav)fav.href=window.MEERLY_MIRABAI;
+if("serviceWorker" in navigator){try{navigator.serviceWorker.register("sw.js")}catch(e){}}
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){
   return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 var CHEV='<span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>';

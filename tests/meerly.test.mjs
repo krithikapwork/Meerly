@@ -293,3 +293,80 @@ test("Mirabai medallion + Meerly + tagline always on home screens", () => {
   assert.match(read("assets/mirabai.js"), /assets\/mirabai\.webp/);
   assert.ok(exists("assets/mirabai.webp"), "assets/mirabai.webp must exist");
 });
+
+test("teacher header cannot cover tagline; sign-in has Meerly + tagline", () => {
+  const css = read("css/teacher.css");
+  assert.match(css, /\.lessons-head \.home-brand\{flex:1;min-width:0\}/);
+  assert.match(css, /\.lessons-head \.tagline\{white-space:normal\}/);
+  assert.match(css, /\.lessons-head-right\{flex:none\}/);
+  const signin = read(TEACHER_HTML).split('id="tSigninScreen"')[1].split("</section>")[0];
+  assert.match(signin, />Meerly</);
+  assert.match(signin, /More than just practice/);
+});
+
+test("teacher lessons persist locally (IndexedDB) across reload", () => {
+  const store = read("js/teacher/local-store.js");
+  assert.match(store, /indexedDB\.open\("meerly-teacher"/);
+  assert.match(store, /M\.saveLocal=/);
+  assert.match(store, /M\.loadLocal=/);
+  assert.match(store, /blob:/, "audio blobs stored, not blob URLs");
+  assert.match(store, /Couldn't save on this phone/, "warns if save fails");
+  assert.ok(read(TEACHER_HTML).includes('src="js/teacher/local-store.js"'));
+  for (const rel of ["js/teacher/lessons.js","js/teacher/save-upload.js","js/teacher/lesson-edit.js"]) {
+    assert.match(read(rel), /saveLocal\(\)/, `${rel} must persist changes`);
+  }
+  assert.match(read("js/teacher/sign-in-drive.js"), /localOnly/, "Drive load keeps local-only lessons");
+});
+
+test("service worker caches shell + bundled lesson, both pages register", () => {
+  const sw = read("sw.js");
+  assert.match(sw, /var CACHE="meerly-v\d+"/, "versioned cache");
+  for (const u of ["index.html", TEACHER_HTML, "assets/lessons/hare-rama/line-1.mp3",
+                   "assets/lessons/hare-rama/line-2.mp3", "assets/mirabai.webp",
+                   "js/teacher/local-store.js"]) {
+    assert.ok(sw.includes(`"${u}"`), `sw precache missing ${u}`);
+    assert.ok(exists(u), `precached file missing in repo: ${u}`);
+  }
+  assert.match(sw, /caches\.delete/, "old caches dropped on activate");
+  assert.match(read("js/shared/helpers.js"), /serviceWorker\.register\("sw\.js"\)/);
+});
+
+test("storage meter counts bundled + local recordings, shows MB when small", () => {
+  const state = read("js/teacher/state.js");
+  assert.doesNotMatch(state, /x\.bundled\?0:/, "bundled lines must count");
+  assert.match(state, /" MB"/);
+  const lesson = JSON.parse(JSON.stringify(
+    (() => { const s={window:{}}; vm.runInNewContext(read("assets/bundled-lesson.js"),s);
+             return s.window.MEERLY_BUNDLED; })()));
+  assert.ok(lesson.lines.every(l => l.size > 0), "bundled lines carry sizes");
+});
+
+test("speed and mode persist across reload on both pages", () => {
+  for (const rel of ["js/student/controls-settings.js",
+                     "js/teacher-practice/navigation-settings.js"]) {
+    const t = read(rel);
+    assert.match(t, /localStorage\.meerlyMode=/, rel);
+    assert.match(t, /localStorage\.meerlySpeed=/, rel);
+    assert.match(t, /savedSpeed>=0\.25&&savedSpeed<=2/, rel);
+  }
+});
+
+test("static favicon and no first-launch flash", () => {
+  assert.match(read("index.html"), /rel="icon" href="assets\/icon-192\.png"/);
+  assert.match(read(TEACHER_HTML), /rel="icon" href="assets\/icon-teacher-192\.png"/);
+  assert.doesNotMatch(read("js/shared/helpers.js"), /getElementById\("favicon"\)/);
+  for (const rel of ["index.html", TEACHER_HTML]) {
+    const html = read(rel);
+    assert.match(html, /class="screen hidden" id="firstScreen"/, rel);
+    assert.match(html, /class="screen" id="lessonsScreen"/, rel);
+  }
+});
+
+test("Drive dead end is honest when no API key is configured", () => {
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    assert.match(read(rel), /Drive isn't/, rel);
+  }
+  assert.match(read("js/teacher/sign-in-drive.js"),
+    /Google sign-in isn't connected yet/);
+});

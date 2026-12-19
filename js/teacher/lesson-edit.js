@@ -14,6 +14,8 @@ M.paintStorage=function paintStorage(){
     M.$("tStorageBannerText").textContent="Storage full — recording paused";}
   else if(pct>=80){banner.className="state-banner warn";
     M.$("tStorageBannerText").textContent="Storage almost full";}
+  else if(M.localWarn){banner.className="state-banner warn";
+    M.$("tStorageBannerText").textContent=M.localWarn;}
   else banner.className="state-banner warn hidden";
   M.$("recordNextBtn").disabled=pct>=100;
 }
@@ -117,7 +119,7 @@ window.__teacherReorder=function(ordered){
   lesson.lines.forEach(function(l){if(used.indexOf(l)<0)next.push(l)});
   lesson.lines=next;
   lesson.lines.forEach(function(l,i){l.num=i+1});
-  M.dirtyLesson=lesson;
+  M.dirtyLesson=lesson;M.saveLocal();
   M.paintSaveOrder();
 };
 M.$("saveOrderBtn").onclick=async function(){
@@ -131,7 +133,7 @@ M.$("saveOrderBtn").onclick=async function(){
   M.savingOrder=true;btn.disabled=true;btn.textContent="Saving…";
   try{
     await M.renumberFiles(M.dirtyLesson);
-    M.dirtyLesson=null;
+    M.dirtyLesson=null;M.saveLocal();
   }catch(e){
     /* still unsaved — the button stays for another tap */
   }
@@ -146,7 +148,7 @@ window.__teacherDeleteLine=async function(idx){
     try{await M.api("files/"+line.id,{method:"DELETE"})}catch(e){}}
   M.current.lines.splice(idx,1);
   M.current.lines.forEach(function(l,i){l.num=i+1});
-  M.dirtyLesson=M.current;
+  M.dirtyLesson=M.current;await M.saveLocal();
   M.deletingLine=false;
   M.openTeacherLesson(M.tLessons.indexOf(M.current));
 };

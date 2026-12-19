@@ -35,13 +35,20 @@ M.$("modeList").addEventListener("click",function(e){
   var b=e.target.closest(".mode");if(!b)return;
   document.querySelectorAll("#modeList .mode").forEach(function(m){
     m.setAttribute("aria-checked",String(m===b))});
+  try{localStorage.meerlyMode=b.dataset.mode}catch(e){}
 });
+try{
+  var savedMode=localStorage.meerlyMode,savedSpeed=parseFloat(localStorage.meerlySpeed);
+  if(savedMode)document.querySelectorAll("#modeList .mode").forEach(function(m){
+    m.setAttribute("aria-checked",String(m.dataset.mode===savedMode))});
+  if(savedSpeed>=0.25&&savedSpeed<=2)M.$("speed").value=savedSpeed;
+}catch(e){}
 M.paintSpeed=function paintSpeed(){
   var v=+M.$("speed").value;
   M.$("speedValue").textContent=String(parseFloat(v.toFixed(2)));
   M.$("speed").style.setProperty("--fill",((v-.25)/1.75*100)+"%");
 }
-M.$("speed").oninput=function(){M.paintSpeed();
+M.$("speed").oninput=function(){M.paintSpeed();try{localStorage.meerlySpeed=M.$("speed").value}catch(e){};
   if(M.playing&&M.curMedia)M.curMedia.playbackRate=+M.$("speed").value};
 M.paintSpeed();
 })(window.MeerlyStudent);
