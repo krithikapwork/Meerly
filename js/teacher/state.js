@@ -64,7 +64,7 @@ M.stateIcon=function stateIcon(s){
   return '<span class="state-icon state-'+s+'" title="'+m[1]+'" aria-label="'+m[1]+'">'+m[0]+'</span>'};
 M.legendHTML='<p class="state-legend">\uD83D\uDD12 built-in \u00B7 <span class="state-drive">\u2713</span> drive \u00B7 <span class="state-phone">\u25CF</span> phone \u00B7 <span class="state-not-saved">\u25CF</span> not saved</p>';
 M.driveStatus=function driveStatus(){
-  if(!M.CFG.GOOGLE_CLIENT_ID)return"Drive isn't connected yet \u2014 new lessons stay on this phone, students can't see them";
+  if(!M.CFG.GOOGLE_CLIENT_ID)return"Drive isn't connected yet";
   if(!M.token)return"Not signed in to Drive \u2014 new lessons stay on this phone";
   return"Connected to Drive"};
 M.signinMsg=function signinMsg(t){M.$("tSigninMsgText").textContent=t;
