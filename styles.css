@@ -427,3 +427,23 @@ body{overflow-x:hidden}
 .folder-detail:empty{display:none}
 .drive-actions .change-btn{min-height:44px;padding:8px 22px;width:auto}
 .drive-actions .change-btn:disabled{opacity:.45}
+
+.build-stamp{margin:auto 0 0;padding-top:14px;text-align:center;font-size:11px;color:var(--muted,#8a7a5f);opacity:.75}
+
+/* Layout Dec 19: many lines visible, minimal chrome.
+   Expand is a small icon over the player's top corner, no
+   separate button row; legend removed; view switch pinned
+   at the top; version tiny bottom. */
+.yt-box{position:relative;margin:6px 0 2px}
+.yt-expand-btn{position:absolute;top:8px;right:8px;z-index:6;
+  width:38px;height:38px;min-height:38px;margin:0;padding:0;
+  border-radius:50%;font-size:17px;line-height:1;
+  background:rgba(28,13,16,.55);color:#fff8ea;border:none}
+#practiceScreen .yt-host{max-height:30dvh;margin:0 auto}
+#practiceScreen .lines{flex:1 1 auto;min-height:36dvh}
+#practiceScreen .app-title{font-size:26px}
+#practiceScreen .select-row{margin:2px 0 4px}
+#practiceScreen .bottom-bar{margin-top:4px;padding-top:4px}
+.body{padding-top:10px;padding-bottom:12px}
+.state-legend{display:none!important}
+.build-stamp{padding-top:6px}

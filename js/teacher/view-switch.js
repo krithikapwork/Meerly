@@ -22,6 +22,7 @@ window.__toTeacher=M.toTeacher;
 M.$("studentViewBtn").onclick=M.toStudent;
 M.$("tSigninStudentBtn").onclick=M.toStudent;
 M.$("practiceStudentBtn").onclick=M.toStudent;
+typeof document!=="undefined"&&document.querySelectorAll(".to-student-top").forEach(function(b){b.onclick=M.toStudent});
 /* back from record/edit returns to the lesson itself, not all
    lessons — disabled while recording, so a take is never thrown
    away by a stray tap (Pause/Stop first) */

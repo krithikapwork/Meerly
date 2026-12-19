@@ -28,7 +28,7 @@ practise those portions from the embedded player.
   to the last split." and a tap before it says "That is before
   the last split." — neither makes a line. **Undo last split**
   appears once a split is made and removes just that line.
-  Saving after tap-to-split closes the final partial line to the
+  Saving after tap-to-split closes the final partial line closes where she stopped listening on Save
   end of the video. **Mark start** / **Mark end**
   (disabled until the player is ready; Mark end also needs a start),
   a pending line note ("Line N starts at 0:42 — tap Mark end"),

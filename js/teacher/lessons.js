@@ -135,7 +135,7 @@ M.showUndo=function(label,restore){
   undoTimer=setTimeout(function(){
     toast.classList.add("hidden");undoRestore=null},8000);
 };
-M.$("undoToastBtn").onclick=async function(){
+if(M.$("undoToastBtn"))M.$("undoToastBtn").onclick=async function(){
   var restore=undoRestore;undoRestore=null;
   clearTimeout(undoTimer);
   M.$("undoToast").classList.add("hidden");

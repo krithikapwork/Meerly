@@ -178,7 +178,9 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     function paint() {
       var on = box.classList.contains("yt-expanded") ||
         document.fullscreenElement === box;
-      btn.textContent = on ? "⛶ Smaller" : "⛶ Expand";
+      btn.textContent = "⛶";
+      btn.setAttribute("aria-label", on ? "Smaller video" : "Expand video");
+      btn.title = on ? "Smaller" : "Expand";
       btn.setAttribute("aria-expanded", String(on));
     }
     document.addEventListener("fullscreenchange", paint);

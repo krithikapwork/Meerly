@@ -1,6 +1,7 @@
 /* Shared helpers: escaping, icons, waveform bars, durations.
    Also drops any URL fragment and paints the Mirabai image. */
 if(location.hash){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
+document.querySelectorAll("[data-build-stamp]").forEach(function(el){el.textContent=window.MEERLY_BUILD||""});
 document.querySelectorAll("img.mirabai-img").forEach(function(im){im.src=window.MEERLY_MIRABAI});
 if("serviceWorker" in navigator){try{navigator.serviceWorker.register("sw.js")}catch(e){}}
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){
