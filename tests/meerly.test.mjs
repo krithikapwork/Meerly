@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v22/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v23/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -490,7 +490,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v22/);
+  assert.match(sw, /meerly-v23/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -505,7 +505,7 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=22/, "stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=23/, "stylesheet cache-bust");
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=18/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
@@ -1162,7 +1162,7 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=18/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v22/, "SW bump");
+  assert.match(read("sw.js"), /meerly-v23/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1820,8 +1820,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=22$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=22/, "student css versioned");
+    assert.match(m[1], /\?v=23$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=23/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -1855,4 +1855,18 @@ test("student settings show full Drive link; both real lessons collect", async (
   assert.equal(found[1].type, "youtube");
   assert.equal(found[1].lines.length, 2);
   assert.equal(M.studentLessons(found).length, 2);
+});
+
+test("youtube app Play seeks to first selected line, not video cursor", () => {
+  const yt = read("js/shared/youtube.js");
+  // Play starts at first selected line (nextSelected(-1) -> playIdx)
+  assert.match(yt, /idx = nextSelected\(-1\)/);
+  // play-then-seek (paused iOS player ignores seek-then-play)
+  assert.match(yt, /player\.playVideo\(\);\s*\n\s*player\.seekTo\(a, true\)/);
+  // corrective re-seek if still outside the segment
+  assert.match(yt, /t < segStart - 0\.75 \|\| t > segEnd \+ 1/);
+  assert.match(yt, /player\.seekTo\(segStart, true\)/);
+  for (const rel of ["js/student/youtube-playback.js",
+                     "js/teacher-practice/youtube-playback.js"])
+    assert.match(read(rel), /M\.ytPlayFrom\(-1\)/, rel + " app Play from first selected");
 });

@@ -302,11 +302,14 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (!ready || !player) { pendingIdx = idx; return }
       try {
         player.setPlaybackRate(YT.snapRate(speed()));
-        player.seekTo(a, true);
+        /* Play first, then seek: a paused/cued iOS player often
+           ignores seekTo, so app Play used to start from the
+           video cursor instead of the first selected line. */
         player.playVideo();
+        player.seekTo(a, true);
       } catch (e) {}
       clearInterval(tickInt);
-      var myGen = gen, startedAt = Date.now();
+      var myGen = gen, startedAt = Date.now(), reseeked = false;
       tickInt = setInterval(function () {
         if (!M.playing || myGen !== gen || !player) return;
         var t = 0;
@@ -325,6 +328,14 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         /* real players seek slowly: stale time from the last
            segment must not finish this one early (that looped
            Line 1 in browser testing) */
+        /* if the first seek was ignored (still outside this
+           segment), seek once more to the segment start */
+        if (!reseeked && Date.now() - startedAt > 700 &&
+            (t < segStart - 0.75 || t > segEnd + 1)) {
+          reseeked = true;
+          try { player.seekTo(segStart, true); player.playVideo() } catch (e) {}
+          return;
+        }
         if (t >= segEnd - 0.05 && t >= segStart &&
             Date.now() - startedAt > Math.max(300, segLen * 600 / speed()))
           finish();
