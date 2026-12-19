@@ -26,6 +26,9 @@ M.renderTeacherLessons=function renderTeacherLessons(){
         M.renderTeacherLessons();
       };
       row.appendChild(sv);
+      var np=document.createElement("span");
+      np.className="not-pushed-note";np.textContent="Not pushed yet";
+      row.appendChild(np);
     }
     if(M.canRename(l)){
       var ren=document.createElement("button");

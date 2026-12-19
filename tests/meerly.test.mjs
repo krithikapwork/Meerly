@@ -1775,3 +1775,39 @@ test("drive reading tolerant: messy folders, bad markers, one broken lesson", as
   assert.match(lessons, /one unreadable lesson must not break the others/);
   assert.match(lessons, /\/folder\/\.test\(f\.mimeType\|\|""\)/);
 });
+
+test("youtube end-to-end: save local orange, push marker, student reads it", async () => {
+  // teacher side: unsynced until pushed, Push visible in the list
+  const lessons = read("js/teacher/lessons.js");
+  assert.match(lessons, /lessonNeedsDrive\(l\)[\s\S]*?Push to Drive/);
+  assert.match(lessons, /Not pushed yet/, "plain not-pushed state in list");
+  const save = read("js/teacher/save-upload.js");
+  assert.match(save, /l\.type==="youtube"\)\{await M\.saveYouTubeToDrive\(l\)\}/,
+    "Push writes the youtube marker");
+  // marker written by Push parses back on the student side
+  const s = { console, setTimeout, navigator: { onLine: true },
+    localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
+  const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [], $: () => null };
+  s.window = { MeerlyStudent: M, addEventListener() {} };
+  vm.runInNewContext(read("js/shared/youtube.js"), s);
+  vm.runInNewContext(read("js/shared/full-song.js"), s);
+  const marker = s.window.MeerlyYouTube.serialize(
+    { youtubeId: "SoeO0lfM2sk",
+      lines: [{ ytStart: 7, ytEnd: 14, caption: "" },
+              { ytStart: 15, ytEnd: 20, caption: "" }] });
+  s.fetch = async () => ({ ok: true, text: async () => marker });
+  vm.runInNewContext(read("js/student/lessons-drive.js"), s);
+  const tree = {
+    root: [{ id: "sud", name: "Sudhamayee", mimeType: "application/vnd.google-apps.folder" }],
+    sud: [{ id: "yt1", name: "000 - youtube.txt", mimeType: "text/plain" }],
+  };
+  M.driveList = async (id) => tree[id] || [];
+  const found = await M.collectLessons(tree.root, 0, { failed: false });
+  assert.equal(found.length, 1, "student sees the pushed youtube lesson");
+  assert.equal(found[0].name, "Sudhamayee");
+  assert.equal(found[0].type, "youtube");
+  assert.equal(JSON.stringify(found[0].lines.map((l) => [l.ytStart, l.ytEnd])),
+    "[[7,14],[15,20]]", "lines play from markers");
+  assert.equal(M.studentLessons(found).length, 1,
+    "Drive youtube lesson survives the student guard");
+});
