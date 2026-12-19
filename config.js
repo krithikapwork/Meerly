@@ -1,4 +1,4 @@
-/* Meerly config. Fill in the Drive API key when it is created
-   (Google Cloud Console > APIs > Drive API > Credentials).
+/* Meerly config. Drive API key (restricted in Google Cloud to
+   the Drive API and https://krithikapwork.github.io/*).
    The key only reads anyone-with-the-link lesson folders. */
-window.MEERLY_CONFIG={DRIVE_API_KEY:"",CACHE_CAP_MB:200};
+window.MEERLY_CONFIG={DRIVE_API_KEY:"AIzaSyCc0CVWeP0kjA2IX_USSakZXLSWn4XQnag",CACHE_CAP_MB:200};
