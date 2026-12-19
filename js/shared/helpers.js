@@ -99,3 +99,16 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
     line.ready=true;done(r.peaks);return true;
   },function(e){bad(e);return false});
 };
+
+/* No network call may hang the UI: Drive reads time out in 10s
+   and surface as the plain couldn't-connect state with Retry. */
+window.MeerlyFetchTimeout=function(url,opts,ms){
+  opts=opts||{};
+  if(window.AbortController){
+    var c=new AbortController();opts.signal=c.signal;
+    var t=setTimeout(function(){c.abort()},ms||10000);
+    return fetch(url,opts).then(function(r){clearTimeout(t);return r},
+      function(e){clearTimeout(t);throw e});
+  }
+  return fetch(url,opts);
+};

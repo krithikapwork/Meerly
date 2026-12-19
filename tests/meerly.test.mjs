@@ -556,7 +556,7 @@ test("student lessons always latest, no cached list fallback", () => {
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     const t = read(rel);
-    assert.match(t, /fetch\(u,\{cache:"no-store"\}\)/, rel + " Drive fetch no-store");
+    assert.match(t, /MeerlyFetchTimeout\(u,\{cache:"no-store"\},10000\)/, rel + " Drive fetch no-store");
     assert.match(t, /M\.refreshLessons=function/, rel);
     assert.match(t, /M\.renderLessons\(\);\s*if\(link&&M\.CFG\.DRIVE_API_KEY&&M\.folderId\(link\)\)M\.connect\(link,"lessonsScreen"\)/, rel + " instant paint, then background fetch");
     assert.match(t, /M\.offline=!navigator\.onLine/, rel + " offline: built-in only, no cached list");
@@ -2251,4 +2251,21 @@ test("playback failures surface on every path, no silent skip", () => {
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
   assert.match(read("sw.js"), /meerly-v28/);
+});
+
+test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
+  for (const f of ["js/student/playback.js",
+                   "js/teacher-practice/playback.js",
+                   "js/shared/youtube.js"]) {
+    assert.match(read(f), /lastProgress > ?3000|lastProgress>3000/,
+      f + " 3s progress watchdog");
+    assert.match(read(f), /stallRetried/, f + " one auto retry");
+  }
+  assert.match(read("js/shared/youtube.js"), /getVolume\(\) === 0/,
+    "muted/volume-0 restore cannot leave YouTube silent");
+  assert.match(read("js/shared/helpers.js"), /MeerlyFetchTimeout/);
+  for (const f of ["js/student/lessons-drive.js",
+                   "js/teacher-practice/lessons-drive.js"])
+    assert.match(read(f), /MeerlyFetchTimeout\([\s\S]{0,200}10000/,
+      f + " Drive reads time out at 10s");
 });

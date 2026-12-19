@@ -132,7 +132,7 @@ M.playLine=function playLine(line,again){
   var gen=++M.playGen;M.segActive=true;M.segStarted=false;
   clearTimeout(M.timer);cancelAnimationFrame(M.raf);clearInterval(M.tickInt);
   M.nowLine=line;
-  var m=M.mediaFor(line),speed=+M.$("speed").value;
+  var m=M.mediaFor(line),speed=(+M.$("speed").value>0?+M.$("speed").value:1);
   M.pauseAllMedia(m);
   M.clearPlaying();
   M.$("lines").classList.add("has-playing");
@@ -229,13 +229,16 @@ M.playLine=function playLine(line,again){
     if(M.playing&&gen===M.playGen&&M.segActive&&M.segStarted)endSegment()};
   m.onerror=function(){
     if(M.playing&&gen===M.playGen&&M.segActive)failSegment(null)};
-  var lastCt=-1,lastProgress=Date.now();
+  var lastCt=-1,lastProgress=Date.now(),stallRetried=false;
   function tickBody(){
     if(!M.playing||gen!==M.playGen||!M.segActive)return false;
     if(Math.abs((m.currentTime||0)-lastCt)>0.01){
       lastCt=m.currentTime||0;lastProgress=Date.now()}
-    else if(Date.now()-lastProgress>12000){
-      failSegment({reason:"playback stalled"});return false}
+    else if(Date.now()-lastProgress>3000){
+      if(!stallRetried){stallRetried=true;lastProgress=Date.now();
+        try{m.load();m.currentTime=segStartT()}catch(e){}
+        m.muted=false;m.volume=1;tryPlay();
+      }else{failSegment({reason:"playback stalled"});return false}}
     if(m.readyState>=1&&m.duration)dur=m.duration;
     var start=seg?FS.segStart(line):line.start*dur,
         end=seg?FS.segEnd(line):line.end*dur; /* trim edits apply live */

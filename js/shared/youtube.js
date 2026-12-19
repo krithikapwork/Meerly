@@ -200,8 +200,8 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     }
     function restoreVolume() {
       if (!player || savedVol == null) return;
-      try { if (player.setVolume) player.setVolume(savedVol);
-        if (savedMuted) { if (player.mute) player.mute(); }
+      try { if (player.setVolume) player.setVolume(savedVol || 100);
+        if (savedMuted && savedVol) { if (player.mute) player.mute(); }
         else if (player.unMute) player.unMute(); } catch (e) {}
       savedVol = null;
     }
@@ -209,7 +209,8 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     M.ytBlocked = false;
     function isYt() { return !!(M.current && M.current.type === "youtube") }
     function el(id) { return document.getElementById(id) }
-    function speed() { var s = el("speed"); return s ? +s.value : 1 }
+    function speed() { var s = el("speed"), v = s ? +s.value : 1;
+      return v > 0 ? v : 1 }
     function mode() {
       var m = document.querySelector('#modeList .mode[aria-checked="true"]');
       return m ? m.dataset.mode : "along";
@@ -333,7 +334,11 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         }, 15000);
         return;
       }
-      if (phase && phase.quiet) muteForYourTurn(); else restoreVolume();
+      if (phase && phase.quiet) muteForYourTurn();
+      else { restoreVolume();
+        try { if (player.unMute) player.unMute();
+          if (player.getVolume && player.getVolume() === 0 &&
+              player.setVolume) player.setVolume(100); } catch (e) {} }
       try {
         player.setPlaybackRate(YT.snapRate(speed()));
         /* Seek to the line, then play. A seek issued while the
@@ -351,17 +356,23 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       }
       clearInterval(tickInt);
       var myGen = gen, startedAt = Date.now(), reseeked = false, lastPlayTry = Date.now();
-      var lastT = -1, lastProgress = Date.now();
+      var lastT = -1, lastProgress = Date.now(), stallRetried = false;
       tickInt = setInterval(function () {
         if (!M.playing || myGen !== gen || !player) return;
         var t = 0;
         try { t = player.getCurrentTime() || 0 } catch (e) {}
         if (Math.abs(t - lastT) > 0.01) { lastT = t; lastProgress = Date.now() }
-        else if (Date.now() - lastProgress > 12000) {
-          var fi = curIdx; M.ytStop();
-          if (window.MeerlyPlayError)
-            window.MeerlyPlayError.show(M, fi, "playback stalled");
-          hooks.refresh(); return;
+        else if (Date.now() - lastProgress > 3000) {
+          if (!stallRetried) {
+            stallRetried = true; lastProgress = Date.now();
+            try { player.seekTo(segStart, true); player.playVideo() }
+            catch (e) {}
+          } else {
+            var fi = curIdx; M.ytStop();
+            if (window.MeerlyPlayError)
+              window.MeerlyPlayError.show(M, fi, "playback stalled");
+            hooks.refresh(); return;
+          }
         }
         /* Watchdog: while the app is Playing a segment, the
            player must be playing (state 1) or buffering (3).

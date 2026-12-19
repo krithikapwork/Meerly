@@ -58,7 +58,7 @@ loop, at a chosen speed, with time to repeat after the teacher.
   (reason)" with **Retry**, is deselected, and doesn't break the
   loop. Waveform failure alone never blocks playback.
 - **No silent playback failure:** a refused `play()`, a media
-  error, a YouTube error, or a 12-second no-progress stall stops
+  error, a YouTube error, or a 3-second no-progress stall (after one automatic reload/re-prime retry) stops
   cleanly (Play resets, place kept) and shows "Couldn't play
   Line N — tap Play to try again. (reason)" — autoplay blocked /
   file couldn't load / video can't be embedded / playback

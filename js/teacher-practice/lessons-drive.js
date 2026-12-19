@@ -1,5 +1,6 @@
 /* Teacher page: Drive connect + lessons list (student pages). */
 (function(M){
+if(!window.MeerlyFetchTimeout)window.MeerlyFetchTimeout=function(u,o){return fetch(u,o)};
 M.folderId=function folderId(s){s=String(s||"").trim();
   var m=s.match(/folders\/([-\w]+)/)||s.match(/[?&](?:folder|id)=([-\w]+)/);
   return m?m[1]:(/^[-\w]{20,}$/.test(s)?s:null)}
@@ -9,12 +10,12 @@ M.driveList=function driveList(parent){
   var q=encodeURIComponent("'"+parent+"' in parents and trashed=false");
   var u="https://www.googleapis.com/drive/v3/files?q="+q+
     "&fields=files(id,name,mimeType,size)&orderBy=name&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&key="+M.CFG.DRIVE_API_KEY;
-  return fetch(u,{cache:"no-store"}).then(function(r){if(!r.ok){var e=new Error("folder");e.status=r.status;throw e}return r.json()})
+  return window.MeerlyFetchTimeout(u,{cache:"no-store"},10000).then(function(r){if(!r.ok){var e=new Error("folder");e.status=r.status;throw e}return r.json()})
     .then(function(j){return (Array.isArray(j.files)?j.files:[]).filter(function(f){return f&&f.id&&f.name})})}
 M.driveMeta=function driveMeta(id){
-  return fetch("https://www.googleapis.com/drive/v3/files/"+id+
+  return window.MeerlyFetchTimeout("https://www.googleapis.com/drive/v3/files/"+id+
     "?fields=id,name,mimeType&supportsAllDrives=true&key="+M.CFG.DRIVE_API_KEY,
-    {cache:"no-store"}).then(function(r){
+    {cache:"no-store"},10000).then(function(r){
       if(!r.ok){var e=new Error("folder");e.status=r.status;throw e}return r.json()})}
 M.parseLine=function parseLine(f){var m=String(f.name||"").match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
   return Object.assign({},f,{num:m?+m[1]:999,
@@ -34,8 +35,8 @@ M.lessonFromFiles=async function lessonFromFiles(name,files){
       linesFile=files.filter(function(f){return FS.isLinesFile(f)})[0];
   if(fullFile&&linesFile){
     try{
-      var rf=await fetch("https://www.googleapis.com/drive/v3/files/"+linesFile.id+
-        "?alt=media&key="+M.CFG.DRIVE_API_KEY,{cache:"no-store"});
+      var rf=await window.MeerlyFetchTimeout("https://www.googleapis.com/drive/v3/files/"+linesFile.id+
+        "?alt=media&key="+M.CFG.DRIVE_API_KEY,{cache:"no-store"},10000);
       if(rf.ok){
         var parsedFull=FS.parseMarkers(await rf.text());
         if(parsedFull){
@@ -58,8 +59,8 @@ M.lessonFromFiles=async function lessonFromFiles(name,files){
   var yt=files.filter(M.isYouTubeFile)[0];
   if(yt){
     try{
-      var r=await fetch("https://www.googleapis.com/drive/v3/files/"+yt.id+
-        "?alt=media&key="+M.CFG.DRIVE_API_KEY,{cache:"no-store"});
+      var r=await window.MeerlyFetchTimeout("https://www.googleapis.com/drive/v3/files/"+yt.id+
+        "?alt=media&key="+M.CFG.DRIVE_API_KEY,{cache:"no-store"},10000);
       if(r.ok){
         var parsed=window.MeerlyYouTube.parseMarkers(await r.text());
         if(parsed)return{name:name,type:"youtube",youtubeId:parsed.youtubeId,

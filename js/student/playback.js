@@ -151,7 +151,8 @@ M.playLine=function playLine(idx,fromTimer){
     if(l!==line&&l.mediaEl){l.mediaEl.onended=null;l.mediaEl.pause()}});
   m.muted=false;m.volume=1;
   try{m.preservesPitch=true}catch(e){}
-  m.playbackRate=+M.$("speed").value;
+  m.playbackRate=(+M.$("speed").value>0?+M.$("speed").value:1);
+  if(line.end-line.start<0.03){line.start=0;line.end=1}
   var startFrac=line.start;
   var FS=window.MeerlyFullSong,seg=FS&&FS.isSegment(line);
   function segStartT(){return seg?FS.segStart(line):startFrac*dur}
@@ -178,7 +179,7 @@ M.playLine=function playLine(idx,fromTimer){
      and the repeated play() calls kept interrupting each other,
      so nothing ever sounded. No end check may fire until playback
      has genuinely begun this time around. */
-  var started=false,lastCt=-1,lastProgress=Date.now();
+  var started=false,lastCt=-1,lastProgress=Date.now(),stallRetried=false;
   if(m._startedHandler)m.removeEventListener("playing",m._startedHandler);
   m._startedHandler=function(){if(mySeg===M.seg)started=true};
   m.addEventListener("playing",m._startedHandler);
@@ -286,8 +287,12 @@ M.playLine=function playLine(idx,fromTimer){
       (dur?(line.end<0.999?line.end*dur:dur):Infinity);
     var ct=m.currentTime;
     if(Math.abs(ct-lastCt)>0.01){lastCt=ct;lastProgress=Date.now()}
-    else if(Date.now()-lastProgress>12000&&!endHandled){
-      M.failStop(idx,{reason:"playback stalled"},m);return}
+    else if(Date.now()-lastProgress>3000&&!endHandled){
+      if(!stallRetried){stallRetried=true;lastProgress=Date.now();
+        /* one automatic reload/re-prime retry before giving up */
+        try{m.load();m.currentTime=startT}catch(e){}
+        m.muted=false;m.volume=1;tryPlay();
+      }else{M.failStop(idx,{reason:"playback stalled"},m);return}}
     if(dur){
       head.style.left=((seg?FS.segFrac(line,ct):ct/dur)*100)+"%";
       /* Only the selected portion fills as it plays: bars before
