@@ -265,6 +265,81 @@ test("home-screen install: distinct names, manifests and icons", () => {
   }
 });
 
+
+test("home-screen install keeps ?folder= (dynamic manifest)", async () => {
+  const FOLDER = "17VawiFXBpugvl28tRAvJD_F0DojFTaVG";
+  const runInline = (file, { search, ua, saved }) => {
+    const m = read(file).match(/<script id="installManifest">([\s\S]*?)<\/script>/);
+    assert.ok(m, `${file}: installManifest script missing`);
+    const link = { href: "static" };
+    let blobText = null;
+    const sandbox = {
+      location: { search, href: `https://krithikapwork.github.io/Meerly/${file === "index.html" ? "" : file}${search}` },
+      navigator: { userAgent: ua, platform: "iPhone", maxTouchPoints: 5 },
+      localStorage: saved ? { meerlyFolder: saved } : {},
+      document: { querySelector: () => link },
+      URLSearchParams,
+      Blob: class { constructor(parts) { blobText = parts.join(""); } },
+      URL: { createObjectURL: () => "blob:manifest" },
+    };
+    vm.runInNewContext(m[1], sandbox);
+    return { link, blobText };
+  };
+  const IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)";
+  // iOS: blob manifest whose start_url carries the folder, name/icons kept.
+  for (const [file, short, icon] of [
+    ["index.html", "Meerly", "icon-192.png"],
+    [TEACHER_HTML, "Meerly Teacher", "icon-teacher-192.png"],
+  ]) {
+    const { link, blobText } = runInline(file, { search: `?folder=${FOLDER}`, ua: IOS });
+    assert.equal(link.href, "blob:manifest", `${file}: iOS blob manifest`);
+    const man = JSON.parse(blobText);
+    assert.equal(man.short_name, short);
+    assert.ok(man.start_url.endsWith(`?folder=${FOLDER}`), `${file}: start_url keeps folder`);
+    assert.ok(man.icons[0].src.endsWith(`assets/${icon}`), `${file}: icon kept`);
+    assert.equal(man.display, "standalone");
+  }
+  // No query but a connected folder saved: re-adding still preserves it.
+  const saved = runInline("index.html", {
+    search: "", ua: IOS,
+    saved: `https://drive.google.com/drive/folders/${FOLDER}`,
+  });
+  assert.ok(JSON.parse(saved.blobText).start_url.endsWith(`?folder=${FOLDER}`));
+  // Invalid folder: static manifest untouched.
+  const bad = runInline("index.html", { search: "?folder=../evil", ua: IOS });
+  assert.equal(bad.link.href, "static");
+  // Non-iOS: manifest URL carries the folder for the service worker.
+  const droid = runInline("index.html", { search: `?folder=${FOLDER}`, ua: "Mozilla/5.0 (Linux; Android 15)" });
+  assert.equal(droid.link.href, `manifest.webmanifest?folder=${FOLDER}`);
+  // Service worker generates that manifest with start_url keeping folder.
+  const handlers = {};
+  const swSandbox = {
+    self: {
+      location: { origin: "https://krithikapwork.github.io" },
+      addEventListener: (name, fn) => { handlers[name] = fn; },
+      skipWaiting() {}, clients: { claim() {} },
+    },
+    caches: { open: async () => ({ add: async () => {}, put() {} }), keys: async () => [], delete: async () => {}, match: async () => undefined },
+    fetch: async () => { throw new Error("network"); },
+    URL, Response,
+  };
+  vm.runInNewContext(read("sw.js"), swSandbox);
+  for (const [manifest, short, start] of [
+    ["manifest.webmanifest", "Meerly", `.?folder=${FOLDER}`],
+    ["manifest-teacher.webmanifest", "Meerly Teacher", `${TEACHER_HTML}?folder=${FOLDER}`],
+  ]) {
+    let response;
+    handlers.fetch({
+      request: { method: "GET", mode: "cors", url: `https://krithikapwork.github.io/Meerly/${manifest}?folder=${FOLDER}` },
+      respondWith: (r) => { response = r; },
+    });
+    const man = await response.json();
+    assert.equal(man.short_name, short);
+    assert.equal(man.start_url, start);
+    assert.equal(man.scope, ".");
+  }
+});
+
 test("Mirabai medallion + Meerly + tagline always on home screens", () => {
   const section = (html, id) => {
     const start = html.indexOf(`id="${id}"`);
@@ -382,7 +457,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v25/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v27/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -490,7 +565,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v25/);
+  assert.match(sw, /meerly-v27/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -505,8 +580,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=25/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=18/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=27/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=19/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -1163,8 +1238,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=18/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v25/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=19/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v27/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1609,7 +1684,7 @@ test("local-first: Save never writes Drive; Push syncs pending changes", async (
   assert.equal(M.lessonNeedsDrive(lesson), true);
   // persisted flags
   const local = read("js/teacher/local-store.js");
-  assert.match(local, /unsynced:!!l\.unsynced,pendingDeletes/);
+  assert.match(local, /unsynced:!!l\.unsynced,nameConflict:!!l\.nameConflict/);
   assert.match(local, /meerlyPendingLessonDeletes/);
 });
 
@@ -1650,9 +1725,9 @@ test("rename lesson: local-first, orange until Push renames Drive folder", async
       opts && opts.body ? JSON.parse(opts.body).name : null]);
     return {};
   };
-  const chunk = lessons.split("M.canRename=")[1]
+  const chunk = lessons.split("M.lessonNameTaken=")[1]
     .split("/* Delete a whole lesson")[0];
-  vm.runInNewContext("(function(M){M.canRename=" + chunk +
+  vm.runInNewContext("(function(M){M.lessonNameTaken=" + chunk +
     "})(window.MeerlyTeacher)", s);
   vm.runInNewContext(read("js/teacher/save-upload.js"), s);
 
@@ -1822,8 +1897,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=25$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=25/, "student css versioned");
+    assert.match(m[1], /\?v=27$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=27/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -1982,4 +2057,114 @@ test("youtube modes actually play: along, muted your-turn, twice", async () => {
   M.ytStop();
   assert.ok(!player.muted && player.vol === 80, "stop restores volume");
   M.ytStop();
+});
+
+test("duplicate names: Create blocked; offline conflict never overwrites Drive", async () => {
+  const lessons = read("js/teacher/lessons.js");
+  assert.match(lessons, /paintCreate[\s\S]*lessonNameTaken\(name\.value\)/,
+    "Create checks duplicate name");
+  assert.match(lessons, /A lesson with that name already exists\./);
+  assert.match(read(TEACHER_HTML), /id="newLessonMsg"/, "plain message slot");
+  assert.match(lessons, /already exists in Drive\. "\+\s*"Rename this lesson to push it\./,
+    "conflict message in the row");
+  for (const f of ["js/teacher/save-upload.js",
+                   "js/teacher/youtube-lesson.js",
+                   "js/teacher/full-song.js"])
+    assert.doesNotMatch(read(f), /existing\)\s*l\.id\s*=\s*existing\.id|ex\)l\.id=ex\.id/,
+      f + " never adopts a same-name folder");
+
+  const els = {};
+  const el = () => ({ classList: { add() {}, remove() {}, toggle() {},
+                                   contains: () => false },
+                      addEventListener() {}, style: {} });
+  const s = {
+    Audio: class {}, console, setTimeout, URL, Blob, FormData,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    document: { getElementById: (id) => (els[id] ||= el()),
+                querySelector: () => el() },
+    window: { MEERLY_BUNDLED: { name: "Hare Rama", lines: [] },
+              MEERLY_CONFIG: { GOOGLE_CLIENT_ID: "x" },
+              MeerlyYouTube: { parseMarkers: () => null },
+              MeerlyFullSong: { isFullFile: () => false,
+                                isLinesFile: () => false,
+                                parseMarkers: () => null } },
+    fetch: async () => ({ ok: true,
+      json: async () => ({ id: "up-1", size: 1 }) }),
+  };
+  s.window.window = s.window;
+  vm.runInNewContext(read("js/teacher/state.js"), s);
+  const M = s.window.MeerlyTeacher;
+  M.$ = (id) => (els[id] ||= el());
+  M.token = "signed-in";
+  M.saveLocal = async () => true;
+  M.pendingLessonDeletes = () => [];
+  vm.runInNewContext(read("js/teacher/sign-in-drive.js"), s);
+  const chunk = lessons.split("M.lessonNameTaken=")[1]
+    .split("/* Delete a whole lesson")[0];
+  vm.runInNewContext("(function(M){M.lessonNameTaken=" + chunk +
+    "})(window.MeerlyTeacher)", s);
+  vm.runInNewContext(read("js/teacher/save-upload.js"), s);
+
+  // Offline: many local lessons created before connecting.
+  const sudLocal = { name: "Sudhamayee", unsynced: true,
+    lines: [{ caption: "a", blob: new Blob(["x"]), unsynced: true }] };
+  const other = { name: "Morning Sloka", unsynced: true,
+    lines: [{ caption: "b", blob: new Blob(["y"]), unsynced: true }] };
+  M.tLessons = [M.bundledLesson(), sudLocal, other];
+  assert.equal(M.lessonNameTaken("  sudhamayee "), true,
+    "Create duplicate check is trimmed + case-insensitive");
+  assert.equal(M.lessonNameTaken("New One"), false);
+
+  // Connect: Drive already has a different Sudhamayee.
+  const driveFolders = [
+    { id: "drive-1", name: "Sudhamayee",
+      mimeType: "application/vnd.google-apps.folder" },
+    { id: "drive-2", name: "Prahlada Stuti",
+      mimeType: "application/vnd.google-apps.folder" }];
+  M.api = async (path) => path.includes("Meerly%20Lessons") ||
+    decodeURIComponent(path).includes("Meerly Lessons")
+    ? { files: [{ id: "root", name: "Meerly Lessons" }] } : {};
+  M.driveList = async (parent) => parent === "root" ? driveFolders : [];
+  const created = [];
+  M.createFolder = async (name) => {
+    const f = { id: "new-" + created.length, name,
+      mimeType: "application/vnd.google-apps.folder" };
+    created.push(f); driveFolders.push(f); return f;
+  };
+  await M.loadDriveLessons();
+  const suds = M.tLessons.filter((l) => l.name === "Sudhamayee");
+  assert.equal(suds.length, 2, "both kept, never merged");
+  assert.equal(sudLocal.nameConflict, true, "conflict detected on load");
+  assert.equal(M.lessonState(sudLocal), "phone", "conflicting stays orange");
+  assert.equal(other.nameConflict, false);
+
+  // Non-conflicting lesson pushes fine.
+  await M.pushLessonToDrive(other);
+  assert.equal(other.unsynced, false, "other lesson pushed");
+  assert.ok(other.id, "other lesson got its own folder");
+
+  // Conflicting push is refused plainly; Drive lesson untouched.
+  await assert.rejects(() => M.pushLessonToDrive(sudLocal),
+    /Sudhamayee already exists in Drive\. Rename this lesson to push it\./);
+  assert.equal(sudLocal.id, undefined, "no folder adopted or created");
+  assert.equal(sudLocal.unsynced, true, "still orange after refused push");
+  assert.equal(created.filter((f) => f.name === "Sudhamayee").length, 0);
+
+  // Rename via pencil path, then push works.
+  const r = await M.renameLesson(sudLocal, "Sudhamayee (mine)");
+  assert.equal(r.ok, true);
+  assert.equal(sudLocal.nameConflict, false, "rename clears conflict");
+  await M.pushLessonToDrive(sudLocal);
+  assert.equal(sudLocal.unsynced, false, "renamed lesson pushes");
+  assert.ok(sudLocal.id && sudLocal.id !== "drive-1",
+    "its own folder, Drive Sudhamayee untouched");
+
+  // Same tracked folder: normal update, no new folder.
+  const tracked = M.tLessons.find((l) => l.id === "drive-2");
+  tracked.unsynced = true;
+  tracked.lines = [{ caption: "c", blob: new Blob(["z"]), unsynced: true }];
+  const before = created.length;
+  await M.pushLessonToDrive(tracked);
+  assert.equal(created.length, before, "tracked lesson creates no folder");
+  assert.equal(tracked.unsynced, false, "tracked lesson updates normally");
 });

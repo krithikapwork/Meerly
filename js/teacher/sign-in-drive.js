@@ -93,10 +93,19 @@ M.loadDriveLessons=async function loadDriveLessons(){
     return !l.bundled&&(l.unsynced||(l.pendingDeletes&&l.pendingDeletes.length)||
       (!l.id&&!loaded.some(function(d){
         return d.name.toLowerCase()===l.name.toLowerCase()})))});
+  /* Name collision: an unpushed local lesson whose name matches
+     a DIFFERENT Drive folder is not that lesson — never merge or
+     overwrite it. Both stay visible; the local one stays orange
+     with a plain rename message until renamed and pushed. The
+     same tracked folder (same id) is the normal update path. */
+  localKeep.forEach(function(l){
+    l.nameConflict=loaded.some(function(d){
+      return d.id&&d.id!==l.id&&
+        String(d.name||"").trim().toLowerCase()===
+        String(l.name||"").trim().toLowerCase()});
+    if(l.nameConflict)l.unsynced=true});
   loaded=loaded.filter(function(d){
-    return !localKeep.some(function(l){
-      return (l.id&&l.id===d.id)||
-        l.name.toLowerCase()===d.name.toLowerCase()})});
+    return !localKeep.some(function(l){return l.id&&l.id===d.id})});
   M.tLessons=loaded.concat(localKeep);M.picked=0;M.saveLocal();
 }
 M.signingIn=false;

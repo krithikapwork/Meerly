@@ -129,3 +129,17 @@ would — on the same practice page, not a separate preview.
   before any type-specific save, then ✓. The last-pushed folder
   name (`driveName`) persists on the phone, so a rename survives
   reload and a Drive reload never resurrects the old name.
+
+## Duplicate names + offline conflicts (Dec 19, 2026)
+- One name, one lesson: **Create** blocks a name that matches any
+  existing local or Drive lesson (trimmed, case-insensitive) —
+  Create disabled with "A lesson with that name already exists.",
+  same check as rename.
+- Offline-created lessons that collide with a different Drive
+  lesson are detected on Drive load/sign-in and at **Push to
+  Drive**: never silently merged or overwritten. Both stay
+  visible; the local one stays orange ● with "<name> already
+  exists in Drive. Rename this lesson to push it." Other lessons
+  push normally; renaming via the pencil clears the conflict and
+  Push then creates its own folder. A lesson already tracked to
+  its Drive folder (same folder id) updates normally.

@@ -39,6 +39,12 @@ use Meerly with their own Drive folder.
   (tombstone row with Push to Drive) until pushed. Renaming a
   lesson is local-first too: orange until Push renames the Drive
   lesson folder (see teacher-view.md).
+- **Name collisions (Dec 19, 2026):** Push never adopts or writes
+  into a same-name Drive folder belonging to a different lesson.
+  An unpushed local lesson matching a different Drive folder is
+  flagged on load/sign-in and at Push, stays orange with a plain
+  rename message, and pushes only after a rename; other lessons
+  push normally. Same tracked folder id = normal update.
 - Until a client ID is configured, teacher sign-in shows
   "Google sign-in isn't connected yet." and a temporary **Continue**
   opens the teacher pages with phone-only storage. Once configured,
@@ -113,7 +119,7 @@ Meerly Lessons/
   Google Cloud project (confirmed enabled Dec 19, 2026).
 
 ## Sharing and student connect (implemented Dec 19, 2026)
-- Teacher shares the top-level **Meerly Lessons** folder: Anyone with the link → Viewer. Students paste that folder link (gear or Connect Drive) or open a student link carrying `?folder=<id>` to auto-connect. API-key reads only work for anyone-with-link folders; an unshared folder reads as "Can't read this folder" + Retry on home (Drive folder settings show the real folder name, lessons-found count, and the full copyable folder link; no sharing helper text in the app).
+- Teacher shares the top-level **Meerly Lessons** folder: Anyone with the link → Viewer. Students paste that folder link (gear or Connect Drive) or open a student link carrying `?folder=<id>` to auto-connect. API-key reads only work for anyone-with-link folders; an unshared folder reads as "Can't read this folder" + Retry on home (Drive folder settings show the real folder name, lessons-found count, and the full copyable folder link; no sharing helper text in the app). Home-screen install preserves the folder: the static manifest `start_url` would drop `?folder=` and home-screen storage is separate from Safari, so the page swaps in a dynamic manifest whose `start_url` carries the folder (blob manifest on iOS — if iOS ignores it, the web clip keeps the page URL including the query; service-worker-generated manifest elsewhere). A saved connected folder is used when re-adding from the plain link. Existing home-screen icons keep their old start URL: delete the icon, open the `?folder=` link in Safari, wait for lessons to load, Share → Add to Home Screen.
 - Push to Drive: any unsynced teacher lesson (orange) shows **Push to Drive** (lessons list and lesson page; disabled signed-out on the list, sign-in prompt from the lesson page). Save itself never writes to Drive. After push, icons become ✓ and student view shows the lesson.
 
 ## Teacher sign-in persistence (Dec 19, 2026)

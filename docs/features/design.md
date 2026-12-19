@@ -52,6 +52,9 @@ few words — the app should feel finished, never like a prototype.
 - Home-screen install: student app named "Meerly", teacher app
   "Meerly Teacher", distinct icons and manifests, standalone display,
   background `#fffaf0`. Static favicon, no first-launch flash.
+  Adding to the home screen from a `?folder=` link (or with a folder
+  already connected) preserves that folder via a dynamic manifest —
+  see google-drive.md.
 
 ## Acceptance checks
 

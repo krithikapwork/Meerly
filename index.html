@@ -11,12 +11,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Meerly">
 <link rel="manifest" href="manifest.webmanifest">
+<script id="installManifest">/* Home-screen install must keep ?folder=: the static manifest start_url drops it and home-screen storage is separate from Safari. iOS gets a blob manifest (if ignored, the web clip keeps this page URL, query included); other browsers get a service-worker-generated manifest. */(function(){try{var f=new URLSearchParams(location.search).get("folder")||"";if(!/^[A-Za-z0-9_-]{10,}$/.test(f)){var s="";try{s=localStorage.meerlyFolder||""}catch(e){}var m=s.match(/folders\/([A-Za-z0-9_-]+)/)||s.match(/^([A-Za-z0-9_-]{10,})$/);f=m?m[1]:""}if(!f)return;var link=document.querySelector('link[rel="manifest"]');if(!link)return;var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);if(!ios){link.href="manifest.webmanifest?folder="+encodeURIComponent(f);return}var base=location.href.split(/[?#]/)[0],dir=base.replace(/[^/]*$/,"");var man={name:"Meerly — More than just practice",short_name:"Meerly",id:base,start_url:base+"?folder="+encodeURIComponent(f),scope:dir,display:"standalone",background_color:"#fffaf0",theme_color:"#6d1220",icons:[{src:dir+"assets/icon-192.png",sizes:"192x192",type:"image/png"},{src:dir+"assets/icon-512.png",sizes:"512x512",type:"image/png"}]};link.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:"application/manifest+json"}));}catch(e){}})();</script>
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=25">
+<link rel="stylesheet" href="styles.css?v=27">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -192,19 +193,19 @@
 </div>
 
 </div></div></main>
-<script src="config.js?v=25"></script>
-<script src="assets/mirabai.js?v=25"></script>
-<script src="assets/bundled-lesson.js?v=25"></script>
-<script src="js/shared/helpers.js?v=25"></script>
-<script src="js/shared/youtube.js?v=25"></script>
-<script src="js/shared/full-song.js?v=25"></script>
-<script src="js/student/state.js?v=25"></script>
-<script src="js/student/lessons-drive.js?v=25"></script>
-<script src="js/student/waveform-controls.js?v=25"></script>
-<script src="js/student/lesson-lines.js?v=25"></script>
-<script src="js/student/playback.js?v=25"></script>
-<script src="js/student/controls-settings.js?v=25"></script>
-<script src="js/student/connect-settings.js?v=25"></script>
-<script src="js/student/youtube-playback.js?v=25"></script>
+<script src="config.js?v=27"></script>
+<script src="assets/mirabai.js?v=27"></script>
+<script src="assets/bundled-lesson.js?v=27"></script>
+<script src="js/shared/helpers.js?v=27"></script>
+<script src="js/shared/youtube.js?v=27"></script>
+<script src="js/shared/full-song.js?v=27"></script>
+<script src="js/student/state.js?v=27"></script>
+<script src="js/student/lessons-drive.js?v=27"></script>
+<script src="js/student/waveform-controls.js?v=27"></script>
+<script src="js/student/lesson-lines.js?v=27"></script>
+<script src="js/student/playback.js?v=27"></script>
+<script src="js/student/controls-settings.js?v=27"></script>
+<script src="js/student/connect-settings.js?v=27"></script>
+<script src="js/student/youtube-playback.js?v=27"></script>
 </body>
 </html>
