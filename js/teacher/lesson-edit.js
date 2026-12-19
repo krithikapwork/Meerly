@@ -46,6 +46,8 @@ M.openTeacherLesson=async function openTeacherLesson(i){
   document.querySelectorAll("#teacherLessonList .lesson").forEach(function(b){b.disabled=true});
   M.$("newLessonBtn").disabled=true;
   try{
+  if(M.stopYouTubeEditor)M.stopYouTubeEditor();
+  if(window.MeerlyYouTube)window.MeerlyYouTube.stopAll();
   if(M.localReady)await M.localReady;
   M.current=M.tLessons[i];
   if(M.current&&M.current.type==="youtube"&&!M.current.lines.length){
@@ -70,6 +72,7 @@ M.openTeacherLesson=async function openTeacherLesson(i){
   }
 }
 M.toTeacherView=function toTeacherView(){
+  if(window.MeerlyYouTube)window.MeerlyYouTube.stopAll();
   if(window.__studentStop)window.__studentStop();
   M.$("studentView").classList.add("hidden");
   M.$("teacherView").classList.remove("hidden");

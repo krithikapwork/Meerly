@@ -6,14 +6,49 @@ M.renderTeacherLessons=function renderTeacherLessons(){
   var ds=M.$("tDriveStatus");if(ds)ds.textContent=M.driveStatus();
   var list=M.$("teacherLessonList");list.innerHTML="";
   M.tLessons.forEach(function(l,i){
+    var row=document.createElement("div");row.className="lesson-row";
     var b=document.createElement("button");
     b.className="lesson"+(i===M.picked?" picked":"");
     b.setAttribute("aria-label","Open "+l.name);
     b.innerHTML='<span class="lesson-main"><span class="name">'+esc(l.name)+'</span>'+M.stateIcon(M.lessonState(l))+'</span>'+CHEV;
     b.onclick=function(){M.picked=i;M.openTeacherLesson(i)};
-    list.appendChild(b);
+    row.appendChild(b);
+    if(!l.bundled){
+      var del=document.createElement("button");
+      del.className="lesson-delete-btn";del.type="button";
+      del.setAttribute("aria-label","Delete "+l.name);
+      del.textContent="🗑";
+      var confirm=document.createElement("div");
+      confirm.className="delete-inline";confirm.hidden=true;
+      confirm.innerHTML='<span class="di-q">Delete '+esc(l.name)+'?</span>'+
+        '<button class="di-delete" type="button">Delete</button>'+
+        '<button class="di-cancel" type="button">Keep</button>';
+      del.onclick=function(){confirm.hidden=false};
+      confirm.querySelector(".di-cancel").onclick=function(){confirm.hidden=true};
+      confirm.querySelector(".di-delete").onclick=function(){M.deleteLesson(l)};
+      row.appendChild(del);row.appendChild(confirm);
+    }
+    list.appendChild(row);
   });
 }
+/* Delete a whole lesson (incl. unsaved / phone-only YouTube).
+   Built-in lesson is never deletable. Drive folder is deleted
+   too when signed in; phone copy always goes. */
+M.deleteLesson=async function deleteLesson(l){
+  if(!l||l.bundled)return;
+  if(M.stopYouTubeEditor)M.stopYouTubeEditor();
+  if(window.MeerlyYouTube)window.MeerlyYouTube.stopAll();
+  if(window.__studentStop)window.__studentStop();
+  var i=M.tLessons.indexOf(l);
+  if(i>=0)M.tLessons.splice(i,1);
+  if(M.current===l)M.current=null;
+  if(M.picked>=M.tLessons.length)M.picked=Math.max(0,M.tLessons.length-1);
+  if(l.id&&M.token){try{await M.api("files/"+l.id,{method:"DELETE"})}catch(e){}}
+  await M.saveLocal();
+  M.$("teacherView").classList.remove("hidden");
+  M.$("studentView").classList.add("hidden");
+  M.renderTeacherLessons();
+};
 M.$("newLessonBtn").onclick=function(){
   var row=M.$("newLessonRow"),open=row.hidden;
   row.hidden=!open;

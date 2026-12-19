@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="css/teacher.css?v=8">
+<link rel="stylesheet" href="css/teacher.css?v=9">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -113,6 +113,7 @@
     </div>
     <div id="ytBox" class="yt-box hidden">
       <div id="ytPlayerHost" class="yt-host"></div>
+      <button class="yt-expand-btn" id="ytExpandBtn" type="button" aria-expanded="false">⛶ Expand</button>
       <p class="yt-error hidden" id="ytError" role="status"></p>
     </div>
     <div id="videoBox"></div>
@@ -340,6 +341,7 @@
     </div>
     <div class="yt-box hidden" id="ytEditBox">
       <div id="ytEditHost" class="yt-host"></div>
+      <button class="yt-expand-btn" id="ytEditExpandBtn" type="button" aria-expanded="false">⛶ Expand</button>
     </div>
     <p class="yt-error hidden" id="ytEditError" role="status"></p>
     <div class="yt-speed-row">
@@ -354,6 +356,12 @@
     <p class="yt-pending hidden" id="ytPending" role="status"></p>
     <div class="yt-lines" id="ytLines"></div>
     <button class="done-btn" id="ytSaveBtn" type="button" disabled>Save lesson</button>
+    <button class="yt-delete-btn" id="ytDeleteBtn" type="button">Delete lesson</button>
+    <div class="delete-inline" id="ytDeleteConfirm" hidden>
+      <span class="di-q">Delete this lesson?</span>
+      <button class="di-delete" id="ytDeleteYes" type="button">Delete</button>
+      <button class="di-cancel" id="ytDeleteNo" type="button">Keep</button>
+    </div>
     <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
   </section>
 </div>

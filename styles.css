@@ -370,8 +370,22 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 .phone{margin-top:calc(10px + env(safe-area-inset-top,0px));min-height:calc(100dvh - 20px - env(safe-area-inset-top,0px))}
 
 /* YouTube lesson: large embedded video above the lines */
-.yt-box{margin:10px 0 4px}
-.yt-host{position:relative;width:100%;aspect-ratio:16/9;background:#1c0d10;
+.yt-box{margin:10px 0 4px;width:100%;box-sizing:border-box}
+.yt-host{position:relative;width:100%;max-width:100%;box-sizing:border-box;aspect-ratio:16/9;background:#1c0d10;
   border-radius:14px;overflow:hidden;border:1px solid var(--line,#e3d3ae)}
-.yt-host iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.yt-host iframe{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:100%;border:0;display:block}
 .yt-error{margin:8px 2px 0;font-size:14px;font-weight:600;color:var(--maroon-deep,#6d1220);text-align:center}
+
+/* expand: native fullscreen where supported, else in-page
+   sticky full-bleed so marking/practice controls stay reachable */
+.yt-expand-btn{margin-top:8px;padding:9px 16px;border-radius:99px;
+  border:1.5px solid var(--line,#e3d3ae);background:#fffaf0;font:inherit;
+  font-size:14px;font-weight:600;color:var(--maroon-deep,#6d1220);cursor:pointer}
+.yt-box.yt-expanded{position:sticky;top:0;z-index:20;
+  width:calc(100% + 40px);margin-left:-20px;margin-right:-20px;
+  background:#1c0d10;padding:8px 0 10px;text-align:center}
+.yt-box.yt-expanded .yt-host{border-radius:0;border:none}
+.yt-box:fullscreen{background:#000;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;width:100%}
+.yt-box:fullscreen .yt-host{width:100%;max-height:calc(100dvh - 64px)}
+body{overflow-x:hidden}

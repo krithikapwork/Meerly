@@ -1,11 +1,11 @@
 /* Teacher page: back/home, select/clear portions, settings, bridge to teacher screens, startup. */
 (function(M){
-M.goLessons=function goLessons(){M.stop();if(M.teacherMode){M.renderLessons()}else if(M.lessons.length||M.offline)M.refreshLessons();else M.show("firstScreen")}
+M.goLessons=function goLessons(){M.stop();if(M.ytClose)M.ytClose();if(M.teacherMode){M.renderLessons()}else if(M.lessons.length||M.offline)M.refreshLessons();else M.show("firstScreen")}
 /* back from a lesson returns to the lessons list she came from —
    her teacher lessons in teacher mode, student Lessons otherwise */
 M.backFromPractice=function backFromPractice(){
   if(M.teacherMode&&window.__teacherHome){
-    M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");
+    M.stop();if(M.ytClose)M.ytClose();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");
     window.__teacherHome();
   }else M.goLessons();
 }

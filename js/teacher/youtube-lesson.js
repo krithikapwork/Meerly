@@ -80,7 +80,22 @@
       }
     }, 100);
   }
+  /* Leaving the editor must silence it and leave no dead end:
+     the lesson (link + lines) stays in the list, reopening it
+     recreates a controllable player here. */
+  M.stopYouTubeEditor = function () {
+    clearInterval(previewInt); previewInt = null;
+    YT.unexpand("ytEditBox");
+    if (player) {
+      try { player.pauseVideo() } catch (e) {}
+      try { player.stopVideo() } catch (e) {}
+      try { player.destroy() } catch (e) {}
+      YT.forget(player); player = null; ready = false;
+    }
+    YT.stopAll();
+  };
   function loadVideo(id) {
+    if (player) { try { player.destroy() } catch (e) {} YT.forget(player); player = null }
     lesson.youtubeId = id;
     ready = false; pendingStart = null; player = null;
     M.$("ytEditBox").classList.remove("hidden");
@@ -97,17 +112,17 @@
   /* Open the editor for a YouTube lesson (new or existing).
      Editing works on the lesson itself; Save lesson persists. */
   M.openYouTubeEditor = function (l) {
+    M.stopYouTubeEditor(); YT.stopAll();
     lesson = l; M.current = l; pendingStart = null; ready = false; player = null;
     if (window.__studentStop) window.__studentStop();
     M.$("studentView").classList.add("hidden");
     M.$("teacherView").classList.remove("hidden");
     M.show("tYouTubeScreen");
     M.$("ytLessonTitle").textContent = l.name;
+    M.$("ytDeleteConfirm").hidden = true;
     M.$("ytLink").value = l.youtubeId
       ? "https://www.youtube.com/watch?v=" + l.youtubeId : "";
-    var saved = 1;
-    try { saved = parseFloat(localStorage.meerlySpeed) || 1 } catch (e) {}
-    M.$("ytSpeed").value = Math.min(2, Math.max(0.25, saved));
+    M.$("ytSpeed").value = 1; /* editor always starts at 1x */
     paintSpeed();
     msg(l.youtubeId ? "" : "");
     if (l.youtubeId) loadVideo(l.youtubeId);
@@ -122,6 +137,17 @@
     if (ready && player)
       try { player.setPlaybackRate(YT.snapRate(+M.$("ytSpeed").value)) } catch (e) {}
   });
+  YT.wireExpand("ytEditExpandBtn", "ytEditBox");
+  M.$("ytDeleteBtn").onclick = function () {
+    M.$("ytDeleteConfirm").hidden = false;
+  };
+  M.$("ytDeleteNo").onclick = function () {
+    M.$("ytDeleteConfirm").hidden = true;
+  };
+  M.$("ytDeleteYes").onclick = function () {
+    M.$("ytDeleteConfirm").hidden = true;
+    if (lesson) M.deleteLesson(lesson);
+  };
   M.$("ytLink").addEventListener("input", paint);
   M.$("ytLoadBtn").onclick = function () {
     var id = YT.parseId(M.$("ytLink").value);
@@ -150,8 +176,7 @@
     renderLines(); paint();
   };
   M.$("tYouTubeBack").onclick = function () {
-    clearInterval(previewInt);
-    if (player) try { player.pauseVideo() } catch (e) {}
+    M.stopYouTubeEditor();
     M.renderTeacherLessons();
   };
   /* Drive: 000 - youtube.txt in the lesson folder. Created or
@@ -208,6 +233,7 @@
         msg("Saved on this phone. Drive didn't save — tap Save lesson again.");
         return;
       }
+      M.stopYouTubeEditor();
       M.openTeacherLesson(M.tLessons.indexOf(lesson));
     } catch (e) {
       saving = false; paint();

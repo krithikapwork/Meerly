@@ -78,7 +78,7 @@ M.refreshLessons=function refreshLessons(){
   M.lessons=[M.DEFAULT_LESSON];M.offline=false;M.renderLessons()};
 M.renderLessons=function renderLessons(){
   M.lessons=M.studentLessons(M.lessons);
-  M.stop();M.show("lessonsScreen");
+  M.stop();if(M.ytClose)M.ytClose();M.show("lessonsScreen");
   M.$("offlineBanner").classList.toggle("hidden",!M.offline);
   var list=M.$("lessonList");list.className=M.offline?"err-lessons":"lesson-list";list.innerHTML="";
   M.lessons.forEach(function(l,i){

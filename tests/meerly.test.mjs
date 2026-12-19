@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v9/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v10/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -490,7 +490,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v9/);
+  assert.match(sw, /meerly-v10/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -505,8 +505,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=7/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=8/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=8/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=9/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -721,4 +721,99 @@ test("YouTube practice playback + student view guard", () => {
   for (const f of ["js/shared/youtube.js", "js/student/youtube-playback.js",
                    "js/teacher-practice/youtube-playback.js", "js/teacher/youtube-lesson.js"])
     assert.ok(sw.includes(f), "sw precache " + f);
+});
+
+
+test("new lesson form: name full row, type row, Create full width", () => {
+  const css = read("css/teacher.css");
+  // regression (iPhone Dec 19): one flex row squeezed the name
+  // input to a tiny pill and Create never enabled
+  assert.match(css, /\.new-lesson-row\{display:flex;flex-direction:column/,
+    "form stacks: name, then type choice, then Create");
+  assert.match(css, /\.new-lesson-row input\{width:100%;box-sizing:border-box/,
+    "name input full width");
+  assert.match(css, /#newLessonRow \.create-lesson-btn\{width:100%\}/,
+    "Create full width");
+  const html = read(TEACHER_HTML);
+  const form = html.slice(html.indexOf('id="newLessonRow"'));
+  assert.ok(form.indexOf('id="newLessonName"') <
+            form.indexOf('id="typeLinesBtn"') &&
+            form.indexOf('id="typeYoutubeBtn"') <
+            form.indexOf('id="createLessonBtn"'),
+    "order: name, type choice, Create");
+  assert.match(read("js/teacher/lessons.js"),
+    /createLessonBtn"\)\.disabled=!M\.\$\("newLessonName"\)\.value\.trim\(\)/,
+    "typing a name enables Create");
+});
+
+test("youtube player fully visible + expand on editor and practice", () => {
+  for (const rel of ["styles.css", "css/teacher.css"]) {
+    const css = read(rel);
+    assert.match(css, /\.yt-host\{position:relative;width:100%;max-width:100%;box-sizing:border-box;aspect-ratio:16\/9/,
+      rel + ": large 16:9 player, not cropped");
+    assert.match(css, /\.yt-host iframe\{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:100%/,
+      rel + ": iframe fills host");
+    assert.match(css, /\.yt-box\.yt-expanded\{position:sticky/,
+      rel + ": in-page expanded sticky player (iPhone fallback)");
+    assert.match(css, /\.yt-box:fullscreen/, rel + ": native fullscreen");
+  }
+  assert.match(read("index.html"), /id="ytExpandBtn"/, "student practice expand");
+  const t = read(TEACHER_HTML);
+  assert.match(t, /id="ytExpandBtn"/, "teacher practice expand");
+  assert.match(t, /id="ytEditExpandBtn"/, "teacher editor expand");
+  const shared = read("js/shared/youtube.js");
+  assert.match(shared, /YT\.wireExpand = function/, "expand wiring");
+  assert.match(shared, /requestFullscreen/, "native fullscreen tried first");
+  assert.match(shared, /yt-expanded/, "in-page fallback toggled");
+  assert.match(shared, /wireExpand\("ytExpandBtn", "ytBox"\)/, "practice wired");
+  assert.match(read("js/teacher/youtube-lesson.js"),
+    /wireExpand\("ytEditExpandBtn", "ytEditBox"\)/, "editor wired");
+});
+
+
+test("leaving youtube stops playback everywhere, reopen works", () => {
+  const shared = read("js/shared/youtube.js");
+  assert.match(shared, /YT\.stopAll = function/, "stop-all registry");
+  assert.match(shared, /p\.pauseVideo\(\).*p\.stopVideo\(\)/s, "pause+stop");
+  assert.match(shared, /visibilitychange/, "hidden tab stops");
+  assert.match(shared, /pagehide/, "leaving page stops");
+  assert.match(shared, /player\.destroy\(\)/, "practice player destroyed on close");
+  const ed = read("js/teacher/youtube-lesson.js");
+  assert.match(ed, /M\.stopYouTubeEditor = function/, "editor stop");
+  assert.match(ed, /tYouTubeBack"\)\.onclick = function \(\) \{\s*M\.stopYouTubeEditor\(\)/,
+    "back stops editor");
+  assert.match(ed, /M\.stopYouTubeEditor\(\);\s*M\.openTeacherLesson/,
+    "save stops editor before practice");
+  assert.match(ed, /ytSpeed"\)\.value = 1;/, "editor speed defaults 1x");
+  assert.ok(!ed.includes("localStorage.meerlySpeed"),
+    "editor does not inherit saved 2x");
+  for (const rel of ["js/teacher/view-switch.js", "js/teacher/lesson-edit.js"])
+    assert.match(read(rel), /MeerlyYouTube\.stopAll\(\)/, rel + " exit stops");
+  assert.match(read("js/teacher-practice/navigation-settings.js"),
+    /ytClose/, "practice back/home closes player");
+  assert.match(read("js/student/lessons-drive.js"),
+    /ytClose/, "student back closes player");
+  // reopen unsaved: type/id survive reload, editor refills link
+  assert.match(read("js/teacher/local-store.js"),
+    /type:l\.type\|\|null,\s*youtubeId:l\.youtubeId\|\|null/,
+    "youtube type/id restored from phone storage");
+  assert.match(ed, /ytLink"\)\.value = l\.youtubeId/,
+    "reopen editor shows saved link, lines intact on lesson");
+});
+
+test("teacher can delete youtube lesson incl unsaved, with confirm", () => {
+  const lessons = read("js/teacher/lessons.js");
+  assert.match(lessons, /M\.deleteLesson=async function/, "delete lesson");
+  assert.match(lessons, /if\(!l\|\|l\.bundled\)return;/, "built-in protected");
+  assert.match(lessons, /lesson-delete-btn/, "trash in list");
+  assert.match(lessons, /Delete '\+esc\(l\.name\)\+'\?/, "inline confirm in list");
+  assert.match(lessons, /M\.tLessons\.splice\(i,1\)/, "removed from list");
+  assert.match(lessons, /await M\.saveLocal\(\)/, "deletion persists");
+  assert.match(read(TEACHER_HTML), /id="ytDeleteBtn"/, "delete in editor");
+  assert.match(read(TEACHER_HTML), /id="ytDeleteConfirm"/, "editor confirm");
+  assert.match(read("js/teacher/youtube-lesson.js"),
+    /ytDeleteYes"\)\.onclick/, "editor delete wired");
+  for (const rel of ["styles.css", "css/teacher.css"])
+    assert.match(read(rel), /body\{overflow-x:hidden\}/,
+      rel + ": no horizontal scroll from player");
 });

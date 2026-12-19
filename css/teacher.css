@@ -355,9 +355,9 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
   border:1.5px dashed rgba(150,105,15,.75);box-shadow:0 6px 14px rgba(199,154,59,.3);
   transition:transform .12s}
 .new-lesson-btn:active{transform:scale(.98)}
-.new-lesson-row{display:flex;gap:8px;margin-top:10px}
+.new-lesson-row{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .new-lesson-row[hidden]{display:none}
-.new-lesson-row input{flex:1;min-width:0;font:inherit;font-size:16px;font-weight:600;color:var(--ink);
+.new-lesson-row input{width:100%;box-sizing:border-box;min-width:0;font:inherit;font-size:16px;font-weight:600;color:var(--ink);
   background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:0 14px;min-height:52px;outline:none}
 .new-lesson-row input:focus{border-color:var(--maroon);box-shadow:0 0 0 3px var(--maroon-soft)}
 .new-lesson-row input::placeholder{color:#9a7d68;font-weight:500}
@@ -591,7 +591,8 @@ button:disabled{cursor:not-allowed}
 .phone{margin-top:calc(10px + env(safe-area-inset-top,0px));min-height:calc(100dvh - 20px - env(safe-area-inset-top,0px))}
 
 /* YouTube lesson editor + type choice */
-.lesson-type-row{display:flex;gap:8px;margin:8px 0}
+.lesson-type-row{display:flex;gap:8px;margin:0}
+#newLessonRow .create-lesson-btn{width:100%}
 .lesson-type{flex:1;padding:11px 8px;border-radius:12px;border:1px solid var(--line,#e3d3ae);
   background:#fffaf0;font:inherit;font-weight:600;color:inherit;cursor:pointer}
 .lesson-type.is-picked{background:var(--maroon,#6d1220);color:#fffaf0;border-color:var(--maroon,#6d1220)}
@@ -615,3 +616,32 @@ button:disabled{cursor:not-allowed}
 .yt-line-btns button:disabled{opacity:.45}
 #tYouTubeScreen .state-legend{margin-top:auto;padding-top:16px}
 #ytSaveBtn{width:100%;margin-top:6px}
+/* YouTube lesson: large embedded video above the lines */
+.yt-box{margin:10px 0 4px;width:100%;box-sizing:border-box}
+.yt-host{position:relative;width:100%;max-width:100%;box-sizing:border-box;aspect-ratio:16/9;background:#1c0d10;
+  border-radius:14px;overflow:hidden;border:1px solid var(--line,#e3d3ae)}
+.yt-host iframe{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:100%;border:0;display:block}
+.yt-error{margin:8px 2px 0;font-size:14px;font-weight:600;color:var(--maroon-deep,#6d1220);text-align:center}
+
+/* expand: native fullscreen where supported, else in-page
+   sticky full-bleed so marking/practice controls stay reachable */
+.yt-expand-btn{margin-top:8px;padding:9px 16px;border-radius:99px;
+  border:1.5px solid var(--line,#e3d3ae);background:#fffaf0;font:inherit;
+  font-size:14px;font-weight:600;color:var(--maroon-deep,#6d1220);cursor:pointer}
+.yt-box.yt-expanded{position:sticky;top:0;z-index:20;
+  width:calc(100% + 40px);margin-left:-20px;margin-right:-20px;
+  background:#1c0d10;padding:8px 0 10px;text-align:center}
+.yt-box.yt-expanded .yt-host{border-radius:0;border:none}
+.yt-box:fullscreen{background:#000;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;width:100%}
+.yt-box:fullscreen .yt-host{width:100%;max-height:calc(100dvh - 64px)}
+.lesson-row{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
+.lesson-row .lesson{flex:1;min-width:0}
+.lesson-row .delete-inline{flex-basis:100%}
+.lesson-delete-btn{flex:none;width:52px;border-radius:20px;cursor:pointer;
+  border:1.5px solid rgba(193,39,45,.4);background:rgba(193,39,45,.08);
+  font-size:19px}
+.yt-delete-btn{align-self:center;margin-top:12px;padding:9px 16px;cursor:pointer;
+  border-radius:99px;border:1.5px solid rgba(193,39,45,.4);
+  background:rgba(193,39,45,.08);font:inherit;font-weight:600;color:#a11}
+body{overflow-x:hidden}
