@@ -98,3 +98,8 @@ would — on the same practice page, not a separate preview.
   (Mirabai/brand + Home icon → Lessons); practice Back → Lessons;
   settings/app-settings Back → previous screen; connect/error/empty
   Home → Lessons. No screen is a dead end.
+- Your lessons layout (Dec 19, 2026): compact lesson list is the
+  primary content at top (rows like student lessons); **+ New
+  lesson** is a modest pill below the list; Drive note, legend,
+  storage, Test mode, and Switch to student view are quiet at the
+  very bottom. Same bottom-quiet rule on every teacher screen.

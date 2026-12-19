@@ -1031,3 +1031,22 @@ test("navigation audit: every screen has Home/Back, teacher home is Your lessons
     /practiceBack"\)\.onclick=M\.backFromPractice/,
     "teacher-mode practice Back returns to Your lessons");
 });
+
+test("teacher Your lessons: compact list first, quiet things at bottom", () => {
+  const html = read(TEACHER_HTML);
+  const at = (id) => html.indexOf(`id="${id}"`);
+  assert.ok(at("teacherLessonList") > -1);
+  for (const id of ["newLessonBtn","tDriveStatus","tStorageBanner",
+                    "tStorageValue","testModeBtn","studentViewBtn"])
+    assert.ok(at("teacherLessonList") < at(id),
+      `lessons list before ${id} in DOM`);
+  assert.ok(html.indexOf('class="state-legend"', at("teacherLessonList")) >
+            at("teacherLessonList"), "legend below lessons");
+  const css = read("css/teacher.css");
+  assert.match(css, /\.teacher-lesson-list \.lesson\{padding:12px 16px;min-height:52px\}/,
+    "compact teacher rows");
+  assert.match(css, /\.teacher-lesson-list \.lesson \.name\{font-size:20px\}/);
+  assert.match(css, /\.new-lesson-btn\{[^}]*min-height:44px/,
+    "New lesson modest, not a big banner button");
+  assert.doesNotMatch(css, /\.new-lesson-btn\{[^}]*width:100%/);
+});
