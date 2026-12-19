@@ -88,7 +88,10 @@ and a controllable player — no dead end.
   caption) in IndexedDB; survives reload; orange ● until saved to
   Drive.
 - Drive: one small text file in the lesson folder,
-  `000 - youtube.txt`, created or updated in place:
+  `<Lesson name>.txt` (e.g. `Sudhamayee.txt`), created or
+  updated in place; older `000 - youtube.txt` markers still
+  read and are renamed to the lesson name on the next Push,
+  and renaming the lesson + Push renames folder and marker:
 
   ```
   Meerly YouTube lesson

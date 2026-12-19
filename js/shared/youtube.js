@@ -21,12 +21,38 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     s = Math.max(0, Math.round(s || 0));
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   };
-  /* Marker file (000 - youtube.txt) in the lesson folder:
+  /* Marker file named after the lesson (Sudhamayee.txt) in the
+     lesson folder; older 000 - youtube.txt still reads:
        Meerly YouTube lesson
        https://www.youtube.com/watch?v=VIDEOID
        0:00-0:42 caption words
        0:44-1:20 more words
      Plain text, so it can be read or fixed by hand in Drive. */
+  YT.markerName = function (name) {
+    var clean = String(name || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
+      .replace(/\s+/g, " ").trim().replace(/^[. ]+|[. ]+$/g, "")
+      .slice(0, 100).trim().replace(/[. ]+$/g, "");
+    return (clean || "Lesson") + ".txt";
+  };
+  /* Candidate markers, best first: the lesson-named file, the
+     old 000 - youtube.txt, then any other .txt (its content must
+     still parse as a YouTube lesson). Full-song 000 - lines.txt
+     is never a YouTube marker. */
+  YT.markerCandidates = function (files, lessonName) {
+    var want = YT.markerName(lessonName).toLowerCase();
+    var txt = (files || []).filter(function (f) {
+      return f && f.id && /\.txt$/i.test(f.name || "") &&
+        !/^000\s*-\s*lines\.txt$/i.test(f.name || "");
+    });
+    function rank(f) {
+      var n = String(f.name || "").toLowerCase();
+      return n === want ? 0 : /^000\s*-\s*youtube\.txt$/.test(n) ? 1 : 2;
+    }
+    return txt.sort(function (a, b) {
+      return rank(a) - rank(b) ||
+        String(a.name).localeCompare(String(b.name));
+    });
+  };
   YT.serialize = function (lesson) {
     var out = ["Meerly YouTube lesson",
       "https://www.youtube.com/watch?v=" + lesson.youtubeId];

@@ -23,8 +23,9 @@ M.parseLine=function parseLine(f){var m=String(f.name||"").match(/^(\d+)\s*-?\s*
     src:"https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media&key="+M.CFG.DRIVE_API_KEY})}
 M.isMedia=function isMedia(f){return /audio|video/.test(f.mimeType||"")||/\.(wav|mp3|m4a|aac|ogg|opus|flac|mp4|mov|webm)$/i.test(f.name||"")}
 M.byNum=function byNum(a,b){return a.num-b.num||String(a.name||"").localeCompare(String(b.name||""))}
-M.isYouTubeFile=function isYouTubeFile(f){return /^000\s*-\s*youtube\.txt$/i.test(f.name||"")}
-/* A folder with 000 - youtube.txt is a YouTube lesson: link +
+M.isYouTubeFile=function isYouTubeFile(f){return /\.txt$/i.test(f.name||"")&&!/^000\s*-\s*lines\.txt$/i.test(f.name||"")}
+/* A folder with a lesson-named .txt marker (older folders:
+   000 - youtube.txt) is a YouTube lesson: link +
    markers only, lines play from the embedded player. Its lines
    carry the Drive file id, so the student guard keeps them;
    a phone-only YouTube lesson has no id and is dropped. */
@@ -56,8 +57,9 @@ M.lessonFromFiles=async function lessonFromFiles(name,files){
     }catch(e){}
     /* markers unreadable/malformed: use whatever media is here */
   }
-  var yt=files.filter(M.isYouTubeFile)[0];
-  if(yt){
+  var yts=window.MeerlyYouTube?window.MeerlyYouTube.markerCandidates(files,name):[];
+  for(var yi=0;yi<yts.length;yi++){
+    var yt=yts[yi];
     try{
       var r=await window.MeerlyFetchTimeout("https://www.googleapis.com/drive/v3/files/"+yt.id+
         "?alt=media&key="+M.CFG.DRIVE_API_KEY,{cache:"no-store"},10000);
@@ -68,7 +70,7 @@ M.lessonFromFiles=async function lessonFromFiles(name,files){
             return Object.assign({},l,{num:i+1,id:yt.id})})};
       }
     }catch(e){}
-    /* markers unreadable/malformed: use whatever media is here */
+    /* try the next .txt; unreadable markers fall back to media */
   }
   return{name:name,lines:files.filter(function(f){
     return M.isMedia(f)&&!FS.isFullFile(f)}).map(M.parseLine).sort(M.byNum)};

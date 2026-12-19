@@ -2,7 +2,7 @@
    large here, Mark start / Mark end makes Line 1, 2, 3… with a
    caption under each line. Only the link + markers are saved —
    on this phone (IndexedDB) and, when Drive is connected, as
-   000 - youtube.txt in the lesson folder. */
+   <Lesson name>.txt in the lesson folder. */
 (function (M) {
   var YT = window.MeerlyYouTube;
   var lesson = null, player = null, ready = false, pendingStart = null;
@@ -275,13 +275,20 @@
     M.stopYouTubeEditor();
     M.renderTeacherLessons();
   };
-  /* Drive: 000 - youtube.txt in the lesson folder. Created or
-     updated in place; students read the same file. */
+  /* Drive: <Lesson name>.txt in the lesson folder. An existing
+     marker (old 000 - youtube.txt, or the old lesson name after
+     a rename) is renamed in place — same file, no copy — then
+     updated; students read the same file. */
   M.saveYouTubeToDrive = async function (l) {
     if (!M.token) return false;
     await M.ensureLessonFolder(l);
-    var text = YT.serialize(l);
+    var text = YT.serialize(l), marker = YT.markerName(l.name);
     if (l.ytFileId) {
+      if (l.ytFileName !== marker)
+        await M.api("files/" + l.ytFileId, { method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: marker }) });
+      l.ytFileName = marker;
       var r = await fetch("https://www.googleapis.com/upload/drive/v3/files/" +
         l.ytFileId + "?uploadType=media",
         { method: "PATCH",
@@ -292,14 +299,14 @@
     } else {
       var form = new FormData();
       form.append("metadata", new Blob([JSON.stringify(
-        { name: "000 - youtube.txt", mimeType: "text/plain", parents: [l.id] })],
+        { name: marker, mimeType: "text/plain", parents: [l.id] })],
         { type: "application/json" }));
       form.append("file", new Blob([text], { type: "text/plain" }));
       var r2 = await fetch(
         "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
         { method: "POST", headers: { Authorization: "Bearer " + M.token }, body: form });
       if (!r2.ok) throw new Error("upload");
-      l.ytFileId = (await r2.json()).id;
+      l.ytFileId = (await r2.json()).id; l.ytFileName = marker;
     }
     l.lines.forEach(function (x) { x.ytDrive = true });
     return true;

@@ -64,7 +64,8 @@ controls — and none of that code is even shipped on this page.
 - If the folder contains subfolders, each subfolder is a lesson; if
   it contains files directly, they form one lesson named "Lessons".
   Stray non-media files are ignored. A folder containing
-  `000 - youtube.txt` is a YouTube lesson (see
+  a lesson-named `.txt` marker (older: `000 - youtube.txt`)
+  is a YouTube lesson (see
   [youtube lessons](youtube-lessons.md)).
 - Line order and captions come from file names: `001 - caption.wav`
   is Line 1 with caption "caption" shown under the line, read-only.

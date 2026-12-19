@@ -84,7 +84,9 @@ M.lessonNeedsDrive=function lessonNeedsDrive(l){
   if(l.id&&l.driveName&&l.name!==l.driveName)return true;
   if(l.bundled)return false;
   if(l.type==="youtube")return !!(l.youtubeId&&l.lines.length&&
-    (!l.ytFileId||l.lines.some(function(x){return !x.ytDrive})));
+    (!l.ytFileId||l.lines.some(function(x){return !x.ytDrive})||
+     (l.ytFileName&&window.MeerlyYouTube&&
+      l.ytFileName!==window.MeerlyYouTube.markerName(l.name))));
   if(l.type==="full")return !!(l.lines.length&&
     (!l.fullId||l.fullDirty||!l.linesFileId||
      l.lines.some(function(x){return !x.fsDrive})));

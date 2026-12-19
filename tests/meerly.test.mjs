@@ -488,7 +488,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v32/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v33/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -596,7 +596,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v32/);
+  assert.match(sw, /meerly-v33/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -611,8 +611,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=32/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=22/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=33/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=23/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -766,12 +766,13 @@ test("YouTube lessons: markers only, one type per lesson", () => {
   assert.match(editor, /lesson\.lines\.push\(\{ caption: "", ytStart: pendingStart/);
   assert.ok(editor.includes('data-act="preview"'));
   assert.match(editor, /Start = now/);
-  assert.match(editor, /"000 - youtube\.txt"/, "Drive marker file name");
+  assert.match(editor, /YT\.markerName\(l\.name\)/, "marker named after lesson");
+  assert.doesNotMatch(editor, /name: "000 - youtube\.txt"/, "no old marker name on create");
   assert.match(editor, /local only, even signed in/);
   // local persistence of type/markers across reload
   const local = read("js/teacher/local-store.js");
   assert.match(local, /type:l\.type\|\|null/);
-  assert.match(local, /youtubeId:l\.youtubeId\|\|null,ytFileId:l\.ytFileId\|\|null/);
+  assert.match(local, /youtubeId:l\.youtubeId\|\|null,ytFileId:l\.ytFileId\|\|null,ytFileName:l\.ytFileName\|\|null/);
   assert.match(local, /ytStart:x\.ytStart\|\|0,ytEnd:x\.ytEnd\|\|0/);
   // status icons: phone until Drive marker file saved, then drive
   assert.match(read("js/teacher/state.js"), /if\(x\.id\|\|x\.ytDrive\|\|x\.fsDrive\)return"drive"/);
@@ -806,7 +807,7 @@ test("YouTube practice playback + student view guard", () => {
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     const t = read(rel);
-    assert.match(t, /000\\s\*-\\s\*youtube\\\.txt/, rel);
+    assert.match(t, /markerCandidates\(files,name\)/, rel + " lesson-named + legacy markers");
     assert.match(t, /type:"youtube",youtubeId:parsed\.youtubeId/, rel);
     assert.match(t, /Object\.assign\(\{\},l,\{num:i\+1,id:yt\.id\}\)/, rel);
   }
@@ -1295,8 +1296,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=22/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v32/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=23/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v33/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -2008,8 +2009,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=32$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=32/, "student css versioned");
+    assert.match(m[1], /\?v=33$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=33/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -2361,7 +2362,7 @@ test("playback failures surface on every path, no silent skip", () => {
       f + " no extra cache download per line");
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
-  assert.match(read("sw.js"), /meerly-v32/);
+  assert.match(read("sw.js"), /meerly-v33/);
 });
 
 test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
@@ -2388,4 +2389,52 @@ test("YouTube split duration never hangs waiting", () => {
   assert.match(src, /Couldn't get the video length\. Tap Load to try again\./,
     "10s timeout is a plain error with retry, not a hang");
   assert.match(src, /durFailed/, "failed state painted, not Waiting forever");
+});
+
+test("youtube marker named after lesson; rename+migration on Push", async () => {
+  const s = { console, setTimeout, navigator: { onLine: true },
+    localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
+  const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [], $: () => null };
+  s.window = { MeerlyStudent: M, addEventListener() {} };
+  vm.runInNewContext(read("js/shared/youtube.js"), s);
+  const YT = s.window.MeerlyYouTube;
+  assert.equal(YT.markerName("Sudhamayee"), "Sudhamayee.txt");
+  assert.equal(YT.markerName('A/B: C*?"<>|'), "A B C.txt", "unsafe chars sanitized");
+  assert.equal(YT.markerName("  ...  "), "Lesson.txt");
+  const cands = YT.markerCandidates([
+    { id: "n", name: "notes.txt" }, { id: "o", name: "000 - youtube.txt" },
+    { id: "l", name: "000 - lines.txt" }, { id: "g", name: "Gajendra.txt" },
+  ], "Gajendra");
+  assert.equal(JSON.stringify(cands.map((f) => f.id)), JSON.stringify(["g", "o", "n"]),
+    "lesson-named first, legacy second, any txt last, full-song excluded");
+  // student reads lesson-named and any-.txt markers (content must parse)
+  vm.runInNewContext(read("js/shared/full-song.js"), s);
+  const marker = YT.serialize({ youtubeId: "SoeO0lfM2sk",
+    lines: [{ ytStart: 7, ytEnd: 14, caption: "" }] });
+  s.fetch = async (u) => ({ ok: true, text: async () =>
+    String(u).includes("/bad?") ? "junk\n" : marker });
+  vm.runInNewContext(read("js/student/lessons-drive.js"), s);
+  const F = "application/vnd.google-apps.folder";
+  const tree = {
+    root: [{ id: "g", name: "Gajendra", mimeType: F },
+           { id: "x", name: "Other", mimeType: F }],
+    g: [{ id: "bad", name: "Gajendra.txt", mimeType: "text/plain" },
+        { id: "ok", name: "000 - youtube.txt", mimeType: "text/plain" }],
+    x: [{ id: "any", name: "routing.txt", mimeType: "text/plain" }],
+  };
+  M.driveList = async (id) => tree[id] || [];
+  const found = await M.collectLessons(tree.root, 0, { failed: false });
+  assert.equal(JSON.stringify(found.map((l) => [l.name, l.type])),
+    JSON.stringify([["Gajendra", "youtube"], ["Other", "youtube"]]),
+    "bad lesson-named falls through to legacy; any txt marker reads");
+  // Push renames the same marker file (migration + lesson rename)
+  const editor = read("js/teacher/youtube-lesson.js");
+  assert.match(editor, /l\.ytFileName !== marker[\s\S]{0,240}JSON\.stringify\(\{ name: marker \}\)/,
+    "existing marker renamed in place on Push");
+  assert.match(editor, /name: marker, mimeType: "text\/plain", parents: \[l\.id\]/,
+    "new marker created lesson-named");
+  const load = read("js/teacher/sign-in-drive.js");
+  assert.match(load, /markerCandidates\(fs,folders\[i\]\.name\)/);
+  assert.match(load, /ytFileName:ytFile\.name/, "teacher remembers marker name");
+  assert.match(read("sw.js"), /meerly-v33/);
 });
