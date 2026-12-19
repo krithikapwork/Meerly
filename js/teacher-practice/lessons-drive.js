@@ -267,7 +267,7 @@ M.refreshLessons=function refreshLessons(){
   if(link&&M.CFG.DRIVE_API_KEY&&M.folderId(link))M.connect(link,"lessonsScreen")};
 M.renderLessons=function renderLessons(){
   M.lessons=M.withLocalLessons(M.lessons);
-  M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");
+  M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");M.$("practiceStudentBtn").classList.add("hidden");
   M.paintTestModeBar();
   M.show("lessonsScreen");
   M.$("offlineBanner").classList.toggle("hidden",!M.offline);M.paintDriveHome();
