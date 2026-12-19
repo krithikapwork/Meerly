@@ -19,7 +19,6 @@ M.toTeacher=function toTeacher(){
 window.__toTeacher=M.toTeacher;
 /* Teacher home is Your lessons; sign-in is only the gate before it
    (no Home button there). Student view is the explicit switch. */
-M.$("tLessonsHome").onclick=function(){M.renderTeacherLessons()};
 M.$("studentViewBtn").onclick=M.toStudent;
 M.$("tSigninStudentBtn").onclick=M.toStudent;
 M.$("practiceStudentBtn").onclick=M.toStudent;

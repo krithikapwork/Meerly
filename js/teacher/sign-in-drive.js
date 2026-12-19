@@ -4,6 +4,7 @@
 M.api=function api(path,opts){
   opts=opts||{};opts.headers=Object.assign({Authorization:"Bearer "+M.token},opts.headers||{});
   return fetch("https://www.googleapis.com/drive/v3/"+path,opts).then(function(r){
+    if(r.status===401){M.clearCachedToken();var e=new Error("drive");e.status=401;throw e}
     if(!r.ok)throw new Error("drive");return r.status===204?null:r.json()});
 }
 M.driveList=function driveList(parent){
@@ -57,31 +58,87 @@ M.loadDriveLessons=async function loadDriveLessons(){
 }
 M.signingIn=false;
 M.paintSignin=function paintSignin(){M.$("googleSigninBtn").disabled=M.signingIn}
-M.$("googleSigninBtn").onclick=function(){
+/* Token persistence (teacher page only): Google access tokens
+   live ~1 hour. Cache token + expiry locally so reopening the
+   teacher link goes straight to Your lessons while valid;
+   when expired, try a silent refresh before showing sign-in.
+   Sign out / a 401 clears the cache. */
+M.TOKEN_KEY="meerlyTeacherToken";
+M.cacheToken=function cacheToken(r){
+  M.token=r.access_token;
+  try{localStorage.setItem(M.TOKEN_KEY,JSON.stringify(
+    {token:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000}))}catch(e){}
+};
+M.cachedToken=function cachedToken(){
+  try{var c=JSON.parse(localStorage.getItem(M.TOKEN_KEY)||"null");
+    if(c&&c.token&&c.exp>Date.now()+30000)return c;
+    if(c&&c.token)return{token:c.token,exp:c.exp,expired:true};
+  }catch(e){}
+  return null};
+M.clearCachedToken=function clearCachedToken(){
+  M.token=null;M.entered=false;
+  try{localStorage.removeItem(M.TOKEN_KEY)}catch(e){}
+  var so=M.$("signOutBtn");if(so)so.classList.add("hidden");
+  if(M.show)M.show("tSigninScreen")};
+M.enterTeacher=async function enterTeacher(){
+  M.entered=true;
+  try{await M.loadLocal()}catch(e){}
+  M.renderTeacherLessons();
+  try{await M.loadDriveLessons();M.renderTeacherLessons()}
+  catch(e){if(e&&e.status===401)return;
+    var ds=M.$("tDriveStatus");
+    if(ds)ds.textContent="Couldn't open your Drive. Try again."}
+};
+M.requestToken=function requestToken(silent){
   if(M.signingIn)return;
-  if(!M.CFG.GOOGLE_CLIENT_ID){M.signinMsg("Google sign-in isn't connected yet.");return}
-  if(!window.google||!google.accounts){M.signinMsg("Couldn't reach Google. Try again.");return}
+  if(!M.CFG.GOOGLE_CLIENT_ID){if(!silent)M.signinMsg("Google sign-in isn't connected yet.");return}
+  if(!window.google||!google.accounts){
+    if(!silent)M.signinMsg("Couldn't reach Google. Try again.");return}
   M.signinMsg("");M.signingIn=true;M.paintSignin();
   var tc=google.accounts.oauth2.initTokenClient({
     client_id:M.CFG.GOOGLE_CLIENT_ID,
     scope:"https://www.googleapis.com/auth/drive.file",
     callback:function(r){
-      if(!r||!r.access_token){M.signingIn=false;M.paintSignin();
-        M.signinMsg("Sign-in didn't finish. Try again.");return}
-      M.token=r.access_token;
-      M.loadDriveLessons().then(function(){M.entered=true;M.renderTeacherLessons()})
-        .catch(function(){M.signinMsg("Couldn't open your Drive. Try again.")})
-        .then(function(){M.signingIn=false;M.paintSignin()});
+      M.signingIn=false;M.paintSignin();
+      if(!r||!r.access_token){
+        if(!silent)M.signinMsg("Sign-in didn't finish. Try again.");
+        return}
+      M.cacheToken(r);M.enterTeacher();
     },
-    error_callback:function(){M.signingIn=false;M.paintSignin();
-      M.signinMsg("Sign-in didn't finish. Try again.")}
+    error_callback:function(){
+      M.signingIn=false;M.paintSignin();
+      if(!silent)M.signinMsg("Sign-in didn't finish. Try again.");
+    }
   });
-  tc.requestAccessToken();
+  /* silent refresh: empty prompt reuses prior consent, no UI */
+  tc.requestAccessToken(silent?{prompt:""}:undefined);
+};
+M.$("googleSigninBtn").onclick=function(){M.requestToken(false)};
+M.$("signOutBtn").onclick=function(){
+  M.clearCachedToken();M.signinMsg("")};
+/* Restore on load: valid cache -> straight to Your lessons;
+   expired cache -> silent refresh first, sign-in only if that
+   fails; no cache -> sign-in. */
+M.restoreSignin=function restoreSignin(){
+  var c=M.cachedToken();
+  if(c&&!c.expired){M.token=c.token;M.enterTeacher();return}
+  if(c&&c.expired&&M.CFG.GOOGLE_CLIENT_ID){
+    var tries=0;
+    (function waitGis(){
+      if(window.google&&google.accounts){M.requestToken(true);return}
+      if(++tries<30)setTimeout(waitGis,100);
+    })();
+  }
 };
 /* Until the Google keys are added, Continue opens the teacher pages;
    recording then stays on this phone for the session. Once a client
    ID is set, sign-in is the only way in. */
 if(!M.CFG.GOOGLE_CLIENT_ID)M.$("tContinueBtn").classList.remove("hidden");
 M.$("tContinueBtn").onclick=async function(){await M.loadLocal();M.entered=true;M.renderTeacherLessons()};
+/* after every teacher script has loaded (renderTeacherLessons
+   is defined later); a valid cache hides sign-in at once */
+(function(){var c=M.cachedToken();
+  if(c&&!c.expired){M.token=c.token;M.entered=true;M.show("tLessonsScreen")}})();
+setTimeout(M.restoreSignin,0);
 
 })(window.MeerlyTeacher);

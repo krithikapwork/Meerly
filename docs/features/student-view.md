@@ -28,7 +28,7 @@ controls — and none of that code is even shipped on this page.
    **Play mode**: "Practice along", "Repeat after teacher",
    "Repeat twice", **Done**. Back returns to the lesson; playback
    keeps going while settings change.
-5. **App settings** (gear) — "App settings", "Google Drive",
+5. **Drive folder** (gear) — "Drive folder", "Share folder: Anyone with link, Viewer.",
    "Your lessons" with a "Connected" pill only after the folder was
    actually read, the folder link field (empty and directly pasteable
    when not connected — no **Change folder** tap needed first; when
@@ -91,17 +91,18 @@ controls — and none of that code is even shipped on this page.
 ## Connect Drive home (implemented Dec 19, 2026)
 - First-load home (Mirabai + Meerly + tagline + Lessons) shows a clear **Connect Drive** button when no folder is connected; it disappears once the folder is read successfully. The gear remains to change folder.
 - A student link with `?folder=<folder-id>` auto-connects on open, no pasting.
-- Honest status: "Connected" shows only after the folder was actually read. If the folder is unreadable, home says "Can't read lessons from Drive" with **Retry / Change folder**; if readable but empty, "No lessons in this folder yet" with Retry / Change folder. Never silently built-in only.
+- Exact home sequence: tap Meerly, built-in Hare Rama shows instantly, quiet "Connecting to Drive…" under Lessons while the folder reads in the background, then Drive lessons appear and the progress line disappears. First paint never waits on Drive.
+- Honest status: "Connected" shows only after the folder was actually read. Failure keeps Hare Rama with one short line "Couldn't connect to Drive" + **Retry**; readable but empty is distinct: "No Drive lessons yet" + Retry. No instruction paragraph on home; sharing guidance lives only in **Drive folder** settings. Lessons nested one level deeper (connected folder, then Meerly Lessons, then lesson) and media recognised by extension are collected; an unreadable subfolder counts as failure, not empty.
 - The teacher must share **Meerly Lessons** in Drive as Anyone with the link → Viewer; students get only that folder link, never the whole Drive.
 
 - Disconnect (Dec 19, 2026): gear → **Disconnect** → **Disconnect?**
   forgets the folder on this phone only (Drive files untouched);
   home shows built-in Hare Rama + **Connect Drive** again.
-- First-time paste: opening App settings / Connect Drive with no
+- First-time paste: opening Drive folder / Connect Drive with no
   folder connected shows an empty, editable link field — paste
   immediately, then **Connect**.
 - Navigation audit (Dec 19, 2026): Lessons is home (Mirabai/brand)
-  and carries a Home icon → Lessons; practice Back → Lessons;
+  with **no Home button on home itself** (no dead tap); gear opens **Drive folder**. Home/back/gear icons are one size (44px, 22px glyph) on one baseline on every screen. Practice Back → Lessons;
   playback settings Back → practice; app settings Back/Done →
   where it was opened from; connect Back → previous; folder-error
   Back → previous; empty Home → Lessons. No dead ends.

@@ -1,7 +1,7 @@
 /* Teacher page: Drive connect + lessons list (student pages). */
 (function(M){
 M.folderId=function folderId(s){s=String(s||"").trim();
-  var m=s.match(/folders\/([-\w]+)/)||s.match(/[?&]folder=([-\w]+)/);
+  var m=s.match(/folders\/([-\w]+)/)||s.match(/[?&](?:folder|id)=([-\w]+)/);
   return m?m[1]:(/^[-\w]{20,}$/.test(s)?s:null)}
 M.driveList=function driveList(parent){
   var q=encodeURIComponent("'"+parent+"' in parents and trashed=false");
@@ -12,7 +12,7 @@ M.driveList=function driveList(parent){
 M.parseLine=function parseLine(f){var m=f.name.match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
   return Object.assign({},f,{num:m?+m[1]:999,caption:m?m[2]:"",
     src:"https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media&key="+M.CFG.DRIVE_API_KEY})}
-M.isMedia=function isMedia(f){return /audio|video/.test(f.mimeType||"")}
+M.isMedia=function isMedia(f){return /audio|video/.test(f.mimeType||"")||/\.(wav|mp3|m4a|aac|ogg|opus|flac|mp4|mov|webm)$/i.test(f.name||"")}
 M.byNum=function byNum(a,b){return a.num-b.num}
 M.isYouTubeFile=function isYouTubeFile(f){return /^000\s*-\s*youtube\.txt$/i.test(f.name||"")}
 /* A folder with 000 - youtube.txt is a YouTube lesson: link +
@@ -88,54 +88,98 @@ M.paintTestModeBar=function paintTestModeBar(){
     var el=M.$(id);if(el)el.classList.toggle("hidden",!on)});
 };
 M.connecting=false;
+
+/* Lessons may sit one level deeper than expected (connected
+   folder -> Meerly Lessons -> lesson -> lines), and media may
+   sit beside subfolders: collect both. A subfolder that
+   cannot be read is unreadable, not empty. */
+M.collectLessons=async function collectLessons(files,depth,state){
+  var found=[],lesson=await M.lessonFromFiles("Lessons",files);
+  if(lesson.lines.length)found.push(lesson);
+  if(depth>=2)return found;
+  var folders=files.filter(function(f){return /folder/.test(f.mimeType||"")});
+  for(var i=0;i<folders.length;i++){
+    try{
+      var sub=await M.driveList(folders[i].id),
+          got=await M.collectLessons(sub,depth+1,state);
+      got.forEach(function(l){
+        if(l.name==="Lessons")l.name=folders[i].name;found.push(l)});
+    }catch(e){state.failed=true}
+  }
+  return found;
+};
 M.driveConnected=false;M.driveMsg="";
 M.paintDriveHome=function paintDriveHome(){
-  var saved="";try{saved=localStorage.meerlyFolder||""}catch(e){}
+  var saved="";try{saved=localStorage.meerlyFolder||M.lastLink||""}catch(e){}
   var btn=M.$("connectDriveBtn"),msg=M.$("driveMsg");
-  if(btn)btn.classList.toggle("hidden",!!(M.driveConnected&&!M.driveMsg));
-  if(msg){msg.textContent=M.driveMsg||"";msg.classList.toggle("hidden",!M.driveMsg)}
-  var act=M.$("driveActions");if(act)act.classList.toggle("hidden",!M.driveMsg);
+  if(btn)btn.classList.toggle("hidden",!!(saved||M.driveConnected||M.connecting));
+  if(msg){msg.textContent=M.connecting?"Connecting to Drive…":(M.driveMsg||"");
+    msg.classList.toggle("hidden",!(M.connecting||M.driveMsg))}
+  var act=M.$("driveActions");if(act)act.classList.toggle("hidden",M.connecting||!M.driveMsg);
 };
-M.connect=async function connect(link){
-  M.lastLink=link;M.connecting=true;M.paintConnect();
-  M.$("connectBtn").textContent="Connecting…";
-  M.$("changeFolderBtn").disabled=true;M.$("folderRetryBtn").disabled=true;
+/* Exact home sequence: built-in Hare Rama paints instantly,
+   "Connecting to Drive…" shows under Lessons while the folder
+   is read in the background, then Drive lessons appear and
+   the progress line disappears. Failure keeps Hare Rama with
+   one short line + Retry; empty is its own short line. */
+M.homeVisible=function homeVisible(){
+  var el=M.$("lessonsScreen"),sign=M.$("tSigninScreen");
+  return !!el&&!el.classList.contains("hidden")&&
+    (!sign||sign.classList.contains("hidden"))};
+M.connect=async function connect(link,origin){
+  M.lastLink=link;
+  if(origin&&M.setBackLabel){M.errOrigin=origin;M.setBackLabel("errBack",origin)}
+  var explicit=!!origin&&origin!=="lessonsScreen";
+  if(!M.folderId(link)||!M.CFG.DRIVE_API_KEY){
+    if(explicit){var et=document.querySelector("#folderErrorScreen .err-title");
+      if(et)et.innerHTML=M.CFG.DRIVE_API_KEY?"Can't open<br>this folder":"Drive isn't<br>connected yet";
+      M.show("folderErrorScreen");return}
+    M.driveConnected=false;M.driveMsg="Couldn't connect to Drive";
+    if(!M.lessons.length)M.lessons=[M.DEFAULT_LESSON];
+    M.renderLessons();return}
+  M.connecting=true;M.driveMsg="";
+  if(M.paintConnect)M.paintConnect();
+  if(M.$("connectBtn"))M.$("connectBtn").textContent="Connecting…";
+  if(M.$("changeFolderBtn"))M.$("changeFolderBtn").disabled=true;
+  if(M.refreshButtons)M.refreshButtons();
+  /* instant home first — never wait on Drive to paint */
+  if(M.homeVisible()){
+    if(!M.lessons.length)M.lessons=[M.DEFAULT_LESSON];
+    M.renderLessons();}
   try{
-  if(!M.folderId(link)||!M.CFG.DRIVE_API_KEY){var et=document.querySelector("#folderErrorScreen .err-title");if(et)et.innerHTML=M.CFG.DRIVE_API_KEY?"Can't open<br>this folder":"Drive isn't<br>connected yet";M.show("folderErrorScreen");return}
-  try{
-    var top=await M.driveList(M.folderId(link)),
-        folders=top.filter(function(f){return f.mimeType.indexOf("folder")>=0}),found=[];
-    if(!folders.length)
-      found=[await M.lessonFromFiles("Lessons",top)];
-    else{
-      for(var i=0;i<folders.length;i++){var fs=await M.driveList(folders[i].id);
-        found.push(await M.lessonFromFiles(folders[i].name,fs))}}
+    var top=await M.driveList(M.folderId(link)),state={failed:false},
+        found=await M.collectLessons(top,0,state);
+    if(!found.length&&state.failed)throw new Error("folder");
     try{localStorage.meerlyFolder=link}catch(e){}
     M.driveConnected=true;
     M.lessons=M.studentLessons([M.DEFAULT_LESSON].concat(found));
-    M.driveMsg=M.lessons.length>1?"":"No lessons in this folder yet. In Drive, share Meerly Lessons: Anyone with the link, Viewer.";
+    M.driveMsg=M.lessons.length>1?"":"No Drive lessons yet";
     M.offline=false;
-    M.renderLessons();
   }catch(e){
     M.driveConnected=false;
-    if(!navigator.onLine){M.offline=true;M.lessons=[M.DEFAULT_LESSON];M.renderLessons()}
-    else{M.driveMsg="Can't read lessons from Drive. In Drive, share Meerly Lessons: Anyone with the link, Viewer.";
-      M.lessons=[M.DEFAULT_LESSON];M.renderLessons()}
-  }
+    if(!navigator.onLine){M.offline=true;M.driveMsg=""}
+    else M.driveMsg="Couldn't connect to Drive";
+    M.lessons=[M.DEFAULT_LESSON];
   }finally{
-    M.connecting=false;M.$("connectBtn").textContent="Connect";M.paintConnect();
-    M.$("changeFolderBtn").disabled=false;
-    M.$("folderRetryBtn").disabled=!M.lastLink;
+    M.connecting=false;
+    if(M.$("connectBtn"))M.$("connectBtn").textContent="Connect";
+    if(M.$("changeFolderBtn"))M.$("changeFolderBtn").disabled=false;
+    if(M.$("folderRetryBtn"))M.$("folderRetryBtn").disabled=!M.lastLink;
+    if(M.paintConnect)M.paintConnect();
+    if(M.refreshButtons)M.refreshButtons();
   }
+  /* lessons replace the progress line; don't yank a screen
+     the user moved to while Drive was loading */
+  if(M.homeVisible()||explicit)M.renderLessons();else M.paintDriveHome();
 }
-/* Student always sees the latest: every entry to student home
-   refetches the Drive folder fresh (no-store). No cached list
-   fallback: if latest can't load, built-in only. */
+/* Entry to student home: paint what we have instantly, then
+   refetch the Drive folder fresh in the background. */
 M.refreshLessons=function refreshLessons(){
   var link=M.lastLink||"";
   try{link=link||localStorage.meerlyFolder||""}catch(e){}
-  if(link&&M.CFG.DRIVE_API_KEY&&M.folderId(link)){M.connect(link);return}
-  M.lessons=[M.DEFAULT_LESSON];M.offline=false;M.renderLessons()};
+  if(!M.lessons.length)M.lessons=[M.DEFAULT_LESSON];
+  M.renderLessons();
+  if(link&&M.CFG.DRIVE_API_KEY&&M.folderId(link))M.connect(link,"lessonsScreen")};
 M.renderLessons=function renderLessons(){
   M.lessons=M.withLocalLessons(M.lessons);
   M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");

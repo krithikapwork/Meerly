@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v13/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v14/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -483,14 +483,14 @@ test("student lessons always latest, no cached list fallback", () => {
     const t = read(rel);
     assert.match(t, /fetch\(u,\{cache:"no-store"\}\)/, rel + " Drive fetch no-store");
     assert.match(t, /M\.refreshLessons=function/, rel);
-    assert.match(t, /if\(link&&M\.CFG\.DRIVE_API_KEY&&M\.folderId\(link\)\)\{M\.connect\(link\);return\}/, rel);
-    assert.match(t, /if\(!navigator\.onLine\)\{M\.offline=true;M\.lessons=\[M\.DEFAULT_LESSON\];M\.renderLessons\(\)\}/, rel + " offline: built-in only, no cached list");
+    assert.match(t, /M\.renderLessons\(\);\s*if\(link&&M\.CFG\.DRIVE_API_KEY&&M\.folderId\(link\)\)M\.connect\(link,"lessonsScreen"\)/, rel + " instant paint, then background fetch");
+    assert.match(t, /if\(!navigator\.onLine\)\{M\.offline=true;M\.driveMsg=""\}/, rel + " offline: built-in only, no cached list");
   }
   assert.match(read("js/student/controls-settings.js"), /M\.refreshLessons\(\)/, "student home refetches");
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v13/);
+  assert.match(sw, /meerly-v14/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -505,8 +505,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=9/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=11/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=10/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=12/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -602,8 +602,8 @@ test("student view shows only Drive + built-in, never phone-saved", () => {
       // withLocalLessons itself starts from the studentLessons guard
       assert.match(text, /renderLessons=function renderLessons\(\)\{\s*M\.lessons=M\.withLocalLessons\(M\.lessons\)/);
     // switch/refresh with no latest Drive fetch: built-in only, no cached list
-    assert.match(text, /M\.lessons=\[M\.DEFAULT_LESSON\];M\.offline=false;M\.renderLessons\(\)/);
-    assert.match(text, /M\.offline=true;M\.lessons=\[M\.DEFAULT_LESSON\];M\.renderLessons\(\)/);
+    assert.match(text, /M\.refreshLessons=function[\s\S]*M\.renderLessons\(\);/);
+    assert.match(text, /M\.offline=true;M\.driveMsg=""/);
   }
   // Teacher lesson copy never enters the student lessons list.
   const nav = read("js/teacher-practice/navigation-settings.js");
@@ -922,7 +922,7 @@ test("Connect Drive home + visible Drive failure + save anytime", () => {
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     const js = read(rel);
-    assert.match(js, /Anyone with the link, Viewer/, "sharing explained");
+    assert.doesNotMatch(js, /Anyone with/, "no sharing paragraph on home");
     assert.match(js, /driveConnected=true/, "connected only after fetch");
     assert.match(js, /supportsAllDrives=true/, "all-drives read");
     assert.doesNotMatch(js, /M\.show\("folderErrorScreen"\)\s*;\s*\}\s*\}/,
@@ -948,13 +948,13 @@ test("Connect Drive home + visible Drive failure + save anytime", () => {
 test("honest Drive status: read-fail and empty folder are plain", () => {
   for (const rel of ["index.html", TEACHER_HTML]) {
     assert.match(read(rel), /id="driveRetryBtn"[^>]*>Retry</, rel);
-    assert.match(read(rel), /id="driveChangeBtn"[^>]*>Change folder</, rel);
+    assert.doesNotMatch(read(rel), /id="driveChangeBtn"/, rel + " no extra home button");
   }
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     const js = read(rel);
-    assert.match(js, /Can't read lessons from Drive/, rel + " read-fail");
-    assert.match(js, /No lessons in this folder yet/, rel + " empty");
+    assert.match(js, /Couldn't connect to Drive/, rel + " read-fail");
+    assert.match(js, /No Drive lessons yet/, rel + " empty");
     assert.match(js, /driveConnected=false/, rel + " fail clears connected");
     assert.match(js, /driveActions/, rel + " retry/change shown");
   }
@@ -991,7 +991,7 @@ test("disconnect Drive + paste field editable first time", () => {
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"])
     assert.match(read(rel),
-      /connectDriveBtn[\s\S]*driveConnected&&!M\.driveMsg/,
+      /connectDriveBtn[\s\S]*saved\|\|M\.driveConnected\|\|M\.connecting/,
       rel + " Connect Drive returns when disconnected");
 });
 
@@ -999,7 +999,7 @@ test("navigation audit: every screen has Home/Back, teacher home is Your lessons
   const student = read("index.html"), teacher = read(TEACHER_HTML);
   // student home = Lessons (brand); home control on Lessons itself
   for (const html of [student, teacher]) {
-    assert.match(html, /id="lessonsHome"[^>]*aria-label="Home — Lessons"/);
+    assert.doesNotMatch(html, /id="lessonsHome"/, "no Home button on home itself");
     assert.match(html, /id="practiceBack"[^>]*aria-label="Back — Lessons"/);
     assert.match(html, /id="settingsBack"/);
     assert.match(html, /id="appBack"/);
@@ -1012,21 +1012,17 @@ test("navigation audit: every screen has Home/Back, teacher home is Your lessons
   // teacher: sign-in is only a gate — no Home button there;
   // Your lessons is teacher home, its Home stays in teacher view
   assert.doesNotMatch(teacher, /tSigninHome/, "no Home on teacher sign-in");
-  assert.match(teacher, /id="tLessonsHome"[^>]*aria-label="Home — Your lessons"/);
+  assert.doesNotMatch(teacher, /id="tLessonsHome"/, "no Home button on teacher home itself");
   assert.match(teacher, /id="tRecordBack"/);
   assert.match(teacher, /id="tYouTubeBack"[^>]*aria-label="Back — Your lessons"/);
   const vs = read("js/teacher/view-switch.js");
   assert.doesNotMatch(vs, /tSigninHome/);
-  assert.match(vs, /tLessonsHome"\)\.onclick=function\(\)\{M\.renderTeacherLessons\(\)\}/,
-    "teacher Home goes to Your lessons, not student view");
-  assert.doesNotMatch(vs, /tLessonsHome"\)\.onclick=M\.toStudent/);
+  assert.doesNotMatch(vs, /tLessonsHome/, "no dead teacher-home button");
   // handlers: student screens Home/Back targets
-  assert.match(read("js/student/controls-settings.js"),
-    /lessonsHome"\)\.onclick=M\.goLessons/);
+  assert.doesNotMatch(read("js/student/controls-settings.js"), /lessonsHome/);
   assert.match(read("js/student/controls-settings.js"),
     /practiceBack"\)\.onclick=M\.goLessons/);
-  assert.match(read("js/teacher-practice/navigation-settings.js"),
-    /lessonsHome"\)\.onclick=M\.goLessons/);
+  assert.doesNotMatch(read("js/teacher-practice/navigation-settings.js"), /lessonsHome/);
   assert.match(read("js/teacher-practice/navigation-settings.js"),
     /practiceBack"\)\.onclick=M\.backFromPractice/,
     "teacher-mode practice Back returns to Your lessons");
@@ -1049,4 +1045,117 @@ test("teacher Your lessons: compact list first, quiet things at bottom", () => {
   assert.match(css, /\.new-lesson-btn\{[^}]*min-height:44px/,
     "New lesson modest, not a big banner button");
   assert.doesNotMatch(css, /\.new-lesson-btn\{[^}]*width:100%/);
+});
+
+test("home sequence: Hare Rama instantly, Connecting…, then Drive lessons", async () => {
+  // Behavioural: drive the student connect with a deferred fetch.
+  const els = {};
+  const mkEl = () => ({ textContent: "", disabled: false,
+    classList: { _s: new Set(["hidden"]),
+      toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); },
+      contains(c) { return this._s.has(c); } } });
+  for (const id of ["connectDriveBtn","driveMsg","driveActions","lessonsScreen",
+                    "connectBtn","changeFolderBtn","folderRetryBtn"])
+    els[id] = mkEl();
+  els.lessonsScreen.classList._s.delete("hidden");
+  let resolveList;
+  const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [],
+    DEFAULT_LESSON: { name: "Hare Rama", lines: [{ bundled: true }] },
+    $: (id) => els[id] || null, refreshButtons() {}, setBackLabel() {},
+    show() {}, renders: [],
+    renderLessons() { this.renders.push(this.lessons.map(l => l.name));
+      this.paintDriveHome(); },
+    driveList: () => new Promise(r => { resolveList = r; }) };
+  const sandbox = { window: { MeerlyStudent: M }, console,
+    localStorage: {}, navigator: { onLine: true },
+    document: { querySelector: () => null } };
+  vm.runInNewContext(read("js/student/lessons-drive.js"), sandbox);
+  M.renderLessons = function () { this.renders.push(this.lessons.map(l => l.name));
+    this.paintDriveHome(); };
+  M.driveList = () => new Promise(r => { resolveList = r; });
+  const done = M.connect("https://drive.google.com/drive/folders/Abcdefghijklmnopqrstuv", "lessonsScreen");
+  // instant: built-in painted before fetch resolves, progress shown
+  assert.equal(M.renders[0].join(","), "Hare Rama", "built-in first, no waiting");
+  assert.equal(els.driveMsg.textContent, "Connecting to Drive…");
+  assert.equal(els.driveMsg.classList.contains("hidden"), false);
+  resolveList([{ id: "f1", name: "Prahlad Stuti",
+    mimeType: "application/vnd.google-apps.folder" }]);
+  M.driveList = async () => [{ id: "a1", name: "001.wav",
+    mimeType: "application/octet-stream" }];
+  await done;
+  assert.equal(M.lessons.map(l => l.name).join(","), "Hare Rama,Prahlad Stuti",
+    "Drive lesson appears (media by extension too)");
+  assert.equal(els.driveMsg.textContent, "", "progress disappears");
+  assert.equal(M.driveMsg, "");
+});
+
+test("home failure vs empty: short distinct lines, Hare Rama kept", async () => {
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    const js = read(rel);
+    assert.match(js, /driveMsg="Couldn't connect to Drive"/, rel);
+    assert.match(js, /"No Drive lessons yet"/, rel);
+    assert.doesNotMatch(js, /In Drive, share|Anyone with/, rel + " no paragraph");
+    assert.match(js, /collectLessons/, rel + " nested folder traversal");
+    assert.match(js, /state\.failed/, rel + " unreadable subfolder != empty");
+    assert.match(js, /wav\|mp3\|m4a/, rel + " media by extension fallback");
+  }
+  for (const rel of ["index.html", TEACHER_HTML]) {
+    const html = read(rel);
+    assert.match(html, />Drive folder</, rel + " gear screen titled for what it is");
+    assert.match(html, /Share folder: Anyone with link, Viewer\./,
+      rel + " sharing guidance only in Drive folder settings");
+    assert.doesNotMatch(html.split('id="lessonsScreen"')[1].split("</section>")[0],
+      /Anyone with/, rel + " guidance not on home");
+  }
+});
+
+test("icons aligned one size; no dead buttons anywhere", () => {
+  for (const rel of ["styles.css", "css/teacher.css"]) {
+    const css = read(rel);
+    assert.match(css, /\.home-btn,\.back-btn,\.gear-btn\{width:44px;height:44px;margin:0;align-self:center\}/, rel);
+    assert.match(css, /\.home-btn svg,\.back-btn svg,\.gear-btn svg\{width:22px;height:22px\}/, rel);
+    assert.doesNotMatch(css, /\.gear-btn\{width:46px/, rel + " gear not bigger");
+  }
+  // every button id in both pages has a handler in loaded JS
+  const allJs = walk("js").map(read).join("\n");
+  for (const rel of ["index.html", TEACHER_HTML]) {
+    for (const m of read(rel).matchAll(/<button[^>]*id="([^"]+)"/g)) {
+      const id = m[1];
+      assert.ok(new RegExp(`\\$\\("${id}"\\)\\.(onclick|addEventListener)`).test(allJs) ||
+                allJs.includes(`getElementById("${id}")`) ||
+                allJs.includes(`wireExpand("${id}"`),
+        `${rel}: button #${id} has no handler (dead tap)`);
+    }
+  }
+});
+
+test("teacher sign-in persists: cache, silent refresh, 401, sign out", () => {
+  const js = read("js/teacher/sign-in-drive.js");
+  assert.match(js, /meerlyTeacherToken/, "token cached locally, teacher only");
+  assert.match(js, /exp:Date\.now\(\)\+\(\+r\.expires_in\|\|3600\)\*1000/, "expiry cached");
+  assert.match(js, /c\.exp>Date\.now\(\)\+30000/, "valid cache skips sign-in");
+  assert.match(js, /M\.token=c\.token;M\.entered=true;M\.show\("tLessonsScreen"\)/,
+    "valid cache goes straight to Your lessons");
+  assert.match(js, /c\.expired[\s\S]*M\.requestToken\(true\)/,
+    "expired cache tries silent refresh first");
+  assert.match(js, /requestAccessToken\(silent\?\{prompt:""\}/, "silent prompt");
+  assert.match(js, /r\.status===401\)\{M\.clearCachedToken\(\)/, "401 clears cache");
+  assert.match(js, /signOutBtn"\)\.onclick=function\(\)\{\s*M\.clearCachedToken\(\)/,
+    "sign out clears cache");
+  assert.match(read(TEACHER_HTML), /id="signOutBtn"[^>]*>Sign out</);
+  for (const rel of studentFiles)
+    assert.doesNotMatch(read(rel), /meerlyTeacherToken/, "student never sees token cache");
+});
+
+test("teacher compact layout sizes win the cascade", () => {
+  const css = read("css/teacher.css");
+  const tail = css.slice(css.indexOf("Compact teacher layout"));
+  assert.match(tail, /\.teacher-lesson-list \.lesson\{padding:10px 14px;min-height:48px/);
+  assert.match(tail, /\.teacher-lesson-list \.lesson \.name\{font-size:19px\}/);
+  assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
+  assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
+  assert.match(tail, /\.google-btn\{min-height:52px/);
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=12/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v14/, "SW bump");
 });

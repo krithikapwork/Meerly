@@ -4,6 +4,7 @@
 M.renderTeacherLessons=function renderTeacherLessons(){
   M.show("tLessonsScreen");M.paintStorage();
   var ds=M.$("tDriveStatus");if(ds)ds.textContent=M.driveStatus();
+  var so=M.$("signOutBtn");if(so)so.classList.toggle("hidden",!M.token);
   var list=M.$("teacherLessonList");list.innerHTML="";
   M.tLessons.forEach(function(l,i){
     var row=document.createElement("div");row.className="lesson-row";

@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="css/teacher.css?v=11">
+<link rel="stylesheet" href="css/teacher.css?v=12">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -51,8 +51,8 @@
       <div class="brand-line"><span class="eyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
     </div>
     <div class="setup-state">
-      <h2 class="app-title" style="margin-top:22px">App settings</h2>
-      <div class="settings-label">Google Drive</div>
+      <h2 class="app-title" style="margin-top:22px">Drive folder</h2>
+      <p class="settings-note">Share folder: Anyone with link, Viewer.</p>
       <div class="folder-card">
         <div class="folder-name">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
@@ -85,8 +85,7 @@
         </div>
       </div>
       <span class="lessons-head-right">
-      <button class="home-btn" id="lessonsHome" type="button" aria-label="Home — Lessons" title="Home — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button>
-      <button class="gear-btn" id="gearBtn" type="button" aria-label="App settings">
+      <button class="gear-btn" id="gearBtn" type="button" aria-label="Drive folder">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
       </button></span>
     </div>
@@ -99,7 +98,6 @@
     <button class="connect-drive-btn hidden" id="connectDriveBtn" type="button">Connect Drive</button>
     <div class="drive-actions hidden" id="driveActions">
       <button class="change-btn" id="driveRetryBtn" type="button">Retry</button>
-      <button class="change-btn" id="driveChangeBtn" type="button">Change folder</button>
     </div>
     <button class="view-switch view-switch-bottom" type="button" data-to-teacher>Switch to teacher view</button>
   </section>
@@ -200,7 +198,7 @@
     <div class="err-top-row">
       <button class="home-btn" id="emptyHome" type="button" aria-label="Home — Lessons" title="Home — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button>
       <div class="brand-line"><span class="eyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
-      <button class="gear-btn" id="emptyGear" type="button" aria-label="App settings">
+      <button class="gear-btn" id="emptyGear" type="button" aria-label="Drive folder">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
       </button>
     </div>
@@ -239,7 +237,6 @@
   <!-- 6 · All your lessons -->
   <section class="screen hidden" id="tLessonsScreen">
     <div class="teacher-view-bar" role="status">Teacher view</div>
-    <div class="teacher-top"><button class="home-btn" id="tLessonsHome" type="button" aria-label="Home — Your lessons" title="Home — Your lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button></div>
     <div class="home-brand">
       <div class="medallion-wrap home-medallion"><div class="setup-lotus"><img class="mirabai-img" alt="Mirabai playing the veena, in a Kangra miniature painting"></div></div>
       <div>
@@ -274,6 +271,7 @@
     </div>
     <button class="quiet-btn test-mode-btn" id="testModeBtn" type="button" aria-pressed="false">Test mode: Off</button>
     <button class="quiet-btn student-view-btn" id="studentViewBtn" type="button">Switch to student view</button>
+    <button class="quiet-btn hidden" id="signOutBtn" type="button">Sign out</button>
   </section>
 
   <!-- 7 · Inside one lesson is the practice page itself (above),

@@ -16,7 +16,6 @@ M.$("settingsBack").onclick=function(){M.show(M.current?"practiceScreen":"lesson
 M.$("firstHome").onclick=M.goLessons;
 M.$("errHome").onclick=M.goLessons;
 M.$("emptyHome").onclick=M.goLessons;
-M.$("lessonsHome").onclick=M.goLessons;
 M.$("selectAll").onclick=function(){M.current.lines.forEach(function(l){
   if(!l.error){l.sel=true;l.el.classList.add("selected");
     l.el.setAttribute("aria-pressed","true")}});M.updateCount()};
@@ -73,7 +72,7 @@ M.$("connectBtn").onclick=function(){
   if(!link){M.$("setupField").classList.remove("nudge");
     void M.$("setupField").offsetWidth;M.$("setupField").classList.add("nudge");
     M.$("folder").focus();return}
-  M.connect(link);
+  M.connect(link,"firstScreen");
 };
 M.$("pasteBtn").onclick=async function(){
   try{var t=await navigator.clipboard.readText();
@@ -96,11 +95,12 @@ M.openAppSettings=function openAppSettings(from){
   M.$("connectedPill").style.display=M.driveConnected?"":"none";
   M.show("appSettingsScreen");
 }
+M.$("driveRetryBtn").onclick=function(){var link=M.lastLink||"";try{link=link||localStorage.meerlyFolder||""}catch(e){}if(link)M.connect(link,"lessonsScreen");else M.openAppSettings("lessonsScreen")};
 M.$("gearBtn").onclick=function(){M.openAppSettings("lessonsScreen")};
 M.$("emptyGear").onclick=function(){M.openAppSettings("emptyScreen")};
 M.$("changeFolderBtn").onclick=function(){
   var link=M.$("folder2").value.trim();
-  if(link)M.connect(link);else M.$("folder2").focus();
+  if(link)M.connect(link,"appSettingsScreen");else M.$("folder2").focus();
 };
 /* Disconnect: forget the folder, back to built-in + Connect Drive.
    Two taps (Disconnect -> Disconnect?) so it isn't done by accident. */
@@ -121,7 +121,7 @@ M.$("folder2").addEventListener("focus",function(){if(this.value)this.select()})
 M.leaveAppSettings=function leaveAppSettings(){M.show(M.appSettingsReturn)}
 M.$("appBack").onclick=M.leaveAppSettings;
 M.$("appDoneBtn").onclick=M.leaveAppSettings;
-M.$("folderRetryBtn").onclick=function(){if(M.lastLink)M.connect(M.lastLink);else M.show("firstScreen")};
+M.$("folderRetryBtn").onclick=function(){if(M.lastLink)M.connect(M.lastLink,"folderErrorScreen");else M.show("firstScreen")};
 M.$("folderChangeBtn").onclick=function(){M.openAppSettings("folderErrorScreen")};
 window.__studentHome=M.goLessons;window.__studentRefresh=function(){M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");M.refreshLessons()};window.__studentStop=M.stop;
 /* the teacher's lesson, opened on this same practice page. The copy
@@ -141,11 +141,11 @@ window.__studentPractice=function(teacherLesson){
 document.querySelectorAll("[data-to-teacher]").forEach(function(b){
   b.onclick=function(){if(window.__toTeacher)window.__toTeacher()}});
 var q=new URLSearchParams(location.search);
-if(q.get("folder")){M.$("folder").value=q.get("folder");M.paintConnect();M.connect(q.get("folder"))}
+if(q.get("folder")){M.$("folder").value=q.get("folder");M.paintConnect();M.connect(q.get("folder"),"lessonsScreen")}
 else{
   var saved="";try{saved=localStorage.meerlyFolder||""}catch(e){}
   if(saved){M.$("folder").value=saved;M.paintConnect()}
-  if(saved&&M.CFG.DRIVE_API_KEY)M.connect(saved);
+  if(saved&&M.CFG.DRIVE_API_KEY)M.connect(saved,"lessonsScreen");
   else M.renderLessons();
 }
 })(window.MeerlyTeacherPractice);
