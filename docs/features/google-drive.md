@@ -39,6 +39,12 @@ use Meerly with their own Drive folder.
   (tombstone row with Push to Drive) until pushed. Renaming a
   lesson is local-first too: orange until Push renames the Drive
   lesson folder (see teacher-view.md).
+- **Name collisions (Dec 19, 2026):** Push never adopts or writes
+  into a same-name Drive folder belonging to a different lesson.
+  An unpushed local lesson matching a different Drive folder is
+  flagged on load/sign-in and at Push, stays orange with a plain
+  rename message, and pushes only after a rename; other lessons
+  push normally. Same tracked folder id = normal update.
 - Until a client ID is configured, teacher sign-in shows
   "Google sign-in isn't connected yet." and a temporary **Continue**
   opens the teacher pages with phone-only storage. Once configured,

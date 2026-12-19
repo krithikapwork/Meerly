@@ -316,15 +316,7 @@
      created or updated in place. Students read the same files. */
   M.saveFullToDrive = async function (l) {
     if (!M.token) return false;
-    if (!l.id) {
-      if (!M.rootId) await M.loadDriveLessons();
-      var existing = M.tLessons.filter(function (x) {
-        return x !== l && x.id &&
-          x.name.toLowerCase() === l.name.toLowerCase();
-      })[0];
-      if (existing) l.id = existing.id;
-      else { var f = await M.createFolder(l.name, M.rootId); l.id = f.id }
-    }
+    await M.ensureLessonFolder(l);
     if ((!l.fullId || l.fullDirty) && l.fullBlob) {
       var name = "000 - full" + (l.fullExt || ".m4a");
       var up = await M.uploadFile(l, l.fullBlob, name,

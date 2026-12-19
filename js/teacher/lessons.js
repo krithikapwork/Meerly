@@ -22,13 +22,24 @@ M.renderTeacherLessons=function renderTeacherLessons(){
       sv.onclick=async function(){
         sv.disabled=true;sv.textContent="Pushing…";
         try{await M.saveLessonToDrive(l)}catch(e){
-          var ds=M.$("tDriveStatus");if(ds)ds.textContent="Couldn't push to Drive. Try again.";}
+          var ds=M.$("tDriveStatus");
+          if(ds)ds.textContent=e&&e.duplicateName?e.message:
+            "Couldn't push to Drive. Try again.";}
         M.renderTeacherLessons();
       };
       row.appendChild(sv);
-      var np=document.createElement("span");
-      np.className="not-pushed-note";np.textContent="Not pushed yet";
-      row.appendChild(np);
+      if(l.nameConflict){
+        var cf=document.createElement("span");
+        cf.className="name-conflict-note";
+        cf.textContent=l.name+" already exists in Drive. "+
+          "Rename this lesson to push it.";
+        row.appendChild(cf);
+      }
+      if(!l.nameConflict){
+        var np=document.createElement("span");
+        np.className="not-pushed-note";np.textContent="Not pushed yet";
+        row.appendChild(np);
+      }
     }
     if(M.canRename(l)){
       var ren=document.createElement("button");
@@ -49,8 +60,7 @@ M.renderTeacherLessons=function renderTeacherLessons(){
         var v=rinput.value.trim();
         rsave.disabled=!v||v===l.name;
         rmsg.textContent=!v?"Name can't be empty.":
-          M.tLessons.some(function(x){return x!==l&&
-            x.name.toLowerCase()===v.toLowerCase()})
+          M.lessonNameTaken(v,l)
             ?"A lesson with that name already exists.":"";
         if(rmsg.textContent)rsave.disabled=true;
       }
@@ -111,6 +121,13 @@ M.renderTeacherLessons=function renderTeacherLessons(){
    Local-first: the new name shows at once and the lesson goes
    orange; Push to Drive renames the Drive folder. No Drive write
    here, even signed in. */
+/* One name, one lesson: trimmed, case-insensitive, across local
+   and Drive lessons alike (tLessons holds both). Create and
+   rename share this check. */
+M.lessonNameTaken=function lessonNameTaken(name,except){
+  var n=String(name||"").trim().toLowerCase();if(!n)return false;
+  return M.tLessons.some(function(x){return x!==except&&
+    String(x.name||"").trim().toLowerCase()===n})};
 M.canRename=function canRename(l){
   return !!l&&!l.bundled&&
     l.name.toLowerCase()!==window.MEERLY_BUNDLED.name.toLowerCase()};
@@ -119,10 +136,10 @@ M.renameLesson=async function renameLesson(l,newName){
   if(!M.canRename(l))return{ok:false,error:"This lesson can't be renamed."};
   if(!name)return{ok:false,error:"Name can't be empty."};
   if(name===l.name)return{ok:true};
-  if(M.tLessons.some(function(x){return x!==l&&
-      x.name.toLowerCase()===name.toLowerCase()}))
+  if(M.lessonNameTaken(name,l))
     return{ok:false,error:"A lesson with that name already exists."};
   l.name=name;
+  l.nameConflict=false;
   /* orange until Push; lines keep their own saved state */
   l.unsynced=true;
   await M.saveLocal();
@@ -173,8 +190,13 @@ M.newLessonType="lines";
    stale cached page missing a newer button can never leave Create
    unwired or stuck disabled. */
 M.paintCreate=function paintCreate(){
-  var btn=M.$("createLessonBtn"),name=M.$("newLessonName");
-  if(btn&&name)btn.disabled=!name.value.trim()};
+  var btn=M.$("createLessonBtn"),name=M.$("newLessonName"),
+      msg=M.$("newLessonMsg");
+  if(!btn||!name)return;
+  var dup=M.lessonNameTaken&&M.lessonNameTaken(name.value);
+  btn.disabled=!name.value.trim()||dup;
+  if(msg)msg.textContent=dup?
+    "A lesson with that name already exists.":""};
 M.paintLessonType=function paintLessonType(){
   [["typeLinesBtn","lines"],["typeYoutubeBtn","youtube"],
    ["typeFullBtn","full"]].forEach(function(pair){
@@ -191,7 +213,8 @@ M.paintLessonType=function paintLessonType(){
   el.onclick=function(){M.newLessonType=pair[1];M.paintLessonType()};
 });
 M.createLesson=async function createLesson(){
-  var name=M.$("newLessonName").value.trim();if(!name)return;
+  var name=M.$("newLessonName").value.trim();
+  if(!name||M.lessonNameTaken(name)){M.paintCreate();return}
   var lesson=M.newLessonType==="youtube"
     ?{name:name,type:"youtube",youtubeId:"",lines:[]}
     :M.newLessonType==="full"

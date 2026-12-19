@@ -31,7 +31,8 @@ function serialize(){
           fullExt:l.fullExt||null,fullMime:l.fullMime||null,
           fullSize:l.fullSize||0,fullDur:l.fullDur||0,
           fullDirty:!!l.fullDirty,linesFileId:l.linesFileId||null,
-          unsynced:!!l.unsynced,pendingDeletes:l.pendingDeletes||[],
+          unsynced:!!l.unsynced,nameConflict:!!l.nameConflict,
+          pendingDeletes:l.pendingDeletes||[],
           fullBlob:(!l.fullId||l.fullDirty)&&l.fullBlob?l.fullBlob:null,
       lines:l.lines.map(function(x){
         return{caption:x.caption||"",size:x.size||0,dur:x.dur||0,
@@ -68,7 +69,8 @@ M.loadLocal=function loadLocal(){
           fullExt:l.fullExt||null,fullMime:l.fullMime||null,
           fullSize:l.fullSize||0,fullDur:l.fullDur||0,
           fullDirty:!!l.fullDirty,linesFileId:l.linesFileId||null,
-          unsynced:!!l.unsynced,pendingDeletes:l.pendingDeletes||[],
+          unsynced:!!l.unsynced,nameConflict:!!l.nameConflict,
+          pendingDeletes:l.pendingDeletes||[],
           fullBlob:l.fullBlob||null,
           lines:(l.lines||[]).map(function(x){
             var line={caption:x.caption||"",size:x.size||0,dur:x.dur||0,

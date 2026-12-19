@@ -21,14 +21,33 @@ M.trimmedFile=async function trimmedFile(){
   out.getChannelData(0).set(buf.getChannelData(0).subarray(s,e));
   return{file:M.wavBlob(out),dur:(e-s)/buf.sampleRate};
 }
-M.uploadFile=async function uploadFile(lesson,file,name,mime){
-  if(!lesson.id){
-    if(!M.rootId)await M.loadDriveLessons();
-    var existing=M.tLessons.filter(function(l){
-      return l!==lesson&&l.id&&l.name.toLowerCase()===lesson.name.toLowerCase()})[0];
-    if(existing){lesson.id=existing.id}
-    else{var f=await M.createFolder(lesson.name,M.rootId);lesson.id=f.id}
+/* Push never adopts a same-name Drive folder: that folder is a
+   different lesson until proven otherwise, and writing into it
+   would silently overwrite it. A duplicate name stops the Push
+   plainly; renaming this lesson unblocks it. */
+M.duplicateNameError=function duplicateNameError(l){
+  var e=new Error((l&&l.name?l.name:"A lesson")+
+    " already exists in Drive. Rename this lesson to push it.");
+  e.duplicateName=true;return e};
+M.ensureLessonFolder=async function ensureLessonFolder(l){
+  if(l.id)return l.id;
+  var taken=function(){return M.tLessons.some(function(x){
+    return x!==l&&String(x.name||"").trim().toLowerCase()===
+      String(l.name||"").trim().toLowerCase()})};
+  if(taken())throw M.duplicateNameError(l);
+  if(!M.rootId)await M.loadDriveLessons();
+  if(taken())throw M.duplicateNameError(l);
+  if(M.driveList){
+    var top=await M.driveList(M.rootId);
+    if(top.some(function(f){return /folder/.test(f.mimeType||"")&&
+        String(f.name||"").trim().toLowerCase()===
+        String(l.name||"").trim().toLowerCase()}))
+      throw M.duplicateNameError(l);
   }
+  var f=await M.createFolder(l.name,M.rootId);
+  l.id=f.id;l.driveName=l.name;return l.id};
+M.uploadFile=async function uploadFile(lesson,file,name,mime){
+  await M.ensureLessonFolder(lesson);
   var form=new FormData();
   form.append("metadata",new Blob([JSON.stringify(
     {name:name,mimeType:mime||file.type||"application/octet-stream",
@@ -40,13 +59,7 @@ M.uploadFile=async function uploadFile(lesson,file,name,mime){
   return await r.json();
 }
 M.uploadLine=async function uploadLine(lesson,file,name){
-  if(!lesson.id){
-    if(!M.rootId)await M.loadDriveLessons();
-    var existing=M.tLessons.filter(function(l){
-      return l.name.toLowerCase()===lesson.name.toLowerCase()&&l.id})[0];
-    if(existing){lesson.id=existing.id}
-    else{var f=await M.createFolder(lesson.name,M.rootId);lesson.id=f.id}
-  }
+  await M.ensureLessonFolder(lesson);
   var form=new FormData();
   form.append("metadata",new Blob([JSON.stringify(
     {name:name,mimeType:"audio/wav",parents:[lesson.id]})],{type:"application/json"}));
@@ -86,6 +99,14 @@ M.saveLessonToDrive=async function saveLessonToDrive(l){
     /* rename first: the Drive folder takes the new name, so the
        type saves below never create/adopt a folder by name */
     if(l.id&&l.driveName&&l.name!==l.driveName){
+      if(M.driveList&&M.rootId){
+        var top=await M.driveList(M.rootId);
+        if(top.some(function(f){return f.id!==l.id&&
+            /folder/.test(f.mimeType||"")&&
+            String(f.name||"").trim().toLowerCase()===
+            String(l.name||"").trim().toLowerCase()}))
+          throw M.duplicateNameError(l);
+      }
       await M.api("files/"+l.id,{method:"PATCH",
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify({name:l.name})});
@@ -94,11 +115,7 @@ M.saveLessonToDrive=async function saveLessonToDrive(l){
     if(l.type==="youtube"){await M.saveYouTubeToDrive(l)}
     else if(l.type==="full"){await M.saveFullToDrive(l)}
     else{
-      if(!l.id&&!l.lines.length){
-        if(!M.rootId)await M.loadDriveLessons();
-        var ex=M.tLessons.filter(function(x){return x!==l&&x.id&&x.name.toLowerCase()===l.name.toLowerCase()})[0];
-        if(ex)l.id=ex.id;else{var f=await M.createFolder(l.name,M.rootId);l.id=f.id}
-      }
+      if(!l.id&&!l.lines.length)await M.ensureLessonFolder(l);
       for(var i=0;i<l.lines.length;i++){
         var x=l.lines[i];x.num=i+1;
         if(x.bundled||x.id)continue;
@@ -110,6 +127,7 @@ M.saveLessonToDrive=async function saveLessonToDrive(l){
       if(M.renumberFiles)await M.renumberFiles(l);
     }
     if(l.id)l.driveName=l.name;
+    l.nameConflict=false;
     l.unsynced=false;
     l.lines.forEach(function(x){x.unsynced=false});
     if(M.dirtyLesson===l)M.dirtyLesson=null;
