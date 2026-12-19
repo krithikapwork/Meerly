@@ -311,7 +311,7 @@ test("teacher lessons persist locally (IndexedDB) across reload", () => {
   assert.match(store, /M\.loadLocal=/);
   assert.match(store, /blob:/, "audio blobs stored, not blob URLs");
   assert.match(store, /Couldn't save on this phone/, "warns if save fails");
-  assert.ok(read(TEACHER_HTML).includes('src="js/teacher/local-store.js"'));
+  assert.match(read(TEACHER_HTML), /src="js\/teacher\/local-store\.js\?v=\d+"/, "versioned script, no mixed cache");
   for (const rel of ["js/teacher/lessons.js","js/teacher/save-upload.js","js/teacher/lesson-edit.js"]) {
     assert.match(read(rel), /saveLocal\(\)/, `${rel} must persist changes`);
   }
@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v16/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v17/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -490,7 +490,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v16/);
+  assert.match(sw, /meerly-v17/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -747,7 +747,7 @@ test("new lesson form: name full row, type row, Create full width", () => {
             form.indexOf('id="createLessonBtn"'),
     "order: name, type choice, Create");
   assert.match(read("js/teacher/lessons.js"),
-    /createLessonBtn"\)\.disabled=!M\.\$\("newLessonName"\)\.value\.trim\(\)/,
+    /btn\.disabled=!name\.value\.trim\(\)/,
     "typing a name enables Create");
 });
 
@@ -1128,7 +1128,8 @@ test("icons aligned one size; no dead buttons anywhere", () => {
       const id = m[1];
       assert.ok(new RegExp(`\\$\\("${id}"\\)\\.(onclick|addEventListener)`).test(allJs) ||
                 allJs.includes(`getElementById("${id}")`) ||
-                allJs.includes(`wireExpand("${id}"`),
+                allJs.includes(`wireExpand("${id}"`) ||
+                allJs.includes(`["${id}",`),
         `${rel}: button #${id} has no handler (dead tap)`);
     }
   }
@@ -1161,7 +1162,7 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=14/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v16/, "SW bump");
+  assert.match(read("sw.js"), /meerly-v17/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1304,6 +1305,45 @@ test("new lesson auto-name: next unused Lesson N, editable, no duplicates", () =
   els.newLessonBtn.onclick();
   assert.equal(els.newLessonName.value, "Lesson 1", "pre-filled on open");
   assert.equal(els.createLessonBtn.disabled, false, "Create ready");
+});
+
+test("Create works: stale page missing Full button, Drive hang, all types", async () => {
+  // Stale cached HTML without typeFullBtn must not kill Create wiring
+  // (Krithika Dec 19: edited name, Create still dead), and Create must
+  // open instantly even if Drive never answers.
+  for (const type of ["lines", "youtube", "full"]) {
+    const els = {};
+    const mkEl = () => ({ value: "", hidden: true, disabled: true,
+      classList: { toggle() {}, add() {}, remove() {} },
+      setAttribute() {}, addEventListener() {}, focus() {}, select() {} });
+    let opened = null;
+    const M = { tLessons: [{ name: "Hare Rama" }], token: "tok", rootId: null,
+      $: (id) => id === "typeFullBtn" ? null
+        : (els[id] || (els[id] = mkEl())),
+      saveLocal() {}, renderTeacherLessons() {},
+      loadDriveLessons: () => new Promise(() => {}), // Drive hangs
+      openTeacherLesson: (i) => { opened = "lines:" + i; },
+      openYouTubeEditor: () => { opened = "youtube"; },
+      openFullEditor: () => { opened = "full"; } };
+    const sandbox = { window: { MeerlyTeacher: M }, console,
+      document: { createElement: () => mkEl() } };
+    vm.runInNewContext(read("js/teacher/lessons.js"), sandbox);
+    els.newLessonBtn.onclick();
+    assert.equal(els.newLessonName.value, "Lesson 1", type + " auto-name");
+    assert.equal(els.createLessonBtn.disabled, false, type + " Create enabled");
+    assert.equal(typeof els.createLessonBtn.onclick, "function",
+      type + " Create wired despite missing Full button");
+    M.newLessonType = type; M.paintLessonType();
+    assert.equal(els.createLessonBtn.disabled, false, type + " still enabled");
+    await Promise.race([els.createLessonBtn.onclick(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("hung")), 500))]);
+    assert.equal(M.tLessons[0].name, "Lesson 1", type + " lesson added");
+    assert.ok(opened && opened.startsWith(type), type + " opened: " + opened);
+  }
+  // teacher scripts are versioned so phones never mix old/new files
+  const html = read(TEACHER_HTML);
+  for (const m of html.matchAll(/<script src="((?:js|assets)\/[^"?]+)"><\/script>/g))
+    assert.fail("unversioned teacher script: " + m[1]);
 });
 
 test("teacher sign-in cache behaviour: valid / expired / 401 / sign-out", async () => {
