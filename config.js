@@ -2,3 +2,8 @@
    the Drive API and https://krithikapwork.github.io/*).
    The key only reads anyone-with-the-link lesson folders. */
 window.MEERLY_CONFIG={DRIVE_API_KEY:"AIzaSyCc0CVWeP0kjA2IX_USSakZXLSWn4XQnag",CACHE_CAP_MB:200};
+
+/* Build stamp shown tiny at the bottom of home/settings so
+   Krithika can tell whether her phone has the latest build.
+   Update on every PR/deploy, with the SW/script version. */
+window.MEERLY_BUILD="Meerly v36 \u00b7 Dec 19, 5:27 PM";

@@ -488,7 +488,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v33/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v36/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -557,7 +557,7 @@ test("teacher <-> student view switching repeatedly, no state loss", () => {
   }
 });
 
-test("teacher: tiny saved/pushed icons per lesson/line with legend", () => {
+test("teacher: tiny saved/pushed icons per lesson/line, no legend", () => {
   const s = { Audio: class {}, window: { MEERLY_BUNDLED: { name: "Hare Rama", lines: [] },
     MEERLY_CONFIG: {} } };
   vm.runInNewContext(read("js/teacher/state.js"), s);
@@ -574,8 +574,8 @@ test("teacher: tiny saved/pushed icons per lesson/line with legend", () => {
   assert.match(M.stateIcon("drive"), /✓/);
   assert.match(M.driveStatus(), /Drive isn't connected yet/);
   const html = read(TEACHER_HTML);
-  assert.equal((html.match(/state-legend/g) || []).length, 5, "legend on lessons + inside lesson + record + YouTube + full-song editors");
-  assert.match(html, /🔒 built-in/);
+  assert.equal((html.match(/state-legend/g) || []).length, 0, "legend removed Dec 19 layout");
+  assert.doesNotMatch(html, /🔒 built-in/, "legend removed");
   assert.match(read("js/teacher/lessons.js"), /M\.stateIcon\(M\.lessonState\(l\)\)/);
   const lines = read("js/teacher-practice/lesson-lines.js");
   assert.match(lines, /stateIcon\(window\.MeerlyTeacher\.lineState\(line\)\)/);
@@ -596,7 +596,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v33/);
+  assert.match(sw, /meerly-v36/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -611,8 +611,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=33/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=23/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=36/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=26/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -620,9 +620,8 @@ test("built-in lines render whole, controls only on own lines", () => {
   const lines = read("js/teacher-practice/lesson-lines.js");
   // wiring must be guarded like the markup: unguarded querySelector
   // on a built-in line threw, killing line 2, playback and labels
-  assert.match(lines, /if\(M\.teacherMode&&!line\.bundled\)\{\s*var confirm=d\.querySelector/);
-  assert.match(lines, /if\(M\.teacherMode&&!line\.bundled\)\{\s*var confirm=line\.el\.querySelector/);
-  assert.doesNotMatch(lines, /if\(M\.teacherMode\)\{\s*var confirm=/);
+  assert.match(lines, /if\(M\.teacherMode&&!line\.bundled\)\{[\s\S]{0,400}d\.querySelector\("\.trash-btn"\)\.onclick/);
+  assert.match(lines, /if\(M\.teacherMode&&!line\.bundled\)\{\s*line\.el\.querySelector\("\.trash-btn"\)\.onclick/);
   // icon inline with the Line label, not a separate row
   assert.match(lines, />Line '\+\(idx\+1\)\+\s*\(M\.teacherMode&&window\.MeerlyTeacher\?window\.MeerlyTeacher\.stateIcon/);
   // stored snapshot never drops the 2 built-in lines
@@ -633,15 +632,11 @@ test("built-in lines render whole, controls only on own lines", () => {
   const edit = read("js/teacher/lesson-edit.js");
   assert.ok(edit.indexOf("recordNextLabel") < edit.indexOf("__studentPractice(M.current)"),
     "Record Line N label before render");
-  // legend at bottom: after record/save buttons, and on record screen
   const html = read(TEACHER_HTML);
-  assert.ok(html.indexOf("saveOrderBtn") < html.indexOf("state-legend", html.indexOf("teacherExtras")),
-    "legend below record button");
-  assert.ok(html.indexOf('id="tRecordScreen"') < html.lastIndexOf("state-legend"),
-    "legend on record screen");
+  assert.doesNotMatch(html, /state-legend/, "legend removed");
 });
 
-test("view switches at bottom as actions; teacher info at top; drive/legend/storage below lessons", () => {
+test("view switches pinned top as actions; teacher info at top; drive/storage below lessons", () => {
   const html = read(TEACHER_HTML);
   // student home: no Teacher button in header, switch below lessons
   assert.doesNotMatch(html, /data-to-teacher>Teacher</, "no bare Teacher label");
@@ -651,25 +646,18 @@ test("view switches at bottom as actions; teacher info at top; drive/legend/stor
     "switch below lesson list, not header");
   assert.ok(html.indexOf('id="gearBtn"') < html.indexOf('id="lessonList"'), "gear stays in header");
   // teacher: quiet info top, action bottom on lessons/sign-in/practice
-  assert.equal((html.match(/>Switch to student view</g) || []).length, 3);
+  assert.equal((html.match(/>Switch to student view</g) || []).length, 6, "switch on every teacher screen incl editors");
   for (const id of ["studentViewBtn", "tSigninStudentBtn", "practiceStudentBtn"])
     assert.match(read("js/teacher/view-switch.js"), new RegExp(id + '"\\)\\.onclick=M\\.toStudent'));
   // below lessons to bottom: list < drive status < legend < storage < switch
   const i = (s) => html.indexOf(s, html.indexOf('id="tLessonsScreen"'));
   assert.ok(i('id="teacherLessonList"') < i('id="tDriveStatus"'), "drive below lessons");
-  assert.ok(i('id="tDriveStatus"') < i("state-legend"), "legend below drive");
-  assert.ok(i("state-legend") < i('id="tStorageValue"'), "storage below legend");
+  assert.ok(i('id="tDriveStatus"') < i('id="tStorageValue"'), "storage below drive");
   assert.ok(i('id="tStorageValue"') < i('id="studentViewBtn"'), "switch last");
-  assert.match(read("css/teacher.css"), /\.view-switch-bottom\{align-self:center;margin-top:auto/);
+  assert.match(read("css/teacher.css"), /\.view-switch-bottom,\.student-view-btn\{position:absolute;top:2px;right:0/, "switch pinned top");
   assert.doesNotMatch(read("index.html"), /Switch to teacher view|Switch to student view/,
     "student link has no teacher switch");
-  // legend words unobtrusive, all the way at the bottom on every screen
-  assert.ok(html.indexOf('id="practiceStudentBtn"') < html.indexOf("state-legend", html.indexOf('id="teacherExtras"')),
-    "practice legend last, below switch");
-  assert.ok(html.lastIndexOf("state-legend") > html.indexOf('id="tRecordScreen"'), "record legend present");
-  const tcss2 = read("css/teacher.css");
-  assert.match(tcss2, /\.state-legend\{font-size:9\.5px[^}]*opacity:\.72/);
-  assert.match(tcss2, /#tRecordScreen \.state-legend\{margin-top:auto/);
+  assert.doesNotMatch(html, /state-legend/, "legend removed Dec 19 layout");
 });
 
 test("student view shows only Drive + built-in, never phone-saved", () => {
@@ -766,13 +754,12 @@ test("YouTube lessons: markers only, one type per lesson", () => {
   assert.match(editor, /lesson\.lines\.push\(\{ caption: "", ytStart: pendingStart/);
   assert.ok(editor.includes('data-act="preview"'));
   assert.match(editor, /Start = now/);
-  assert.match(editor, /YT\.markerName\(l\.name\)/, "marker named after lesson");
-  assert.doesNotMatch(editor, /name: "000 - youtube\.txt"/, "no old marker name on create");
+  assert.match(editor, /markerName\(l\.name\)/, "Drive marker named after lesson");
   assert.match(editor, /local only, even signed in/);
   // local persistence of type/markers across reload
   const local = read("js/teacher/local-store.js");
   assert.match(local, /type:l\.type\|\|null/);
-  assert.match(local, /youtubeId:l\.youtubeId\|\|null,ytFileId:l\.ytFileId\|\|null,ytFileName:l\.ytFileName\|\|null/);
+  assert.match(local, /youtubeId:l\.youtubeId\|\|null,ytFileId:l\.ytFileId\|\|null/);
   assert.match(local, /ytStart:x\.ytStart\|\|0,ytEnd:x\.ytEnd\|\|0/);
   // status icons: phone until Drive marker file saved, then drive
   assert.match(read("js/teacher/state.js"), /if\(x\.id\|\|x\.ytDrive\|\|x\.fsDrive\)return"drive"/);
@@ -807,7 +794,7 @@ test("YouTube practice playback + student view guard", () => {
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     const t = read(rel);
-    assert.match(t, /markerCandidates\(files,name\)/, rel + " lesson-named + legacy markers");
+    assert.match(t, /markerCandidates\(files,name\)/, rel + " lesson-named marker, legacy fallback");
     assert.match(t, /type:"youtube",youtubeId:parsed\.youtubeId/, rel);
     assert.match(t, /Object\.assign\(\{\},l,\{num:i\+1,id:yt\.id\}\)/, rel);
   }
@@ -1171,8 +1158,7 @@ test("teacher Your lessons: compact list first, quiet things at bottom", () => {
                     "tStorageValue","testModeBtn","studentViewBtn"])
     assert.ok(at("teacherLessonList") < at(id),
       `lessons list before ${id} in DOM`);
-  assert.ok(html.indexOf('class="state-legend"', at("teacherLessonList")) >
-            at("teacherLessonList"), "legend below lessons");
+  assert.doesNotMatch(html, /state-legend/, "legend removed");
   const css = read("css/teacher.css");
   assert.match(css, /\.teacher-lesson-list \.lesson\{padding:12px 16px;min-height:52px\}/,
     "compact teacher rows");
@@ -1296,8 +1282,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=23/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v33/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=26/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v36/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1901,8 +1887,8 @@ test("youtube split here: tap while playing, undo, finish on save", () => {
     /pauseVideo|seekTo|stopVideo/,
     "split tap never pauses or seeks: video keeps playing");
   assert.match(editor, /splitStack\.pop\(\)/, "undo last split");
-  assert.match(editor, /YT\.finishLine\(lesson\.lines, duration\(\)\)/,
-    "save closes the final partial line");
+  assert.match(editor, /YT\.finishLine\(lesson\.lines,\s*nowT > 0 \? Math\.min\(nowT, duration\(\) \|\| nowT\) : duration\(\)\)/,
+    "save closes tail where she stopped, not video end");
   assert.match(editor, /ytSplitHereBtn"\)\.disabled = !ready/);
 });
 
@@ -2009,8 +1995,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=33$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=33/, "student css versioned");
+    assert.match(m[1], /\?v=36$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=36/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -2106,6 +2092,8 @@ test("youtube modes actually play: along, muted your-turn, twice", async () => {
   M.ytOpen(M.current);
   await new Promise((r) => setTimeout(r, 20));
   assert.ok(player, "player created");
+  assert.ok(els.ytNativeShield.classList.contains("hidden"),
+    "native controls live before app Play");
   const waitFor = async (cond, what) => {
     for (let i = 0; i < 60; i++) {
       if (cond()) return;
@@ -2121,6 +2109,9 @@ test("youtube modes actually play: along, muted your-turn, twice", async () => {
   // (iOS shape) — watchdog must restart it, then advance with no pause.
   player.ignorePlay = true;
   M.ytPlayFrom(-1);
+  assert.ok(!els.ytNativeShield.classList.contains("hidden") &&
+    els.ytBox.classList.contains("yt-native-disabled"),
+    "native YouTube controls disabled while lines play");
   assert.equal(seeks.at(-1), 0, "along seeks first selected line");
   assert.equal(player.state, 2, "seek left player paused");
   await waitFor(() => player.plays >= 2, "watchdog re-issues playVideo");
@@ -2130,6 +2121,9 @@ test("youtube modes actually play: along, muted your-turn, twice", async () => {
   await waitFor(() => seeks.at(-1) === 1 && player.state === 1,
     "along advances to line 2 playing");
   M.ytStop();
+  assert.ok(els.ytNativeShield.classList.contains("hidden") &&
+    !els.ytBox.classList.contains("yt-native-disabled"),
+    "Stop re-enables native YouTube controls");
   // Repeat after teacher: line full volume, SAME segment muted
   // (video only), then next line with volume restored.
   curMode = "repeat"; seeks.length = 0;
@@ -2362,7 +2356,7 @@ test("playback failures surface on every path, no silent skip", () => {
       f + " no extra cache download per line");
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
-  assert.match(read("sw.js"), /meerly-v33/);
+  assert.match(read("sw.js"), /meerly-v36/);
 });
 
 test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
@@ -2389,6 +2383,54 @@ test("YouTube split duration never hangs waiting", () => {
   assert.match(src, /Couldn't get the video length\. Tap Load to try again\./,
     "10s timeout is a plain error with retry, not a hang");
   assert.match(src, /durFailed/, "failed state painted, not Waiting forever");
+});
+
+test("undo toast exists before scripts wire it (delete/new-lesson crash)", () => {
+  const html = read(TEACHER_HTML);
+  const toast = html.indexOf('id="undoToastBtn"');
+  const firstScript = html.indexOf('<script src="js/');
+  assert.ok(toast > -1 && toast < firstScript,
+    "undoToastBtn must be in the DOM before lessons.js runs; " +
+    "after the scripts it crashed wiring and killed delete + New lesson");
+  assert.match(read("js/teacher/lessons.js"),
+    /if\(M\.\$\("undoToastBtn"\)\)M\.\$\("undoToastBtn"\)\.onclick/,
+    "undo wiring null-guarded against stale cached HTML");
+});
+
+test("line delete is immediate with Undo, no inline confirm", () => {
+  const src = read("js/teacher-practice/lesson-lines.js");
+  assert.doesNotMatch(src, /di-delete|Delete Line '.*\?/,
+    "no Delete/Cancel confirm on line trash");
+  assert.match(src, /trash-btn"\)\.onclick=function\(e\)\{\s*e\.stopPropagation\(\);M\.stop\(\);\s*if\(window\.__teacherDeleteLine\)/,
+    "trash deletes at once; Undo bar follows");
+});
+
+test("build stamp tiny at bottom, student + teacher", () => {
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v36 /,
+    "stamp updated with SW/script version each PR");
+  for (const f of ["index.html", TEACHER_HTML])
+    assert.match(read(f), /data-build-stamp/, f + " shows stamp");
+  assert.match(read("js/shared/helpers.js"), /data-build-stamp/,
+    "helpers paint the stamp");
+});
+
+test("native YouTube controls disabled while lines play, student + teacher", () => {
+  for (const f of ["index.html", TEACHER_HTML]) {
+    const html = read(f);
+    assert.match(html,
+      /id="ytNativeShield" class="yt-native-shield hidden"/,
+      f + " shield present, hidden until app Play");
+    assert.ok(html.indexOf('id="ytNativeShield"') <
+      html.indexOf('id="ytExpandBtn"'),
+      f + " expand icon after shield (stays above it)");
+  }
+  for (const f of ["styles.css", "css/teacher.css"])
+    assert.match(read(f),
+      /\.yt-native-shield\{position:absolute;inset:0;z-index:5;/,
+      f + " shield covers player, below expand z-index 6");
+  const yt = read("js/shared/youtube.js");
+  assert.match(yt, /shield\.classList\.toggle\("hidden", !playing\)/,
+    "shield follows app Playing state (Play on, Stop/end off)");
 });
 
 test("youtube marker named after lesson; rename+migration on Push", async () => {
@@ -2436,5 +2478,5 @@ test("youtube marker named after lesson; rename+migration on Push", async () => 
   const load = read("js/teacher/sign-in-drive.js");
   assert.match(load, /markerCandidates\(fs,folders\[i\]\.name\)/);
   assert.match(load, /ytFileName:ytFile\.name/, "teacher remembers marker name");
-  assert.match(read("sw.js"), /meerly-v33/);
+  assert.match(read("sw.js"), /meerly-v36/);
 });
