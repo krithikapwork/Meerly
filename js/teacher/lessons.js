@@ -89,27 +89,8 @@ M.renderTeacherLessons=function renderTeacherLessons(){
     }
     list.appendChild(row);
   });
-  var pendingDeletes=M.pendingLessonDeletes?M.pendingLessonDeletes():[];
-  if(pendingDeletes.length){
-    var prow=document.createElement("div");prow.className="lesson-row";
-    var plabel=document.createElement("span");plabel.className="name";
-    plabel.textContent=pendingDeletes.length+" deleted on this phone";
-    var pbtn=document.createElement("button");
-    pbtn.className="save-drive-btn";pbtn.type="button";
-    pbtn.textContent="Push to Drive";pbtn.disabled=!M.token||M.savingToDrive;
-    pbtn.onclick=async function(){
-      pbtn.disabled=true;pbtn.textContent="Pushing…";
-      try{
-        for(var k=0;k<pendingDeletes.length;k++)
-          await M.api("files/"+pendingDeletes[k].id,{method:"DELETE"});
-        M.setPendingLessonDeletes([]);
-      }catch(e){
-        var ds2=M.$("tDriveStatus");
-        if(ds2)ds2.textContent="Couldn't push to Drive. Try again.";}
-      M.renderTeacherLessons();
-    };
-    prow.appendChild(plabel);prow.appendChild(pbtn);list.appendChild(prow);
-  }
+  /* Pending lesson deletes are invisible: no row, no count.
+     They apply silently on the next Push to Drive (any lesson). */
 }
 /* Rename a lesson (all types; built-in Hare Rama stays locked).
    Local-first: the new name shows at once and the lesson goes

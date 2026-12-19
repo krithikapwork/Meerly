@@ -36,7 +36,8 @@ use Meerly with their own Drive folder.
   ✓ after push; any later edit/reorder/delete returns to orange
   until the next push. Unsynced local lessons win over the Drive
   copy on reload/sign-in, and locally deleted lessons stay deleted
-  (tombstone row with Push to Drive) until pushed. Renaming a
+  invisibly — no row, no deleted count — applying silently on the
+  next Push to Drive of any lesson. Renaming a
   lesson is local-first too: orange until Push renames the Drive
   lesson folder (see teacher-view.md).
 - **Name collisions (Dec 19, 2026):** Push never adopts or writes

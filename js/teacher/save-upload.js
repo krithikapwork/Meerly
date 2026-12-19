@@ -85,12 +85,27 @@ M.lessonNeedsDrive=function lessonNeedsDrive(l){
   return !l.id||l.lines.some(function(x){return !x.bundled&&!x.id});
 };
 M.savingToDrive=false;
+/* Whole-lesson deletes wait invisibly on this phone and apply
+   silently on the next Push to Drive, whichever lesson is pushed.
+   A failed delete stays queued for the next Push; it never blocks
+   or fails the lesson being pushed. */
+M.flushPendingLessonDeletes=async function flushPendingLessonDeletes(exceptId){
+  if(!M.pendingLessonDeletes||!M.setPendingLessonDeletes)return;
+  var pending=M.pendingLessonDeletes(),keep=[];
+  for(var k=0;k<pending.length;k++){
+    if(exceptId&&pending[k].id===exceptId){keep.push(pending[k]);continue}
+    try{await M.api("files/"+pending[k].id,{method:"DELETE"})}
+    catch(e){keep.push(pending[k])}
+  }
+  M.setPendingLessonDeletes(keep);
+};
 M.saveLessonToDrive=async function saveLessonToDrive(l){
   if(!l||M.savingToDrive)return false;
   if(!M.token){M.show("tSigninScreen");M.signinMsg("Sign in to push to Drive.");return false}
   M.savingToDrive=true;
   try{
     await M.saveLocal(); /* local first, then push */
+    await M.flushPendingLessonDeletes(l.id);
     if(l.pendingDeletes&&l.pendingDeletes.length){
       for(var d=0;d<l.pendingDeletes.length;d++){
         try{await M.api("files/"+l.pendingDeletes[d],{method:"DELETE"})}catch(e){}}

@@ -457,7 +457,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v29/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v30/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -565,7 +565,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v29/);
+  assert.match(sw, /meerly-v30/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -580,7 +580,7 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=29/, "stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=30/, "stylesheet cache-bust");
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=20/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
@@ -896,6 +896,13 @@ test("delete is immediate with 8s Undo, no Delete/Keep confirm", () => {
   assert.match(lessons, /8000/, "undo bar lasts 8 seconds");
   assert.match(lessons, /setPendingLessonDeletes\(pendingBefore\)/,
     "undo clears the pending-delete tombstone");
+  assert.doesNotMatch(lessons, /deleted on this phone/,
+    "no deleted-count row in lessons list");
+  const saveUp = read("js/teacher/save-upload.js");
+  assert.match(saveUp, /flushPendingLessonDeletes\(l\.id\)/,
+    "pending lesson deletes apply silently on any Push");
+  assert.doesNotMatch(saveUp, /deleted on this phone/,
+    "no deleted-count text on push");
   assert.match(lessons, /M\.tLessons\.splice\(i,1\)/, "removed from list");
   assert.match(lessons, /await M\.saveLocal\(\)/, "deletion persists");
   assert.match(read(TEACHER_HTML), /id="ytDeleteBtn"/, "delete in editor");
@@ -1258,7 +1265,7 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=20/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v29/, "SW bump");
+  assert.match(read("sw.js"), /meerly-v30/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1967,8 +1974,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=29$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=29/, "student css versioned");
+    assert.match(m[1], /\?v=30$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=30/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };

@@ -72,8 +72,9 @@ would — on the same practice page, not a separate preview.
   built-in never deletable. A "Deleted <name>" **Undo** bar shows
   for 8 seconds; Undo restores the lesson at its old position
   with its saved state and clears the pending-delete tombstone.
-  Local-first: the Drive folder is deleted only on Push to Drive;
-  deletion survives reload.
+  Local-first: the Drive folder is deleted only on Push to Drive
+  (silently, on the next Push of any lesson; no deleted-count row
+  in the list); deletion survives reload.
 - **Delete line**: trash/Delete on the line deletes immediately,
   same 8-second **Undo** bar ("Deleted Line N") restoring the
   line, its position, saved state and pending-delete tombstone;
