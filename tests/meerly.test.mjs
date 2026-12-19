@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v4/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v5/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -488,7 +488,7 @@ test("student lessons always latest, cache only offline fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v4/);
+  assert.match(sw, /meerly-v5/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -500,4 +500,11 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
+  // single inset only: no triple-counted top padding in student CSS
+  const css = read("styles.css");
+  assert.equal((css.match(/safe-area-inset-top/g) || []).length, 2, "inset once (margin+min-height)");
+  assert.doesNotMatch(css, /\.body\{padding-top:calc\(18px \+ env\(safe-area/);
+  // shell code network-first so CSS fixes are not stuck in SW cache
+  assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
+  assert.match(read("index.html"), /styles\.css\?v=5/, "stylesheet cache-bust");
 });
