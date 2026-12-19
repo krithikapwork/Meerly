@@ -6,4 +6,4 @@ window.MEERLY_CONFIG={DRIVE_API_KEY:"AIzaSyCc0CVWeP0kjA2IX_USSakZXLSWn4XQnag",CA
 /* Build stamp pinned tiny in the gold bottom border, every screen, no scrolling so
    Krithika can tell whether her phone has the latest build.
    Update on every PR/deploy, with the SW/script version. */
-window.MEERLY_BUILD="Meerly v38 \u00b7 Dec 19, 5:42 PM";
+window.MEERLY_BUILD="Meerly v39 \u00b7 Dec 19, 5:52 PM";
