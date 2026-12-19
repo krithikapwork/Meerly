@@ -188,8 +188,23 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
        refresh()  repaint Play/Stop/select button states
        updateCount() (optional) */
   YT.attach = function (M, hooks) {
-    var player = null, playerFor = null, ready = false, pendingIdx = null;
-    var timer = null, tickInt = null, curIdx = -1, segEnd = 0, segLen = 0, segStart = 0, gen = 0, twiceCount = 0;
+    var player = null, playerFor = null, ready = false, pendingIdx = null, pendingPhase = null;
+    var timer = null, tickInt = null, curIdx = -1, segEnd = 0, segLen = 0, segStart = 0, gen = 0;
+    var savedVol = null, savedMuted = false; /* user's own volume, restored after a muted Your-turn */
+    function muteForYourTurn() {
+      if (!player || savedVol != null) return;
+      try { savedVol = player.getVolume ? player.getVolume() : 100;
+        savedMuted = !!(player.isMuted && player.isMuted());
+        if (player.mute) player.mute(); } catch (e) {}
+    }
+    function restoreVolume() {
+      if (!player || savedVol == null) return;
+      try { if (player.setVolume) player.setVolume(savedVol);
+        if (savedMuted) { if (player.mute) player.mute(); }
+        else if (player.unMute) player.unMute(); } catch (e) {}
+      savedVol = null;
+    }
+    M.ytRestoreVolume = restoreVolume;
     M.ytBlocked = false;
     function isYt() { return !!(M.current && M.current.type === "youtube") }
     function el(id) { return document.getElementById(id) }
@@ -236,7 +251,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         if (playerFor !== lesson.youtubeId) { try { p.destroy() } catch (e) {} return }
         player = p; ready = true;
         try { p.setPlaybackRate(YT.snapRate(speed())) } catch (e) {}
-        if (pendingIdx != null && M.playing) { var i = pendingIdx; pendingIdx = null; playIdx(i) }
+        if (pendingIdx != null && M.playing) { var i = pendingIdx, ph = pendingPhase; pendingIdx = null; pendingPhase = null; playIdx(i, ph) }
       }).catch(function () {
         if (playerFor !== lesson.youtubeId) return;
         M.ytBlocked = true;
@@ -263,37 +278,26 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       }
       return -1;
     }
-    function finish() {
+    function finish(phase) {
       clearInterval(tickInt); tickInt = null;
-      if (player) try { player.pauseVideo() } catch (e) {}
-      var line = M.current.lines[curIdx], myGen = gen;
-      /* Repeat twice: hear the line twice, then move on. */
-      if (mode() === "twice" && twiceCount < 1) {
-        twiceCount++; playIdx(curIdx); return;
-      }
-      /* Practice along: straight on. Repeat after teacher: one
-         line-length pause (player paused, "Your turn"), then the
-         next selected line plays — the timer below must restart
-         the player, not leave it stopped. */
-      var pauses = mode() === "repeat" ? 1 : 0;
-      if (!pauses || !(segLen > 0)) { advance(); return }
-      if (line && line.el) {
-        line.el.classList.remove("playing-now");
-        line.el.classList.add("waiting");
-        if (line.badge) line.badge.textContent = "Your turn";
-      }
-      timer = setTimeout(function () {
-        if (M.playing && myGen === gen && isYt()) advance();
-      }, pauses * segLen * 1000 / speed());
+      var myGen = gen, md = mode();
+      /* Your turn (Krithika, Dec 19): the same segment replays
+         MUTED — video only, no audio — so she repeats against
+         the picture. Repeat mode: full volume, muted same
+         segment, next selected. Repeat twice: two such rounds.
+         Practice along: straight on. */
+      if (md === "along" || !(segLen > 0)) { advance(); return }
+      if (!phase || !phase.quiet) { playIdx(curIdx, { quiet: true, round: phase ? phase.round : 0 }); return }
+      if (md === "twice" && phase.round < 1) { playIdx(curIdx, { quiet: false, round: 1 }); return }
+      advance();
     }
     function advance() {
       if (!M.playing || !isYt()) return;
       var idx = nextSelected(curIdx);
       if (idx < 0) { M.ytStop(); return }
-      twiceCount = 0;
       playIdx(idx);
     }
-    function playIdx(idx) {
+    function playIdx(idx, phase) {
       if (!isYt() || idx < 0) return;
       var line = M.current.lines[idx];
       if (!line) return;
@@ -305,10 +309,12 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       clearMarks();
       var box = el("lines"); if (box) box.classList.add("has-playing");
       if (line.el) {
-        line.el.classList.add("playing-now");
+        line.el.classList.add(phase && phase.quiet ? "waiting" : "playing-now");
+        if (phase && phase.quiet && line.badge) line.badge.textContent = "Your turn";
         line.el.scrollIntoView({ block: "center", behavior: "smooth" });
       }
-      if (!ready || !player) { pendingIdx = idx; return }
+      if (!ready || !player) { pendingIdx = idx; pendingPhase = phase; return }
+      if (phase && phase.quiet) muteForYourTurn(); else restoreVolume();
       try {
         player.setPlaybackRate(YT.snapRate(speed()));
         /* Seek to the line, then play. A seek issued while the
@@ -360,7 +366,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         }
         if (t >= segEnd - 0.05 && t >= segStart &&
             Date.now() - startedAt > Math.max(300, segLen * 600 / speed()))
-          finish();
+          finish(phase);
       }, 100);
     }
     M.ytPlayFrom = function (idx) {
@@ -374,11 +380,11 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         if (hooks.updateCount) hooks.updateCount();
       }
       M.playing = true; setUi(true); hooks.refresh();
-      twiceCount = 0;
       playIdx(idx);
     };
     M.ytStop = function (quiet) {
-      gen++; pendingIdx = null; curIdx = -1;
+      gen++; pendingIdx = null; pendingPhase = null; curIdx = -1;
+      restoreVolume();
       clearTimeout(timer); timer = null;
       clearInterval(tickInt); tickInt = null;
       if (player) try { player.pauseVideo() } catch (e) {}
@@ -390,6 +396,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (!M.playing || !isYt()) return;
       if (M.current.lines[curIdx] !== line) return;
       gen++; clearTimeout(timer); clearInterval(tickInt);
+      restoreVolume();
       if (player) try { player.pauseVideo() } catch (e) {}
       advance();
     };

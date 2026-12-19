@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v24/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v25/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -490,7 +490,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v24/);
+  assert.match(sw, /meerly-v25/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -505,7 +505,7 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=24/, "stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=25/, "stylesheet cache-bust");
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=18/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
@@ -683,10 +683,10 @@ test("YouTube practice playback + student view guard", () => {
   assert.match(shared, /This video can't play here\. Try another video\./);
   assert.match(shared, /seekTo\(a, true\)/);
   assert.match(shared, /nextSelected\(curIdx\)/, "auto-advance + loop");
-  assert.match(shared, /mode\(\) === "repeat" \? 1 : 0/,
-    "repeat-after pause, along/twice no silent pause");
-  assert.match(shared, /mode\(\) === "twice" && twiceCount < 1/,
-    "repeat twice replays the line");
+  assert.match(shared, /quiet: true/,
+    "your turn replays the same segment muted, not silent pause");
+  assert.match(shared, /player\.mute\(\)/, "your-turn segment is muted");
+  assert.match(shared, /ytRestoreVolume/, "volume restored after your turn");
   assert.match(shared, /ytSkipIfCurrent/, "deselect playing line skips");
   // existing per-line media playback untouched for other lessons
   for (const rel of ["js/student/youtube-playback.js",
@@ -1164,7 +1164,7 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
   assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=18/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v24/, "SW bump");
+  assert.match(read("sw.js"), /meerly-v25/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1822,8 +1822,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=24$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=24/, "student css versioned");
+    assert.match(m[1], /\?v=25$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=25/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -1874,7 +1874,7 @@ test("youtube app Play seeks to first selected line, not video cursor", () => {
     assert.match(read(rel), /M\.ytPlayFrom\(-1\)/, rel + " app Play from first selected");
 });
 
-test("youtube modes actually play: along, repeat pause, twice", async () => {
+test("youtube modes actually play: along, muted your-turn, twice", async () => {
   const els = {};
   const fakeEl = (id) => els[id] || (els[id] = {
     id, dataset: {}, textContent: "", value: id === "speed" ? "2" : "",
@@ -1896,6 +1896,11 @@ test("youtube modes actually play: along, repeat pause, twice", async () => {
     stopVideo() { this.state = 5; }
     destroy() {}
     setPlaybackRate() {}
+    mute() { this.muted = true; }
+    unMute() { this.muted = false; }
+    isMuted() { return !!this.muted; }
+    getVolume() { return this.vol == null ? 80 : this.vol; }
+    setVolume(v) { this.vol = v; }
     getCurrentTime() { return this.time; }
     getPlayerState() { return this.state; }
   }
@@ -1938,24 +1943,43 @@ test("youtube modes actually play: along, repeat pause, twice", async () => {
   await waitFor(() => seeks.at(-1) === 1 && player.state === 1,
     "along advances to line 2 playing");
   M.ytStop();
-  // Repeat after teacher: line plays, one line-length pause, next plays.
+  // Repeat after teacher: line full volume, SAME segment muted
+  // (video only), then next line with volume restored.
   curMode = "repeat"; seeks.length = 0;
   M.ytPlayFrom(-1);
   assert.equal(player.state, 1, "repeat starts playing");
+  assert.ok(!player.muted, "teacher line not muted");
   await endLine(0.99);
-  await waitFor(() => player.state === 2 &&
-    M.current.lines[0].el.classList.contains("waiting"), "your-turn pause");
-  await waitFor(() => seeks.at(-1) === 1 && player.state === 1,
-    "after pause, next line plays (not left stopped)");
+  await waitFor(() => seeks.filter((x) => x === 0).length === 2 &&
+    player.state === 1 && player.muted &&
+    M.current.lines[0].el.classList.contains("waiting"),
+    "your turn: same segment replays muted");
+  await endLine(0.99);
+  await waitFor(() => seeks.at(-1) === 1 && player.state === 1 &&
+    !player.muted && player.vol === 80,
+    "next line plays, volume restored");
   M.ytStop();
-  // Repeat twice: same line again, then next.
+  // Repeat twice: teacher, muted, teacher, muted, then next.
   curMode = "twice"; seeks.length = 0;
   M.ytPlayFrom(-1);
   await endLine(0.99);
   await waitFor(() => seeks.filter((x) => x === 0).length === 2 &&
-    player.state === 1, "twice replays line 1");
+    player.muted, "twice round 1 muted your-turn");
   await endLine(0.99);
-  await waitFor(() => seeks.at(-1) === 1 && player.state === 1,
-    "twice then moves to line 2");
+  await waitFor(() => seeks.filter((x) => x === 0).length === 3 &&
+    !player.muted && player.state === 1, "twice teacher again full volume");
+  await endLine(0.99);
+  await waitFor(() => seeks.filter((x) => x === 0).length === 4 &&
+    player.muted, "twice round 2 muted your-turn");
+  await endLine(0.99);
+  await waitFor(() => seeks.at(-1) === 1 && player.state === 1 &&
+    !player.muted, "twice then moves to line 2, volume restored");
+  // Stop during a muted your-turn restores volume too.
+  curMode = "repeat"; seeks.length = 0;
+  M.ytPlayFrom(-1);
+  await endLine(0.99);
+  await waitFor(() => player.muted, "muted your-turn before stop");
+  M.ytStop();
+  assert.ok(!player.muted && player.vol === 80, "stop restores volume");
   M.ytStop();
 });

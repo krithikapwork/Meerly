@@ -40,6 +40,7 @@ M.$("modeList").addEventListener("click",function(e){
   document.querySelectorAll("#modeList .mode").forEach(function(m){
     m.setAttribute("aria-checked",String(m===b))});
   try{localStorage.meerlyMode=b.dataset.mode}catch(e){}
+  if(M.ytRestoreVolume)M.ytRestoreVolume(); /* mode switch ends a muted Your-turn */
 });
 try{
   var savedMode=localStorage.meerlyMode,savedSpeed=parseFloat(localStorage.meerlySpeed);
