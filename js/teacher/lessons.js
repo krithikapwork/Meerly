@@ -1,0 +1,41 @@
+/* Teacher: lessons list + new lesson. */
+(function(M){
+/* ---- lessons ---- */
+M.renderTeacherLessons=function renderTeacherLessons(){
+  M.show("tLessonsScreen");M.paintStorage();
+  var list=M.$("teacherLessonList");list.innerHTML="";
+  M.tLessons.forEach(function(l,i){
+    var b=document.createElement("button");
+    b.className="lesson"+(i===M.picked?" picked":"");
+    b.setAttribute("aria-label","Open "+l.name);
+    b.innerHTML='<span class="lesson-main"><span class="name">'+esc(l.name)+'</span></span>'+CHEV;
+    b.onclick=function(){M.picked=i;M.openTeacherLesson(i)};
+    list.appendChild(b);
+  });
+}
+M.$("newLessonBtn").onclick=function(){
+  var row=M.$("newLessonRow"),open=row.hidden;
+  row.hidden=!open;
+  M.$("newLessonBtn").setAttribute("aria-expanded",String(open));
+  if(open)M.$("newLessonName").focus();
+};
+M.createLesson=async function createLesson(){
+  var name=M.$("newLessonName").value.trim();if(!name)return;
+  var lesson={name:name,lines:[]};
+  if(M.token){
+    try{if(!M.rootId)await M.loadDriveLessons();
+      var f=await M.createFolder(name,M.rootId);lesson.id=f.id;
+    }catch(e){/* keep it on this phone for the session */}
+  }
+  M.tLessons.unshift(lesson);M.picked=0;
+  M.$("newLessonName").value="";M.paintCreate();M.$("newLessonRow").hidden=true;
+  M.$("newLessonBtn").setAttribute("aria-expanded","false");
+  M.openTeacherLesson(0);
+}
+M.paintCreate=function paintCreate(){M.$("createLessonBtn").disabled=!M.$("newLessonName").value.trim()}
+M.$("newLessonName").addEventListener("input",M.paintCreate);
+M.$("createLessonBtn").onclick=M.createLesson;
+M.$("newLessonName").addEventListener("keydown",function(e){
+  if(e.key==="Enter")M.createLesson()});
+
+})(window.MeerlyTeacher);
