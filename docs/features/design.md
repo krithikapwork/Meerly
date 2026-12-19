@@ -37,10 +37,11 @@ few words — the app should feel finished, never like a prototype.
 - Home is icon-only where the design says so (home and gear icons, no
   words). Play / Stop / Settings are the three big bottom buttons on
   the practice page.
-- Teacher screens carry a quiet small "Teacher view" label at the
-  top — information only, never covering the tagline. View switches
-  are quiet text actions at the very bottom: "Switch to teacher
-  view" / "Switch to student view".
+- Teacher screens carry a quiet small "Teacher view" label in
+  the top-right corner — information only, never centered or
+  covering the tagline — with the view switch ("Switch to
+  teacher view" / "Switch to student view") quiet directly
+  below it in the same corner, on every screen.
 - Saved-state icons are tiny and inline (see
   [teacher view](teacher-view.md)); their legend sits at the very
   bottom of the screen, dimmer than everything else.

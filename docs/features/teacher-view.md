@@ -83,20 +83,25 @@ would — on the same practice page, not a separate preview.
 - **Layout (Dec 19)**: lines frame tall (many lines visible,
   scrolls between pinned header/transport); YouTube expand is a
   small ⛶ icon over the player top corner, no Expand row; no
-  legend; Switch to student/teacher view pinned top beside the
-  Teacher view label on every screen.
-- **Build stamp**: tiny quiet "Meerly v34 · Dec 19, 5:12 PM" at
-  the very bottom of home/settings (student + teacher), updated
-  on every PR/deploy with the SW/script version, so Krithika can
-  tell whether her phone has the latest build.
+  legend; "Teacher view" label and Switch to student/teacher
+  view are a quiet stack in the top-right corner on every
+  screen (label above, switch below, reserved top strip so
+  headers never sit under them) — never centered.
+- **Build stamp**: tiny "Meerly v38 · Dec 19, 5:42 PM" pinned in
+  the gold bottom border on every screen (student + teacher),
+  visible without scrolling; a strip is reserved above it so
+  pinned transport/controls never sit under it. Updated on every
+  PR/deploy with the SW/script version, so Krithika can tell at a
+  glance whether her phone has the latest build. (In-screen stamps
+  at the end of scrollable home/settings were not seen, Dec 19.)
 - Lessons, recordings, deletes, and reorders persist on the phone
   (IndexedDB) across reload, with a plain warning if saving fails:
   "Couldn't save on this phone. Keep this page open."
 
 ## Acceptance checks
 
-- View switches at the bottom as actions; quiet "Teacher view" info
-  label at top; Drive status/legend/storage below the lessons.
+- "Teacher view" label + view switch quiet in the top-right
+  corner on every screen; Drive status/storage below lessons.
 - Switching ×5 with no state loss; icons + legend correct per state.
 - Built-in Hare Rama always whole (2 lines) in teacher view; a
   stored snapshot can never drop its lines.
