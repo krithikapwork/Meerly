@@ -23,10 +23,16 @@ M.$("pasteBtn").onclick=async function(){
 /* app settings */
 M.openAppSettings=function openAppSettings(origin){
   M.appOrigin=origin||"lessonsScreen";M.setBackLabel("appBack",M.appOrigin);
-  try{M.$("folder2").value=localStorage.meerlyFolder||M.lastLink||""}catch(e){}
-  M.$("folder2").readOnly=true;
-  M.$("changeFolderBtn").textContent="Change folder";
+  var saved="";try{saved=localStorage.meerlyFolder||M.lastLink||""}catch(e){}
+  /* Not connected: empty field, paste straight in. Connected: link
+     shown editable; tapping selects it so paste replaces it. */
+  M.$("folder2").value=M.driveConnected?saved:"";
+  M.$("folder2").readOnly=false;
+  M.$("changeFolderBtn").textContent=M.driveConnected?"Save folder":"Connect";
+  M.$("disconnectDriveBtn").classList.toggle("hidden",!saved);
+  M.$("disconnectDriveBtn").textContent="Disconnect";
   M.$("connectedPill").style.display=M.driveConnected?"":"none";
+  M.refreshButtons();
   M.show("appSettingsScreen");
 }
 M.$("gearBtn").onclick=function(){M.openAppSettings("lessonsScreen")};
@@ -38,14 +44,25 @@ M.$("driveRetryBtn").onclick=function(){
 M.$("emptyGear").onclick=function(){M.openAppSettings("emptyScreen")};
 M.$("appBack").onclick=function(){M.backTo(M.appOrigin)};
 M.$("changeFolderBtn").onclick=function(){
-  if(M.$("folder2").readOnly){
-    M.$("folder2").readOnly=false;M.$("folder2").focus();M.$("folder2").select();
-    M.$("changeFolderBtn").textContent="Save folder";M.refreshButtons();
-  }else{
-    var link=M.$("folder2").value.trim();
-    if(link)M.connect(link,"appSettingsScreen");else M.goFirst("appSettingsScreen");
-  }
+  var link=M.$("folder2").value.trim();
+  if(link)M.connect(link,"appSettingsScreen");else M.$("folder2").focus();
 };
+/* Disconnect: forget the folder, back to built-in + Connect Drive.
+   Two taps (Disconnect -> Disconnect?) so it isn't done by accident. */
+M.disconnectDrive=function disconnectDrive(){
+  try{localStorage.removeItem("meerlyFolder")}catch(e){}
+  M.lastLink="";M.driveConnected=false;M.driveMsg="";M.offline=false;
+  M.lessons=[M.DEFAULT_LESSON];M.picked=0;
+  M.$("folder2").value="";if(M.$("folder"))M.$("folder").value="";
+  M.renderLessons();
+};
+M.$("disconnectDriveBtn").onclick=function(){
+  var b=M.$("disconnectDriveBtn");
+  if(b.textContent!=="Disconnect?"){b.textContent="Disconnect?";return}
+  b.textContent="Disconnect";M.disconnectDrive();
+};
+M.$("folder2").addEventListener("focus",function(){if(this.value)this.select()});
+
 M.$("folder2").addEventListener("input",M.refreshButtons);
 /* Done returns to wherever app settings was opened from, same
    as Back — not always Lessons. */

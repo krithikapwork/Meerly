@@ -16,6 +16,7 @@ M.$("settingsBack").onclick=function(){M.show(M.current?"practiceScreen":"lesson
 M.$("firstHome").onclick=M.goLessons;
 M.$("errHome").onclick=M.goLessons;
 M.$("emptyHome").onclick=M.goLessons;
+M.$("lessonsHome").onclick=M.goLessons;
 M.$("selectAll").onclick=function(){M.current.lines.forEach(function(l){
   if(!l.error){l.sel=true;l.el.classList.add("selected");
     l.el.setAttribute("aria-pressed","true")}});M.updateCount()};
@@ -86,23 +87,37 @@ M.openAppSettings=function openAppSettings(from){
     M.appSettingsReturn==="folderErrorScreen"?"Can't open this folder":"Lessons");
   M.$("appBack").setAttribute("aria-label",backLabel);
   M.$("appBack").title=backLabel;
-  try{M.$("folder2").value=localStorage.meerlyFolder||M.lastLink||""}catch(e){}
-  M.$("folder2").readOnly=true;
-  M.$("changeFolderBtn").textContent="Change folder";
+  var saved="";try{saved=localStorage.meerlyFolder||M.lastLink||""}catch(e){}
+  M.$("folder2").value=M.driveConnected?saved:"";
+  M.$("folder2").readOnly=false;
+  M.$("changeFolderBtn").textContent=M.driveConnected?"Save folder":"Connect";
+  M.$("disconnectDriveBtn").classList.toggle("hidden",!saved);
+  M.$("disconnectDriveBtn").textContent="Disconnect";
   M.$("connectedPill").style.display=M.driveConnected?"":"none";
   M.show("appSettingsScreen");
 }
 M.$("gearBtn").onclick=function(){M.openAppSettings("lessonsScreen")};
 M.$("emptyGear").onclick=function(){M.openAppSettings("emptyScreen")};
 M.$("changeFolderBtn").onclick=function(){
-  if(M.$("folder2").readOnly){
-    M.$("folder2").readOnly=false;M.$("folder2").focus();M.$("folder2").select();
-    M.$("changeFolderBtn").textContent="Save folder";
-  }else{
-    var link=M.$("folder2").value.trim();
-    if(link)M.connect(link);else M.show("firstScreen");
-  }
+  var link=M.$("folder2").value.trim();
+  if(link)M.connect(link);else M.$("folder2").focus();
 };
+/* Disconnect: forget the folder, back to built-in + Connect Drive.
+   Two taps (Disconnect -> Disconnect?) so it isn't done by accident. */
+M.disconnectDrive=function disconnectDrive(){
+  try{localStorage.removeItem("meerlyFolder")}catch(e){}
+  M.lastLink="";M.driveConnected=false;M.driveMsg="";M.offline=false;
+  M.lessons=[M.DEFAULT_LESSON];M.picked=0;
+  M.$("folder2").value="";if(M.$("folder"))M.$("folder").value="";
+  M.renderLessons();
+};
+M.$("disconnectDriveBtn").onclick=function(){
+  var b=M.$("disconnectDriveBtn");
+  if(b.textContent!=="Disconnect?"){b.textContent="Disconnect?";return}
+  b.textContent="Disconnect";M.disconnectDrive();
+};
+M.$("folder2").addEventListener("focus",function(){if(this.value)this.select()});
+
 M.leaveAppSettings=function leaveAppSettings(){M.show(M.appSettingsReturn)}
 M.$("appBack").onclick=M.leaveAppSettings;
 M.$("appDoneBtn").onclick=M.leaveAppSettings;
