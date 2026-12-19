@@ -35,7 +35,11 @@ loop, at a chosen speed, with time to repeat after the teacher.
   drag the handles). Only that portion plays, then the next selected
   line. Bars outside the portion never yellow during playback.
   A too-small drag resets the line to whole. **Clear portions**
-  resets all portions at once.
+  resets all portions at once. The portion bounds hold on **every**
+  repeat — loop, advance, Practice along, Repeat after teacher and
+  Repeat twice, audio/full-song/YouTube: each restart begins at the
+  portion start, never the line beginning (a dropped seek is caught
+  and re-seeked until the clock is inside the portion).
 - **Long-press** a line (~550ms hold; moving cancels, so scrolling
   and trimming are untouched): gold fill grows along the line with a
   "▶ Play from here" badge while holding; playback starts from that

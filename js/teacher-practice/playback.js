@@ -139,7 +139,9 @@ M.playLine=function playLine(line,again){
   line.el.classList.add("playing-now");
   if(line.badge)line.badge.textContent=again?"Again":"Playing";
   M.$("playLabel").textContent="Playing";
-  line.el.scrollIntoView({block:"center",behavior:"smooth"});
+  var _r=line.el.getBoundingClientRect?line.el.getBoundingClientRect():null,
+      _b=_r&&line.el.parentElement?line.el.parentElement.getBoundingClientRect():null;
+  if(!_r||!_b||_r.top<_b.top||_r.bottom>_b.bottom)line.el.scrollIntoView({block:"nearest",behavior:"smooth"});
   /* this line's own element, src set when the lesson opened and
      primed inside the tap — advancing is just play() on it, never
      a src swap, so iPhone allows it outside a tap */
@@ -230,6 +232,7 @@ M.playLine=function playLine(line,again){
   m.onerror=function(){
     if(M.playing&&gen===M.playGen&&M.segActive)failSegment(null)};
   var lastCt=-1,lastProgress=Date.now(),stallRetried=false;
+  var portionVerified=false,reseeks=0,lastReseek=0;
   function tickBody(){
     if(!M.playing||gen!==M.playGen||!M.segActive)return false;
     if(Math.abs((m.currentTime||0)-lastCt)>0.01){
@@ -243,6 +246,20 @@ M.playLine=function playLine(line,again){
     var start=seg?FS.segStart(line):line.start*dur,
         end=seg?FS.segEnd(line):line.end*dur; /* trim edits apply live */
     var t=m.currentTime||0;
+    /* Portion loop guard: a dropped seek (iOS play() on an ended
+       element restarts at 0) leaves playback BEFORE the portion
+       start, and it would play the whole line from the beginning
+       on every loop. Until the clock is seen inside the portion,
+       seek back to its start, throttled. Covers Practice along,
+       Repeat after and Repeat twice, audio and full-song. */
+    if(!portionVerified&&dur&&!m.paused&&!m.ended&&
+       t>=start-0.25&&(!end||t<=end+0.25))portionVerified=true;
+    if(!portionVerified&&dur&&!m.paused&&
+       (t<start-0.25||(end&&t>end+0.25))&&
+       reseeks<3&&Date.now()-lastReseek>700){
+      reseeks++;lastReseek=Date.now();
+      try{m.currentTime=start}catch(e){}
+    }
     /* only a segment really moving counts as started — a stale
        ended/currentTime from this element's last play must not
        end this segment before it begins */
@@ -263,7 +280,7 @@ M.playLine=function playLine(line,again){
       var p=end>start?Math.min(1,Math.max(0,(paintT-start)/(end-start))):0;
       cap.style.transform="translateX("+(-capShift*p)+"px)";
     }
-    if(M.segStarted&&(m.ended||((seg||line.end<0.999)&&end&&t>=end&&t>start))){
+    if(M.segStarted&&portionVerified&&(m.ended||((seg||line.end<0.999)&&end&&t>=end&&t>start))){
       endSegment();return false;
     }
     return true;

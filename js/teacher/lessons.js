@@ -83,39 +83,14 @@ M.renderTeacherLessons=function renderTeacherLessons(){
       del.className="lesson-delete-btn";del.type="button";
       del.setAttribute("aria-label","Delete "+l.name);
       del.textContent="🗑";
-      var confirm=document.createElement("div");
-      confirm.className="delete-inline";confirm.hidden=true;
-      confirm.innerHTML='<span class="di-q">Delete '+esc(l.name)+'?</span>'+
-        '<button class="di-delete" type="button">Delete</button>'+
-        '<button class="di-cancel" type="button">Keep</button>';
-      del.onclick=function(){confirm.hidden=false};
-      confirm.querySelector(".di-cancel").onclick=function(){confirm.hidden=true};
-      confirm.querySelector(".di-delete").onclick=function(){M.deleteLesson(l)};
-      row.appendChild(del);row.appendChild(confirm);
+      /* no confirmation: tap deletes (local-first; Drive on Push) */
+      del.onclick=function(){M.deleteLesson(l)};
+      row.appendChild(del);
     }
     list.appendChild(row);
   });
-  var pendingDeletes=M.pendingLessonDeletes?M.pendingLessonDeletes():[];
-  if(pendingDeletes.length){
-    var prow=document.createElement("div");prow.className="lesson-row";
-    var plabel=document.createElement("span");plabel.className="name";
-    plabel.textContent=pendingDeletes.length+" deleted on this phone";
-    var pbtn=document.createElement("button");
-    pbtn.className="save-drive-btn";pbtn.type="button";
-    pbtn.textContent="Push to Drive";pbtn.disabled=!M.token||M.savingToDrive;
-    pbtn.onclick=async function(){
-      pbtn.disabled=true;pbtn.textContent="Pushing…";
-      try{
-        for(var k=0;k<pendingDeletes.length;k++)
-          await M.api("files/"+pendingDeletes[k].id,{method:"DELETE"});
-        M.setPendingLessonDeletes([]);
-      }catch(e){
-        var ds2=M.$("tDriveStatus");
-        if(ds2)ds2.textContent="Couldn't push to Drive. Try again.";}
-      M.renderTeacherLessons();
-    };
-    prow.appendChild(plabel);prow.appendChild(pbtn);list.appendChild(prow);
-  }
+  /* Pending lesson deletes are invisible: no row, no count.
+     They apply silently on the next Push to Drive (any lesson). */
 }
 /* Rename a lesson (all types; built-in Hare Rama stays locked).
    Local-first: the new name shows at once and the lesson goes
@@ -147,12 +122,33 @@ M.renameLesson=async function renameLesson(l,newName){
 };
 /* Delete a whole lesson locally. Built-in never deletable.
    A synced Drive folder is deleted only on Push to Drive. */
+/* Delete is immediate — no Delete/Keep confirm. Instead an
+   Undo bar shows for 8 seconds; tapping it restores the line or
+   lesson exactly (position, status, pending-delete tombstone). */
+var undoTimer=null,undoRestore=null;
+M.showUndo=function(label,restore){
+  var toast=M.$("undoToast");if(!toast)return;
+  M.$("undoToastText").textContent=label;
+  undoRestore=restore;
+  toast.classList.remove("hidden");
+  clearTimeout(undoTimer);
+  undoTimer=setTimeout(function(){
+    toast.classList.add("hidden");undoRestore=null},8000);
+};
+M.$("undoToastBtn").onclick=async function(){
+  var restore=undoRestore;undoRestore=null;
+  clearTimeout(undoTimer);
+  M.$("undoToast").classList.add("hidden");
+  if(restore)await restore();
+};
 M.deleteLesson=async function deleteLesson(l){
   if(!l||l.bundled)return;
   if(M.stopYouTubeEditor)M.stopYouTubeEditor();
   if(window.MeerlyYouTube)window.MeerlyYouTube.stopAll();
   if(window.__studentStop)window.__studentStop();
   var i=M.tLessons.indexOf(l);
+  var wasCurrent=M.current===l,wasPicked=M.picked;
+  var pendingBefore=M.pendingLessonDeletes?M.pendingLessonDeletes().slice():null;
   if(i>=0)M.tLessons.splice(i,1);
   if(M.current===l)M.current=null;
   if(M.picked>=M.tLessons.length)M.picked=Math.max(0,M.tLessons.length-1);
@@ -166,6 +162,15 @@ M.deleteLesson=async function deleteLesson(l){
   M.$("teacherView").classList.remove("hidden");
   M.$("studentView").classList.add("hidden");
   M.renderTeacherLessons();
+  M.showUndo("Deleted "+l.name,async function(){
+    M.tLessons.splice(Math.min(i<0?M.tLessons.length:i,M.tLessons.length),0,l);
+    if(pendingBefore&&M.setPendingLessonDeletes)
+      M.setPendingLessonDeletes(pendingBefore);
+    if(wasCurrent)M.current=l;
+    M.picked=wasPicked;
+    await M.saveLocal();
+    M.renderTeacherLessons();
+  });
 };
 /* Auto-name like Line 1, Line 2: next unused Lesson N,
    pre-filled and editable, never a duplicate name. */

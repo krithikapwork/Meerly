@@ -66,6 +66,37 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       [{ caption: (keep && keep[0]) || "", ytStart: 0, ytEnd: dur,
          dur: dur, size: 0 }];
   };
+  /* Tap-to-split while the video plays: each tap ends the next
+     line at the current time. Line 1 runs from 0 (or a marked
+     start), each next line from the previous line's end, so the
+     lines stay back to back with no gaps. Taps that would make a
+     line under half a second, or land before the last cut, are
+     refused with a plain reason instead of making a bad line. */
+  YT.splitHere = function (lines, now, dur, startAt) {
+    lines = lines || [];
+    var start = startAt != null ? startAt :
+      (lines.length ? lines[lines.length - 1].ytEnd : 0);
+    now = +now || 0;
+    if (dur > 0 && now > dur) now = dur;
+    if (now < start) return { ok: false, reason: "before",
+      message: "That is before the last split." };
+    if (now - start < 0.5) return { ok: false, reason: "close",
+      message: "Too close to the last split." };
+    return { ok: true, line: { caption: "", ytStart: start,
+      ytEnd: now, dur: now - start, size: 0 } };
+  };
+  /* The last partial line, from the last cut to the end of the
+     video, added on Save after tap-to-split. Null when there is
+     nothing worth adding (no lines, unknown length, or the last
+     line already runs to the end). */
+  YT.finishLine = function (lines, dur) {
+    lines = lines || [];
+    if (!lines.length || !(dur > 0)) return null;
+    var start = lines[lines.length - 1].ytEnd;
+    if (dur - start < 0.5) return null;
+    return { caption: "", ytStart: start, ytEnd: dur,
+      dur: dur - start, size: 0 };
+  };
   YT.snapRate = function (v) {
     var rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], best = 1;
     rates.forEach(function (r) { if (Math.abs(r - v) < Math.abs(best - v)) best = r });
@@ -319,7 +350,10 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (line.el) {
         line.el.classList.add(phase && phase.quiet ? "waiting" : "playing-now");
         if (phase && phase.quiet && line.badge) line.badge.textContent = "Your turn";
-        line.el.scrollIntoView({ block: "center", behavior: "smooth" });
+        var _r = line.el.getBoundingClientRect ? line.el.getBoundingClientRect() : null,
+            _bd = line.el.parentElement;
+        if (!_r || !_bd || _r.top < _bd.getBoundingClientRect().top || _r.bottom > _bd.getBoundingClientRect().bottom)
+          line.el.scrollIntoView({ block: "nearest", behavior: "smooth" });
       }
       if (!ready || !player) {
         pendingIdx = idx; pendingPhase = phase;
@@ -355,7 +389,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         hooks.refresh(); return;
       }
       clearInterval(tickInt);
-      var myGen = gen, startedAt = Date.now(), reseeked = false, lastPlayTry = Date.now();
+      var myGen = gen, startedAt = Date.now(), reseeks = 0, lastReseek = 0, lastPlayTry = Date.now();
       var lastT = -1, lastProgress = Date.now(), stallRetried = false;
       tickInt = setInterval(function () {
         if (!M.playing || myGen !== gen || !player) return;
@@ -401,9 +435,13 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
            Line 1 in browser testing) */
         /* if the first seek was ignored (still outside this
            segment), seek once more to the segment start */
-        if (!reseeked && Date.now() - startedAt > 700 &&
-            (t < segStart - 0.75 || t > segEnd + 1)) {
-          reseeked = true;
+        /* portion loop guard: dropped seek = playing before the
+           portion start (or past its end); seek again, throttled,
+           until inside — every loop/mode, not just first play */
+        if (reseeks < 3 && Date.now() - startedAt > 700 &&
+            Date.now() - lastReseek > 700 &&
+            (t < segStart - 0.25 || t > segEnd + 0.25)) {
+          reseeks++; lastReseek = Date.now();
           try { player.seekTo(segStart, true); player.playVideo() } catch (e) {}
           return;
         }

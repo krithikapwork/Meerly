@@ -7,6 +7,7 @@
   var YT = window.MeerlyYouTube;
   var lesson = null, player = null, ready = false, pendingStart = null;
   var previewEnd = null, previewInt = null, saving = false, durInt = null, durFailed = false;
+  var splitStack = []; /* lines made by Split here, for Undo */
   function duration() {
     if (!ready || !player) return 0;
     try { return player.getDuration() || 0 } catch (e) { return 0 }
@@ -22,6 +23,8 @@
     /* Load stays tappable with any text so a wrong link gets a
        plain explanation, not a dead-looking button */
     M.$("ytLoadBtn").disabled = !M.$("ytLink").value.trim();
+    M.$("ytSplitHereBtn").disabled = !ready;
+    M.$("ytUndoSplitBtn").classList.toggle("hidden", !splitStack.length);
     M.$("ytMarkStartBtn").disabled = !ready;
     M.$("ytMarkEndBtn").disabled = !ready || pendingStart == null;
     var p = M.$("ytPending");
@@ -29,6 +32,12 @@
     if (pendingStart != null)
       p.textContent = "Line " + ((lesson ? lesson.lines.length : 0) + 1) +
         " starts at " + YT.fmt(pendingStart) + " — tap Mark end";
+    else if (splitStack.length && lesson && lesson.lines.length) {
+      p.classList.remove("hidden");
+      p.textContent = "Line " + (lesson.lines.length + 1) + " from " +
+        YT.fmt(lesson.lines[lesson.lines.length - 1].ytEnd) +
+        " — tap Split here";
+    }
     M.$("ytSaveBtn").disabled = saving || !lesson ||
       !lesson.youtubeId || !lesson.lines.length;
     M.$("ytSaveBtn").textContent = saving ? "Saving…" : "Save lesson";
@@ -69,7 +78,12 @@
           } else if (b.dataset.act === "end-now") {
             if (now > line.ytStart + 0.2) { line.ytEnd = now; line.dur = now - line.ytStart; renderLines(); paint() }
           } else if (b.dataset.act === "delete") {
-            lesson.lines.splice(i, 1); renderLines(); paint();
+            var gone = lesson.lines.splice(i, 1)[0];
+            splitStack = []; renderLines(); paint();
+            M.showUndo("Deleted Line " + (i + 1), function () {
+              lesson.lines.splice(Math.min(i, lesson.lines.length), 0, gone);
+              renderLines(); paint();
+            });
           }
         };
       });
@@ -113,7 +127,7 @@
   function loadVideo(id) {
     if (player) { try { player.destroy() } catch (e) {} YT.forget(player); player = null }
     lesson.youtubeId = id;
-    ready = false; pendingStart = null; player = null; durFailed = false;
+    ready = false; pendingStart = null; player = null; splitStack = []; durFailed = false;
     M.$("ytEditBox").classList.remove("hidden");
     M.$("ytEditHost").innerHTML = '<div id="ytEditPlayer"></div>';
     msg(""); paint(); renderLines();
@@ -155,13 +169,12 @@
      Editing works on the lesson itself; Save lesson persists. */
   M.openYouTubeEditor = function (l) {
     M.stopYouTubeEditor(); YT.stopAll();
-    lesson = l; M.current = l; pendingStart = null; ready = false; player = null;
+    lesson = l; M.current = l; pendingStart = null; ready = false; player = null; splitStack = [];
     if (window.__studentStop) window.__studentStop();
     M.$("studentView").classList.add("hidden");
     M.$("teacherView").classList.remove("hidden");
     M.show("tYouTubeScreen");
     M.$("ytLessonTitle").textContent = l.name;
-    M.$("ytDeleteConfirm").hidden = true;
     M.$("ytSplitConfirm").hidden = true;
     M.$("ytLink").value = l.youtubeId
       ? "https://www.youtube.com/watch?v=" + l.youtubeId : "";
@@ -181,15 +194,9 @@
       try { player.setPlaybackRate(YT.snapRate(+M.$("ytSpeed").value)) } catch (e) {}
   });
   YT.wireExpand("ytEditExpandBtn", "ytEditBox");
+  /* no confirmation: tap deletes (local-first; Drive on Push) */
   M.$("ytDeleteBtn").onclick = function () {
-    M.$("ytDeleteConfirm").hidden = false;
-  };
-  M.$("ytDeleteNo").onclick = function () {
-    M.$("ytDeleteConfirm").hidden = true;
-  };
-  M.$("ytDeleteYes").onclick = function () {
-    M.$("ytDeleteConfirm").hidden = true;
-    if (lesson) M.deleteLesson(lesson);
+    if (lesson && !lesson.bundled) M.deleteLesson(lesson);
   };
   M.$("ytLink").addEventListener("input", paint);
   M.$("ytLoadBtn").onclick = function () {
@@ -215,7 +222,30 @@
     msg("");
     lesson.lines.push({ caption: "", ytStart: pendingStart, ytEnd: end,
       dur: end - pendingStart, size: 0 });
+    pendingStart = null; splitStack = [];
+    renderLines(); paint();
+  };
+  /* Split here: tap while it plays, each tap ends the next line
+     at the current time and the video keeps playing. Lines
+     appear below as they are made; captions are typed after. */
+  M.$("ytSplitHereBtn").onclick = function () {
+    if (!ready || !player || !lesson) return;
+    var now = 0;
+    try { now = player.getCurrentTime() || 0 } catch (e) {}
+    var r = YT.splitHere(lesson.lines, now, duration(), pendingStart);
+    if (!r.ok) { msg(r.message); return }
+    msg("");
+    lesson.lines.push(r.line);
+    splitStack.push(r.line);
     pendingStart = null;
+    renderLines(); paint();
+  };
+  M.$("ytUndoSplitBtn").onclick = function () {
+    var line = splitStack.pop();
+    if (!line || !lesson) { paint(); return }
+    var i = lesson.lines.indexOf(line);
+    if (i >= 0) lesson.lines.splice(i, 1);
+    msg("");
     renderLines(); paint();
   };
   /* Split the whole video every 30s/45s/1 min/90s, like full song.
@@ -226,7 +256,7 @@
     if (!lesson || !dur) { paint(); return }
     var keep = lesson.lines.map(function (l) { return l.caption });
     lesson.lines = YT.splitEvery(dur, +M.$("ytEverySel").value || 60, keep);
-    pendingStart = null;
+    pendingStart = null; splitStack = [];
     M.$("ytSplitConfirm").hidden = true;
     msg("");
     renderLines(); paint();
@@ -276,6 +306,13 @@
   };
   M.$("ytSaveBtn").onclick = async function () {
     if (!lesson || saving || !lesson.lines.length) return;
+    /* tap-to-split leaves the last partial line open; close it
+       to the end of the video so nothing is lost on Save */
+    if (splitStack.length) {
+      var tail = YT.finishLine(lesson.lines, duration());
+      if (tail) lesson.lines.push(tail);
+      splitStack = [];
+    }
     saving = true; paint(); msg("");
     try {
       lesson.type = "youtube";

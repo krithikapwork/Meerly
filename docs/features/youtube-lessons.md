@@ -17,7 +17,19 @@ practise those portions from the embedded player.
   parses), the video player large (16:9, fully visible, never
   cropped or wider than the phone), **⛶ Expand** / **⛶ Smaller**,
   **Speed** slider 0.25×–2× (always starts at 1× in the editor,
-  never inherits a saved speed), **Mark start** / **Mark end**
+  never inherits a saved speed), a big **✂ Split here** button
+  (disabled until the player is ready): tap it while the video
+  plays and each tap ends the next line at the current time —
+  Line 1 from 0:00 (or a marked start), Line 2 from there, and
+  so on, back to back with no gaps; the video keeps playing,
+  lines appear below as they are made, captions are typed after,
+  and the status line reads "Line N from 0:42 — tap Split here".
+  A tap under half a second after the last cut says "Too close
+  to the last split." and a tap before it says "That is before
+  the last split." — neither makes a line. **Undo last split**
+  appears once a split is made and removes just that line.
+  Saving after tap-to-split closes the final partial line to the
+  end of the video. **Mark start** / **Mark end**
   (disabled until the player is ready; Mark end also needs a start),
   a pending line note ("Line N starts at 0:42 — tap Mark end"),
   **Every 30s / 45s / 1 min / 90s** (default **Every 1 min**) +
@@ -29,8 +41,9 @@ practise those portions from the embedded player.
   "Replace the lines?" **Replace** / **Keep** confirm appears;
   replacing keeps captions by line number. Split lines are
   edited, captioned, previewed and deleted like marked lines,
-  the marked lines, **Save lesson**, **Delete lesson** with inline
-  confirm ("Delete this lesson?" **Delete** / **Keep**), legend at
+  the marked lines, **Save lesson**, **Delete lesson** (deletes
+  at once, no confirmation; "Deleted <name>" **Undo** bar for
+  8 seconds), legend at
   the bottom.
 - Each marked line: "Line N", times `0:42–1:20`, a **Caption** input
   (shown under the line for students), **▶ Preview**,
@@ -97,6 +110,11 @@ and a controllable player — no dead end.
 
 ## Acceptance checks
 
+- Play a video and tap **✂ Split here** at each line end →
+  Line 1/2/3 appear back to back while it keeps playing; a
+  double-tap and a tap before the last cut make no line and say
+  why; **Undo last split** removes one; caption, Save → the
+  final line runs to the end of the video.
 - Split every 1 min on a >2 min video → 0:00–1:00, 1:00–2:00,
   last partial line; split again → Replace keeps captions, Keep
   changes nothing; save → orange, Push writes the same markers.

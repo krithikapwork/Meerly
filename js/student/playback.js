@@ -5,7 +5,7 @@ M.mediaFor=function mediaFor(line){return line.mediaEl}
    is what grants that element permission to start later without
    a tap of its own. Each element needs this once; its src never
    changes afterwards, so the permission is never lost. */
-M.primeEl=function primeEl(m){
+M.primeEl=function primeEl(m,line){
   if(!m||m._primed)return;
   m._primed=true;
   try{
@@ -13,7 +13,11 @@ M.primeEl=function primeEl(m){
     var pr=m.play();
     if(pr&&pr.catch)pr.catch(function(e){m._primeError=e});
     m.pause();
-    try{m.currentTime=0}catch(e){}
+    /* park at the portion start, never 0: a loop back to this
+       line must begin inside the selected portion */
+    var FS=window.MeerlyFullSong;
+    try{m.currentTime=line?(FS&&FS.isSegment(line)?FS.segStart(line)
+      :(line.start||0)*(m.duration||line.dur||0)):0}catch(e){}
   }catch(e){}
   m.muted=false;
 }
@@ -26,7 +30,7 @@ M.primeSelected=function primeSelected(extra){
   M.current.lines.forEach(function(l,i){
     if(l.error)return;
     if(M.playing&&i===M.cur)return;
-    if(l.sel||l===extra)M.primeEl(l.mediaEl);
+    if(l.sel||l===extra)M.primeEl(l.mediaEl,l);
   });
 }
 M.setSel=function setSel(line,val){
@@ -169,7 +173,7 @@ M.playLine=function playLine(idx,fromTimer){
      flight, currentTime can still read past the trim end, which
      used to skip the portion instantly. The end check only arms
      once playback is actually inside the selected portion. */
-  var seekPending=false,reseeked=false,armed=false,t0=Date.now(),endHandled=false,pausedSince=0;
+  var seekPending=false,reseeks=0,lastReseek=0,armed=false,t0=Date.now(),endHandled=false,pausedSince=0;
   /* Has this element actually started sounding in THIS segment?
      On a loop back to a line, or a fresh Play after Stop, the
      element still carries its previous run's state: ended=true,
@@ -267,7 +271,9 @@ M.playLine=function playLine(idx,fromTimer){
   M.clearPlaying();
   M.$("lines").classList.add("has-playing");
   line.el.classList.add("playing-now");
-  line.el.scrollIntoView({block:"center",behavior:"smooth"});
+  var _r=line.el.getBoundingClientRect?line.el.getBoundingClientRect():null,
+      _b=_r&&line.el.parentElement?line.el.parentElement.getBoundingClientRect():null;
+  if(!_r||!_b||_r.top<_b.top||_r.bottom>_b.bottom)line.el.scrollIntoView({block:"nearest",behavior:"smooth"});
   var cap=line.el.querySelector(".transcript-text"),capShift=0;
   if(cap&&cap.scrollWidth>cap.parentElement.clientWidth){
     cap.classList.add("cap-live");
@@ -310,8 +316,16 @@ M.playLine=function playLine(idx,fromTimer){
     }
     if(!m.paused&&!m.ended)started=true;
     if(started&&!seekPending&&dur&&ct>=startT-0.15&&ct<=endT+0.05)armed=true;
-    if(started&&!armed&&dur&&ct>endT+0.25&&!reseeked){
-      reseeked=true;seekToStart();
+    /* Portion loop guard: if the seek to the portion start was
+       dropped (iOS, esp. play() on an ended element restarting
+       at 0), playback sits BEFORE the portion or past its end
+       and never arms — seek again, throttled, until inside.
+       Every advance/loop/mode lands here, so the portion is
+       respected on each repeat, not just the first play. */
+    if(started&&!armed&&dur&&!seekPending&&
+       (ct<startT-0.25||ct>endT+0.25)&&
+       reseeks<3&&Date.now()-lastReseek>700){
+      reseeks++;lastReseek=Date.now();seekToStart();
     }
     /* ended/paused-at-the-end only mean "finished" once this
        segment has actually played — before that they are the
@@ -357,7 +371,7 @@ M.$("playBtn").onclick=function(){
      each later line (and the loop) can start on its own. The
      first line plays unmuted straight from the tap. */
   M.current.lines.forEach(function(l,i){
-    if(i!==idx&&l.sel&&!l.error)M.primeEl(l.mediaEl)});
+    if(i!==idx&&l.sel&&!l.error)M.primeEl(l.mediaEl,l)});
   M.startPlayback(idx,false);
 };
 M.$("stopBtn").onclick=M.stop;
