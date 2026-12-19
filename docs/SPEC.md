@@ -7,7 +7,7 @@ loop the lines you choose.
 This folder is the written spec of what was implemented, one file per
 feature, so it can be read start to finish — or handed to another
 developer/agent to recreate the app. Each feature file says plainly
-whether it is **Implemented** or **Designed, not built**.
+whether it is **Implemented** or Built Dec 19, 2026.
 
 ## The app in one page
 

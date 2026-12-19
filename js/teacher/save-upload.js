@@ -21,6 +21,24 @@ M.trimmedFile=async function trimmedFile(){
   out.getChannelData(0).set(buf.getChannelData(0).subarray(s,e));
   return{file:M.wavBlob(out),dur:(e-s)/buf.sampleRate};
 }
+M.uploadFile=async function uploadFile(lesson,file,name,mime){
+  if(!lesson.id){
+    if(!M.rootId)await M.loadDriveLessons();
+    var existing=M.tLessons.filter(function(l){
+      return l!==lesson&&l.id&&l.name.toLowerCase()===lesson.name.toLowerCase()})[0];
+    if(existing){lesson.id=existing.id}
+    else{var f=await M.createFolder(lesson.name,M.rootId);lesson.id=f.id}
+  }
+  var form=new FormData();
+  form.append("metadata",new Blob([JSON.stringify(
+    {name:name,mimeType:mime||file.type||"application/octet-stream",
+     parents:[lesson.id]})],{type:"application/json"}));
+  form.append("file",file);
+  var r=await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,size",
+    {method:"POST",headers:{Authorization:"Bearer "+M.token},body:form});
+  if(!r.ok)throw new Error("upload");
+  return await r.json();
+}
 M.uploadLine=async function uploadLine(lesson,file,name){
   if(!lesson.id){
     if(!M.rootId)await M.loadDriveLessons();
@@ -46,6 +64,9 @@ M.lessonNeedsDrive=function lessonNeedsDrive(l){
   if(!l||l.bundled)return false;
   if(l.type==="youtube")return !!(l.youtubeId&&l.lines.length&&
     (!l.ytFileId||l.lines.some(function(x){return !x.ytDrive})));
+  if(l.type==="full")return !!(l.lines.length&&
+    (!l.fullId||l.fullDirty||!l.linesFileId||
+     l.lines.some(function(x){return !x.fsDrive})));
   return !l.id||l.lines.some(function(x){return !x.bundled&&!x.id});
 };
 M.savingToDrive=false;
@@ -56,6 +77,7 @@ M.saveLessonToDrive=async function saveLessonToDrive(l){
   try{
     await M.saveLocal(); /* local first, then push */
     if(l.type==="youtube"){await M.saveYouTubeToDrive(l)}
+    else if(l.type==="full"){await M.saveFullToDrive(l)}
     else{
       if(!l.id&&!l.lines.length){
         if(!M.rootId)await M.loadDriveLessons();

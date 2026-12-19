@@ -708,3 +708,19 @@ body{overflow-x:hidden}
 .folder-detail:empty{display:none}
 .drive-actions .change-btn{min-height:44px;padding:8px 22px;width:auto}
 .drive-actions .change-btn:disabled{opacity:.45}
+/* Full-song editor */
+.fs-source-row{display:flex;gap:10px;margin:12px 0 4px}
+.fs-source-row .ctl-btn{flex:1}
+.fs-wave{position:relative;height:72px;margin:14px 0 8px}
+.fs-cut{position:absolute;top:-4px;bottom:-4px;width:18px;margin-left:-9px;
+  cursor:ew-resize;touch-action:none;z-index:3}
+.fs-cut::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;
+  margin-left:-1.5px;border-radius:2px;background:var(--maroon,#6d1220)}
+.fs-play-row{display:flex;align-items:center;gap:12px;margin:6px 0}
+.fs-split-row{display:flex;align-items:center;gap:10px;margin:14px 0 4px}
+.fs-split-row.hidden{display:none}
+.fs-split-row select{flex:1;min-height:48px;border-radius:14px;padding:10px 12px;
+  border:1.5px solid var(--line,#e3d3ae);background:#fffaf0;font:inherit;
+  font-weight:600;color:var(--ink)}
+.fs-split-or{color:var(--ink-dim,#7a6a4a);font-weight:700}
+#fsAudio{display:none}

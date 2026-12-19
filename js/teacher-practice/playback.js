@@ -109,7 +109,9 @@ M.prepareLine=function prepareLine(line){
     m.pause();
     m.playbackRate=+M.$("speed").value;
     try{m.preservesPitch=true;m.webkitPreservesPitch=true}catch(e){}
-    if(m.readyState>=1&&m.duration)m.currentTime=line.start*m.duration;
+    if(m.readyState>=1&&m.duration)
+      m.currentTime=window.MeerlyFullSong.isSegment(line)?
+        window.MeerlyFullSong.segStart(line):line.start*m.duration;
   }catch(e){}
 }
 M.playLine=function playLine(line,again){
@@ -135,14 +137,17 @@ M.playLine=function playLine(line,again){
   try{m.preservesPitch=true;m.webkitPreservesPitch=true}catch(e){}
   var dur=m.duration||line.dur||0;
   try{m.pause()}catch(e){}
+  var FS=window.MeerlyFullSong,seg=FS&&FS.isSegment(line);
+  function segStartT(){return seg?FS.segStart(line):line.start*dur}
   if(m.readyState>=1&&m.duration){
-    dur=m.duration;try{m.currentTime=line.start*dur}catch(e){}
+    dur=m.duration;try{m.currentTime=segStartT()}catch(e){}
   }else{
     m.onloadedmetadata=function(){
       if(gen!==M.playGen)return;
       if(m.duration)dur=m.duration;
       if(M.playing&&M.segActive){
-        try{m.currentTime=line.start*(m.duration||line.dur||0)}catch(e){}}};
+        try{m.currentTime=seg?FS.segStart(line):
+          line.start*(m.duration||line.dur||0)}catch(e){}}};
   }
   var cap=line.el.querySelector(".transcript-text"),capShift=0;
   if(cap&&cap.scrollWidth>cap.parentElement.clientWidth){
@@ -157,7 +162,8 @@ M.playLine=function playLine(line,again){
     /* straight to the next line: play() on its own element, which
        the tap already primed and prepareLine parked at its start */
     var d=m.duration||dur||line.dur||0;
-    M.finish(line,Math.max(0,(line.end-line.start)*d)||line.dur||0,again);
+    M.finish(line,seg?Math.max(0,FS.segEnd(line)-FS.segStart(line)):
+      Math.max(0,(line.end-line.start)*d)||line.dur||0,again);
   }
   function failSegment(){
     if(gen!==M.playGen||!M.segActive)return;
@@ -211,7 +217,8 @@ M.playLine=function playLine(line,again){
   function tickBody(){
     if(!M.playing||gen!==M.playGen||!M.segActive)return false;
     if(m.readyState>=1&&m.duration)dur=m.duration;
-    var start=line.start*dur,end=line.end*dur; /* trim edits apply live */
+    var start=seg?FS.segStart(line):line.start*dur,
+        end=seg?FS.segEnd(line):line.end*dur; /* trim edits apply live */
     var t=m.currentTime||0;
     /* only a segment really moving counts as started — a stale
        ended/currentTime from this element's last play must not
@@ -221,7 +228,8 @@ M.playLine=function playLine(line,again){
       M.segStarted=true;M.failStreak=0;
     }
     var paintT=M.segStarted?t:start;
-    var prog=dur?Math.min(1,Math.max(0,paintT/dur)):0;
+    var prog=seg?FS.segFrac(line,paintT):
+      (dur?Math.min(1,Math.max(0,paintT/dur)):0);
     head.style.left=(prog*100)+"%";
     /* only the selected portion turns yellow as it plays — bars
        before the trim start (and past its end) stay as they were */
@@ -232,7 +240,7 @@ M.playLine=function playLine(line,again){
       var p=end>start?Math.min(1,Math.max(0,(paintT-start)/(end-start))):0;
       cap.style.transform="translateX("+(-capShift*p)+"px)";
     }
-    if(M.segStarted&&(m.ended||(line.end<0.999&&end&&t>=end&&t>start))){
+    if(M.segStarted&&(m.ended||((seg||line.end<0.999)&&end&&t>=end&&t>start))){
       endSegment();return false;
     }
     return true;

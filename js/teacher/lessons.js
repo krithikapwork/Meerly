@@ -82,18 +82,22 @@ M.$("newLessonBtn").onclick=function(){
 };
 M.newLessonType="lines";
 M.paintLessonType=function paintLessonType(){
-  var yt=M.newLessonType==="youtube";
-  M.$("typeLinesBtn").classList.toggle("is-picked",!yt);
-  M.$("typeYoutubeBtn").classList.toggle("is-picked",yt);
-  M.$("typeLinesBtn").setAttribute("aria-checked",String(!yt));
-  M.$("typeYoutubeBtn").setAttribute("aria-checked",String(yt));
+  [["typeLinesBtn","lines"],["typeYoutubeBtn","youtube"],
+   ["typeFullBtn","full"]].forEach(function(pair){
+    var on=M.newLessonType===pair[1];
+    M.$(pair[0]).classList.toggle("is-picked",on);
+    M.$(pair[0]).setAttribute("aria-checked",String(on));
+  });
 };
 M.$("typeLinesBtn").onclick=function(){M.newLessonType="lines";M.paintLessonType()};
 M.$("typeYoutubeBtn").onclick=function(){M.newLessonType="youtube";M.paintLessonType()};
+M.$("typeFullBtn").onclick=function(){M.newLessonType="full";M.paintLessonType()};
 M.createLesson=async function createLesson(){
   var name=M.$("newLessonName").value.trim();if(!name)return;
   var lesson=M.newLessonType==="youtube"
     ?{name:name,type:"youtube",youtubeId:"",lines:[]}
+    :M.newLessonType==="full"
+    ?{name:name,type:"full",lines:[]}
     :{name:name,lines:[]};
   if(M.token){
     try{if(!M.rootId)await M.loadDriveLessons();
@@ -104,6 +108,7 @@ M.createLesson=async function createLesson(){
   M.$("newLessonName").value="";M.paintCreate();M.$("newLessonRow").hidden=true;
   M.$("newLessonBtn").setAttribute("aria-expanded","false");
   if(lesson.type==="youtube")M.openYouTubeEditor(lesson);
+  else if(lesson.type==="full")M.openFullEditor(lesson);
   else M.openTeacherLesson(0);
 }
 M.paintCreate=function paintCreate(){M.$("createLessonBtn").disabled=!M.$("newLessonName").value.trim()}

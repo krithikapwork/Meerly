@@ -17,7 +17,8 @@ M.paintStorage=function paintStorage(){
   else if(M.localWarn){banner.className="state-banner warn";
     M.$("tStorageBannerText").textContent=M.localWarn;}
   else banner.className="state-banner warn hidden";
-  M.$("recordNextBtn").disabled=pct>=100&&!(M.current&&M.current.type==="youtube");
+  M.$("recordNextBtn").disabled=pct>=100&&!(M.current&&
+    (M.current.type==="youtube"||M.current.type==="full"));
 }
 M.lineBlob=async function lineBlob(line){
   if(line.src)return await (await fetch(line.src)).blob();
@@ -52,6 +53,8 @@ M.openTeacherLesson=async function openTeacherLesson(i){
   M.current=M.tLessons[i];
   if(M.current&&M.current.type==="youtube"&&!M.current.lines.length){
     M.openYouTubeEditor(M.current);return}
+  if(M.current&&M.current.type==="full"&&!M.current.lines.length){
+    M.openFullEditor(M.current);return}
   /* Drive lines need their audio fetched with her sign-in before the
      practice page can play them; bundled/recorded lines already can */
   for(var k=0;k<M.current.lines.length;k++){
@@ -62,7 +65,8 @@ M.openTeacherLesson=async function openTeacherLesson(i){
   }
   M.$("teacherView").classList.add("hidden");
   M.$("studentView").classList.remove("hidden");
-  M.$("recordNextLabel").textContent=M.current.type==="youtube"?"Add line":"Record Line "+(M.current.lines.length+1);
+  M.$("recordNextLabel").textContent=M.current.type==="youtube"?"Add line":
+    M.current.type==="full"?"Edit lines":"Record Line "+(M.current.lines.length+1);
   if(window.__studentPractice)window.__studentPractice(M.current);
   M.paintSaveOrder();
   M.paintStorage();
@@ -80,6 +84,7 @@ M.toTeacherView=function toTeacherView(){
 window.__teacherHome=function(){M.toTeacherView();M.renderTeacherLessons()};
 window.__teacherEditLine=function(idx){
   if(M.current&&M.current.type==="youtube"){M.openYouTubeEditor(M.current);return}
+  if(M.current&&M.current.type==="full"){M.openFullEditor(M.current);return}
   M.toTeacherView();M.editLine(idx)};
 /* a line's file name carries its number: 001, 002, … with its words
    and extension kept. Save to Drive renames the files to match the
@@ -120,7 +125,8 @@ window.__teacherReorder=function(ordered){
     var found=null;
     lesson.lines.forEach(function(l){
       if(!found&&used.indexOf(l)<0&&
-         ((o.ytEnd!=null&&l.ytStart===o.ytStart&&l.ytEnd===o.ytEnd)||
+         ((o.fsEnd!=null&&l.fsStart===o.fsStart&&l.fsEnd===o.fsEnd)||
+          (o.ytEnd!=null&&l.ytStart===o.ytStart&&l.ytEnd===o.ytEnd)||
           (o.id&&l.id===o.id&&o.ytEnd==null)||(o.src&&l.src===o.src)))found=l;
     });
     if(found)used.push(found);
@@ -145,6 +151,7 @@ M.$("saveOrderBtn").onclick=async function(){
     var target=M.dirtyLesson||M.current;
     if(M.lessonNeedsDrive&&M.lessonNeedsDrive(target))await M.saveLessonToDrive(target);
     else if(target.type==="youtube")await M.saveYouTubeToDrive(target);
+    else if(target.type==="full")await M.saveFullToDrive(target);
     else await M.renumberFiles(target);
     M.dirtyLesson=null;M.saveLocal();
   }catch(e){
@@ -157,10 +164,12 @@ window.__teacherDeleteLine=async function(idx){
   if(M.deletingLine||!M.current||!M.current.lines[idx])return;
   M.deletingLine=true;
   var line=M.current.lines[idx];
-  if(M.current.type==="youtube"){
+  if(M.current.type==="youtube"||M.current.type==="full"){
     M.current.lines.splice(idx,1);
     M.current.lines.forEach(function(l,i){l.num=i+1});
-    if(M.token){try{await M.saveYouTubeToDrive(M.current)}catch(e){}}
+    if(M.token){try{
+      if(M.current.type==="full")await M.saveFullToDrive(M.current);
+      else await M.saveYouTubeToDrive(M.current)}catch(e){}}
     await M.saveLocal();M.deletingLine=false;
     M.openTeacherLesson(M.tLessons.indexOf(M.current));return;
   }
@@ -174,6 +183,7 @@ window.__teacherDeleteLine=async function(idx){
 };
 M.$("recordNextBtn").onclick=function(){
   if(M.current&&M.current.type==="youtube"){M.openYouTubeEditor(M.current);return}
+  if(M.current&&M.current.type==="full"){M.openFullEditor(M.current);return}
   if(M.usedBytes()>=M.capBytes())return;
   if(window.__studentStop)window.__studentStop();
   M.toTeacherView();

@@ -42,13 +42,14 @@ M.show=function show(id){M.SCREENS.forEach(function(x){M.$(x).classList.toggle("
   document.querySelector(".body").scrollTop=0}
 M.capBytes=function capBytes(){return (M.CFG.STORAGE_CAP_GB||2)*1e9}
 M.usedBytes=function usedBytes(){return M.tLessons.reduce(function(s,l){
-  return s+l.lines.reduce(function(a,x){return a+(x.size||0)},0)},0)}
+  return s+(l.fullSize||0)+
+    l.lines.reduce(function(a,x){return a+(x.size||0)},0)},0)}
 M.fmtGB=function fmtGB(b){if(b<1e7)return (b/1e6).toFixed(1).replace(/\.0$/,"")+" MB";var g=b/1e9;return g.toFixed(g<0.1?2:1).replace(/\.0+$/,"")+" GB"}
 /* tiny saved/pushed indicator: lock built-in, check drive,
    orange dot phone only, red dot not saved */
 M.lineState=function lineState(x){
   if(x.bundled)return"built-in";
-  if(x.id||x.ytDrive)return"drive";
+  if(x.id||x.ytDrive||x.fsDrive)return"drive";
   if(x.unsaved||M.localSaved===false)return"not-saved";
   return"phone"};
 M.lessonState=function lessonState(l){
