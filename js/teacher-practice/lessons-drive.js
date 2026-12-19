@@ -44,7 +44,7 @@ M.connect=async function connect(link){
   }
 }
 M.renderLessons=function renderLessons(){
-  M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");
+  M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");
   M.show("lessonsScreen");
   M.$("offlineBanner").classList.toggle("hidden",!M.offline);
   document.querySelector("#lessonsScreen .view-switch").classList.toggle("hidden",M.offline);

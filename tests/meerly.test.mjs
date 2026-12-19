@@ -370,3 +370,81 @@ test("Drive dead end is honest when no API key is configured", () => {
   assert.match(read("js/teacher/sign-in-drive.js"),
     /Google sign-in isn't connected yet/);
 });
+
+test("headers wrap instead of overwriting controls at mobile width", () => {
+  for (const rel of ["css/teacher.css", "styles.css"]) {
+    const css = read(rel);
+    assert.doesNotMatch(css, /\.tagline\{[^}]*white-space:nowrap/, rel);
+    assert.match(css, /\.lessons-head\{flex-wrap:wrap\}/, rel);
+    assert.match(css, /\.lessons-head \.home-brand\{flex:1 1 220px/, rel);
+    assert.match(css, /\.err-top-row\{flex-wrap:wrap\}/, rel);
+    assert.match(css, /\.home-brand>div\{min-width:0\}/, rel);
+  }
+  const tcss = read("css/teacher.css");
+  assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
+  assert.match(read("sw.js"), /meerly-v3/, "cache bumped so fix reaches phones");
+});
+
+test("storage value formats MB for starter, GB only when large", () => {
+  const s = { window: {}, Audio: class {}, document: { getElementById: () => null, querySelector: () => ({}) } };
+  s.window.MEERLY_BUNDLED = { name: "Hare Rama", lines: [{ src: "a", size: 207122 }, { src: "b", size: 210578 }] };
+  vm.runInNewContext(read("js/teacher/state.js"), s);
+  const M = s.window.MeerlyTeacher;
+  assert.equal(M.fmtGB(M.usedBytes()), "0.4 MB");
+  assert.equal(M.fmtGB(1500000000), "1.5 GB");
+  assert.match(read(TEACHER_HTML), /id="tStorageValue">0 MB /, "placeholder unit MB");
+});
+
+test("explicit Teacher view top bar on teacher screens, student switch kept", () => {
+  const html = read(TEACHER_HTML);
+  assert.equal((html.match(/class="teacher-view-bar[^"]*"[^>]*>Teacher view</g) || []).length, 4,
+    "sign-in, Your lessons, record, teacher lesson practice");
+  assert.doesNotMatch(html, /teacher-pill/, "old pill replaced by top bar");
+  assert.match(html, /id="studentViewBtn"[^>]*>Student view</, "student view switch as-is");
+  assert.match(read("css/teacher.css"), /\.teacher-view-bar\{width:100%/);
+  assert.match(read("js/teacher-practice/lesson-lines.js"), /teacherViewBar.*toggle\("hidden",!M\.teacherMode\)/);
+  assert.doesNotMatch(read("index.html"), /Teacher view/, "student page has no teacher bar");
+});
+
+test("teacher <-> student view switching repeatedly, no state loss", () => {
+  const els = {};
+  const el = (id) => els[id] ??= {
+    id, onclick: null,
+    _cls: new Set(id === "studentView" ? ["hidden"] : []),
+    classList: {
+      add(c) { els[id]._cls.add(c); },
+      remove(c) { els[id]._cls.delete(c); },
+      toggle(c, force) { force ? els[id]._cls.add(c) : els[id]._cls.delete(c); },
+      contains(c) { return els[id]._cls.has(c); },
+    },
+  };
+  let renders = 0, homes = 0, stops = 0;
+  const lessons = [{ name: "Hare Rama", lines: [{}, {}] }];
+  const M = {
+    $: el, entered: true, current: lessons[0], tLessons: lessons,
+    stopPlayback() { stops++; }, discardRecording() {},
+    renderTeacherLessons() { renders++; }, show() {},
+  };
+  const s = { window: { MeerlyTeacher: M, __studentHome() { homes++; }, __studentStop() {} } };
+  vm.runInNewContext(read("js/teacher/view-switch.js"), s);
+  for (let i = 0; i < 5; i++) {
+    M.toStudent();
+    assert.ok(!el("studentView").classList.contains("hidden"), `student visible ${i}`);
+    assert.ok(el("teacherView").classList.contains("hidden"), `teacher hidden ${i}`);
+    M.toTeacher();
+    assert.ok(!el("teacherView").classList.contains("hidden"), `teacher visible ${i}`);
+    assert.ok(el("studentView").classList.contains("hidden"), `student hidden ${i}`);
+    assert.equal(M.current, lessons[0], "current lesson preserved");
+    assert.equal(M.tLessons, lessons, "lessons preserved");
+    assert.equal(M.entered, true, "entered preserved, no sign-in bounce");
+  }
+  assert.equal(renders, 5); assert.equal(homes, 5); assert.ok(stops >= 5);
+  // bar toggles are paired with teacher extras everywhere they change
+  for (const rel of ["js/teacher-practice/lesson-lines.js",
+                     "js/teacher-practice/lessons-drive.js",
+                     "js/teacher-practice/navigation-settings.js"]) {
+    const t = read(rel);
+    assert.equal((t.match(/teacherExtras/g) || []).length,
+                 (t.match(/teacherViewBar/g) || []).length, rel);
+  }
+});

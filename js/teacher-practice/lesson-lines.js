@@ -3,6 +3,7 @@
 M.openLesson=function openLesson(i,asTeacher){
   M.teacherMode=!!asTeacher;
   M.$("teacherExtras").classList.toggle("hidden",!M.teacherMode);
+  M.$("teacherViewBar").classList.toggle("hidden",!M.teacherMode);
   if(M.current)M.current.lines.forEach(function(l){
     if(l.media)try{l.media.pause()}catch(e){}});
   M.$("audioBox").innerHTML="";M.$("videoBox").innerHTML="";
