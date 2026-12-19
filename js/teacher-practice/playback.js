@@ -116,6 +116,19 @@ M.prepareLine=function prepareLine(line){
 }
 M.playLine=function playLine(line,again){
   if(!M.playing||!line)return;
+  if(line._loadPromise&&!line.ready&&!line.error){
+    var wgen=M.playGen;
+    var to=setTimeout(function(){
+      if(M.playing&&wgen===M.playGen){M.resumeLine=line;M.stop(true);
+        window.MeerlyPlayError.show(M,M.current.lines.indexOf(line),"playback stalled")}},20000);
+    line._loadPromise.then(function(ok){
+      clearTimeout(to);
+      if(!M.playing||wgen!==M.playGen)return;
+      if(ok)M.playLine(line,again);
+      else{M.resumeLine=line;M.stop(true);
+        window.MeerlyPlayError.show(M,M.current.lines.indexOf(line),"file couldn't load")}});
+    return;
+  }
   var gen=++M.playGen;M.segActive=true;M.segStarted=false;
   clearTimeout(M.timer);cancelAnimationFrame(M.raf);clearInterval(M.tickInt);
   M.nowLine=line;
@@ -165,13 +178,14 @@ M.playLine=function playLine(line,again){
     M.finish(line,seg?Math.max(0,FS.segEnd(line)-FS.segStart(line)):
       Math.max(0,(line.end-line.start)*d)||line.dur||0,again);
   }
-  function failSegment(){
+  function failSegment(err){
     if(gen!==M.playGen||!M.segActive)return;
+    /* Never skip silently to the next line: stop cleanly, keep
+       the place, and say why. Tap Play retries this line. */
     M.segActive=false;clearInterval(M.tickInt);cancelAnimationFrame(M.raf);
-    M.failStreak++;
-    var nxt=M.nextSelected(line);
-    if(nxt&&nxt!==line&&M.failStreak<=M.selectedLines().length)M.playLine(nxt,false);
-    else{M.resumeLine=line;M.stop(true)}
+    M.resumeLine=line;M.stop(true);
+    window.MeerlyPlayError.show(M,M.current.lines.indexOf(line),
+      window.MeerlyPlayError.reason(err,m));
   }
   function tryPlay(){
     if(!M.playing||gen!==M.playGen||!M.segActive)return;
@@ -192,6 +206,7 @@ M.playLine=function playLine(line,again){
       M.segActive=false;clearInterval(M.tickInt);cancelAnimationFrame(M.raf);
       delete m.dataset.primed;
       M.resumeLine=line;M.stop(true);
+      window.MeerlyPlayError.show(M,M.current.lines.indexOf(line),"autoplay blocked");
       return;
     }
     /* a play() can still abort while the element loads — retry as
@@ -205,7 +220,7 @@ M.playLine=function playLine(line,again){
       setTimeout(retry,350);
       return;
     }
-    failSegment();
+    failSegment(err);
   }
   m.onplaying=function(){if(gen===M.playGen){M.segStarted=true;M.failStreak=0}};
   /* backup advance if animation frames are throttled (phone locked
@@ -213,9 +228,14 @@ M.playLine=function playLine(line,again){
   m.onended=function(){
     if(M.playing&&gen===M.playGen&&M.segActive&&M.segStarted)endSegment()};
   m.onerror=function(){
-    if(M.playing&&gen===M.playGen&&M.segActive&&!M.segStarted)onPlayFail()};
+    if(M.playing&&gen===M.playGen&&M.segActive)failSegment(null)};
+  var lastCt=-1,lastProgress=Date.now();
   function tickBody(){
     if(!M.playing||gen!==M.playGen||!M.segActive)return false;
+    if(Math.abs((m.currentTime||0)-lastCt)>0.01){
+      lastCt=m.currentTime||0;lastProgress=Date.now()}
+    else if(Date.now()-lastProgress>12000){
+      failSegment({reason:"playback stalled"});return false}
     if(m.readyState>=1&&m.duration)dur=m.duration;
     var start=seg?FS.segStart(line):line.start*dur,
         end=seg?FS.segEnd(line):line.end*dur; /* trim edits apply live */
@@ -297,6 +317,7 @@ M.finish=function finish(line,len,again){
 M.startFromLine=function startFromLine(line){
   if(!M.current||!line||line.error)return;
   M.playing=true;M.failStreak=0;M.resumeLine=null;
+  window.MeerlyPlayError.clear(M);
   M.$("playBtn").classList.add("is-playing");
   M.$("playBtn").setAttribute("aria-pressed","true");
   M.$("playLabel").textContent="Playing";
