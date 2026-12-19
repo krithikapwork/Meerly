@@ -179,6 +179,37 @@ test("portion playback yellows only inside the selected portion", () => {
   );
 });
 
+test("portion loop: every repeat restarts inside the portion, not line start", () => {
+  // Regression Dec 19: portion + Repeat after, single line selected:
+  // loop restarted from the line beginning. A dropped seek (iOS
+  // play() on an ended element restarts at 0) must be caught and
+  // re-seeked on every advance/loop/mode, all lesson types.
+  const stu = read("js/student/playback.js");
+  assert.match(stu, /ct<startT-0\.25\|\|ct>endT\+0\.25/, "student reseeks when before portion start");
+  assert.match(stu, /reseeks<3/, "student reseek retries, throttled");
+  assert.match(stu, /park at the portion start, never 0/, "student prime parks at portion");
+  assert.doesNotMatch(stu, /m\.currentTime=0/, "student never parks at 0");
+  const tea = read("js/teacher-practice/playback.js");
+  assert.match(tea, /portionVerified/, "teacher verifies clock inside portion");
+  assert.match(tea, /t<start-0\.25/, "teacher reseeks when before portion start");
+  assert.match(tea, /segStarted&&portionVerified/, "teacher end check waits for portion");
+  const yt = read("js/shared/youtube.js");
+  assert.match(yt, /t < segStart - 0\.25 \|\| t > segEnd \+ 0\.25/, "youtube reseeks to portion start");
+  assert.match(yt, /reseeks < 3/, "youtube reseek retries, throttled");
+});
+
+test("22-line lesson: lines scroll between pinned header and transport", () => {
+  for (const rel of ["styles.css", "css/teacher.css"]) {
+    const css = read(rel);
+    assert.match(css, /\.phone\{[^}]*height:calc\(100dvh/, rel + " fixed-height frame");
+    assert.match(css, /#practiceScreen \.lines\{flex:1;min-height:0;overflow-y:auto/, rel + " lines scroll");
+    assert.match(css, /#practiceScreen \.bottom-bar\{margin-top:8px;flex:none\}/, rel + " transport pinned");
+    assert.match(css, /\.bottom-bar\{[^}]*position:sticky;bottom:0/, rel + " transport sticky");
+  }
+  for (const rel of ["js/student/playback.js", "js/teacher-practice/playback.js", "js/shared/youtube.js"])
+    assert.match(read(rel), /block: ?"nearest"/, rel + " auto-scroll only when out of view");
+});
+
 test("back buttons present (one step back, not always Home)", () => {
   for (const rel of ["index.html", TEACHER_HTML]) {
     const html = read(rel);
@@ -457,7 +488,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v28/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v32/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -565,7 +596,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v28/);
+  assert.match(sw, /meerly-v32/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -580,8 +611,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=28/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=20/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=32/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=22/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -883,18 +914,44 @@ test("leaving youtube stops playback everywhere, reopen works", () => {
     "reopen editor shows saved link, lines intact on lesson");
 });
 
-test("teacher can delete youtube lesson incl unsaved, with confirm", () => {
+test("delete is immediate with 8s Undo, no Delete/Keep confirm", () => {
   const lessons = read("js/teacher/lessons.js");
   assert.match(lessons, /M\.deleteLesson=async function/, "delete lesson");
   assert.match(lessons, /if\(!l\|\|l\.bundled\)return;/, "built-in protected");
   assert.match(lessons, /lesson-delete-btn/, "trash in list");
-  assert.match(lessons, /Delete '\+esc\(l\.name\)\+'\?/, "inline confirm in list");
+  assert.doesNotMatch(lessons, /Delete '\+esc/, "no confirm in list");
+  assert.match(lessons, /del\.onclick=function\(\)\{M\.deleteLesson\(l\)\}/,
+    "tap trash deletes immediately");
+  assert.match(lessons, /M\.showUndo\("Deleted "\+l\.name/,
+    "undo offered for lesson");
+  assert.match(lessons, /8000/, "undo bar lasts 8 seconds");
+  assert.match(lessons, /setPendingLessonDeletes\(pendingBefore\)/,
+    "undo clears the pending-delete tombstone");
+  assert.doesNotMatch(lessons, /deleted on this phone/,
+    "no deleted-count row in lessons list");
+  const saveUp = read("js/teacher/save-upload.js");
+  assert.match(saveUp, /flushPendingLessonDeletes\(l\.id\)/,
+    "pending lesson deletes apply silently on any Push");
+  assert.doesNotMatch(saveUp, /deleted on this phone/,
+    "no deleted-count text on push");
   assert.match(lessons, /M\.tLessons\.splice\(i,1\)/, "removed from list");
   assert.match(lessons, /await M\.saveLocal\(\)/, "deletion persists");
   assert.match(read(TEACHER_HTML), /id="ytDeleteBtn"/, "delete in editor");
-  assert.match(read(TEACHER_HTML), /id="ytDeleteConfirm"/, "editor confirm");
+  assert.doesNotMatch(read(TEACHER_HTML), /DeleteConfirm/,
+    "no delete confirm anywhere");
+  assert.match(read(TEACHER_HTML), /id="undoToast"[\s\S]*?>Undo</,
+    "undo bar present");
   assert.match(read("js/teacher/youtube-lesson.js"),
-    /ytDeleteYes"\)\.onclick/, "editor delete wired");
+    /ytDeleteBtn"\)\.onclick[\s\S]*?!lesson\.bundled\) M\.deleteLesson/,
+    "editor delete immediate, built-in protected");
+  assert.match(read("js/teacher/full-song.js"),
+    /fsDeleteBtn"\)\.onclick[\s\S]*?!lesson\.bundled\) M\.deleteLesson/,
+    "full-song delete immediate, built-in protected");
+  for (const rel of ["js/teacher/lesson-edit.js",
+                     "js/teacher/youtube-lesson.js",
+                     "js/teacher/full-song.js"])
+    assert.match(read(rel), /showUndo\("Deleted Line "/,
+      rel + ": line delete offers undo");
   for (const rel of ["styles.css", "css/teacher.css"])
     assert.match(read(rel), /body\{overflow-x:hidden\}/,
       rel + ": no horizontal scroll from player");
@@ -1238,8 +1295,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=20/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v28/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=22/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v32/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1662,7 +1719,7 @@ test("local-first: Save never writes Drive; Push syncs pending changes", async (
   M.saveLocal = async () => true;
   M.createFolder = async () => ({ id: "folder-1" });
   const apiCalls = [];
-  M.api = async (path, opts) => { apiCalls.push([path, opts && opts.method]); return {}; };
+  M.api = async (path, opts) => { apiCalls.push([path, opts && opts.method, opts && opts.body]); return {}; };
   vm.runInNewContext(save, s);
 
   const lesson = { name: "Lesson 1", unsynced: true,
@@ -1672,8 +1729,11 @@ test("local-first: Save never writes Drive; Push syncs pending changes", async (
   assert.equal(M.lineState(lesson.lines[0]), "phone");
   assert.equal(M.lessonNeedsDrive(lesson), true);
   await M.pushLessonToDrive(lesson);
-  assert.deepEqual(apiCalls, [["files/old-line", "DELETE"]],
-    "pending delete applied on Push");
+  assert.deepEqual(apiCalls,
+    [["files/old-line", "PATCH", JSON.stringify({ trashed: true })]],
+    "pending delete trashes (never permanent) on Push");
+  assert.doesNotMatch(save + read("js/teacher/full-song.js"),
+    /method:\s*"DELETE"/, "no permanent Drive DELETE anywhere");
   assert.equal(lesson.lines[0].id, "drive-line-1", "push uploads line");
   assert.equal(lesson.unsynced, false);
   assert.equal(M.lessonState(lesson), "drive", "check after push");
@@ -1794,6 +1854,57 @@ test("youtube split every minute: lines, last partial, captions kept, confirm", 
     "split lines save local-first like marked lines");
 });
 
+test("youtube split here: tap while playing, undo, finish on save", () => {
+  const s = { console };
+  s.window = s;
+  vm.runInNewContext(read("js/shared/youtube.js"), s);
+  const YT = s.window.MeerlyYouTube;
+  let lines = [];
+  let r = YT.splitHere(lines, 42, 300);
+  assert.equal(r.ok, true);
+  lines.push(r.line);
+  r = YT.splitHere(lines, 80, 300); lines.push(r.line);
+  r = YT.splitHere(lines, 125, 300); lines.push(r.line);
+  assert.equal(JSON.stringify(lines.map((l) => [l.ytStart, l.ytEnd])),
+    JSON.stringify([[0, 42], [42, 80], [80, 125]]),
+    "back-to-back lines from 0, each tap ends the next line");
+  assert.equal(YT.splitHere(lines, 125.3, 300).ok, false,
+    "double-tap under 0.5s refused");
+  assert.match(YT.splitHere(lines, 125.3, 300).message, /Too close/);
+  assert.equal(YT.splitHere(lines, 100, 300).ok, false,
+    "tap before the last cut refused");
+  assert.match(YT.splitHere(lines, 100, 300).message, /before the last split/);
+  assert.equal(YT.splitHere([], 0.2, 300).ok, false,
+    "first tap too early refused");
+  r = YT.splitHere([], 90, 300, 30);
+  assert.deepEqual([r.line.ytStart, r.line.ytEnd], [30, 90],
+    "a marked start is honoured");
+  r = YT.splitHere(lines, 999, 300);
+  assert.equal(r.line.ytEnd, 300, "tap past the end clamps to duration");
+  const tail = YT.finishLine(lines, 300);
+  assert.deepEqual([tail.ytStart, tail.ytEnd], [125, 300],
+    "final partial line runs to the end");
+  assert.equal(YT.finishLine(lines, 125.2), null, "no sliver tail");
+  assert.equal(YT.finishLine([], 300), null, "no lines, no tail");
+  assert.equal(YT.finishLine(lines, 0), null, "unknown length, no tail");
+
+  const html = read(TEACHER_HTML);
+  assert.match(html, /id="ytSplitHereBtn"[^>]*disabled>✂ Split here</,
+    "big Split here button, disabled until ready");
+  assert.match(html, /id="ytUndoSplitBtn"[^>]*>Undo last split</);
+  assert.ok(html.indexOf("ytSplitHereBtn") < html.indexOf("ytMarkStartBtn"),
+    "Split here sits above Mark start/end");
+  const editor = read("js/teacher/youtube-lesson.js");
+  assert.match(editor, /YT\.splitHere\(lesson\.lines, now, duration\(\), pendingStart\)/);
+  assert.doesNotMatch(editor.split("ytSplitHereBtn")[1].split("ytUndoSplitBtn")[0],
+    /pauseVideo|seekTo|stopVideo/,
+    "split tap never pauses or seeks: video keeps playing");
+  assert.match(editor, /splitStack\.pop\(\)/, "undo last split");
+  assert.match(editor, /YT\.finishLine\(lesson\.lines, duration\(\)\)/,
+    "save closes the final partial line");
+  assert.match(editor, /ytSplitHereBtn"\)\.disabled = !ready/);
+});
+
 test("drive reading tolerant: messy folders, bad markers, one broken lesson", async () => {
   const F = (id, name) => ({ id, name, mimeType: "application/vnd.google-apps.folder" });
   const A = (id, name, mimeType = "audio/wav") => ({ id, name, mimeType });
@@ -1897,8 +2008,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=28$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=28/, "student css versioned");
+    assert.match(m[1], /\?v=32$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=32/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -1942,7 +2053,7 @@ test("youtube app Play seeks to first selected line, not video cursor", () => {
   assert.match(yt, /player\.seekTo\(a, true\);\s*\n\s*player\.playVideo\(\)/);
   assert.match(yt, /getPlayerState/);
   // corrective re-seek if still outside the segment
-  assert.match(yt, /t < segStart - 0\.75 \|\| t > segEnd \+ 1/);
+  assert.match(yt, /t < segStart - 0\.25 \|\| t > segEnd \+ 0\.25/);
   assert.match(yt, /player\.seekTo\(segStart, true\)/);
   for (const rel of ["js/student/youtube-playback.js",
                      "js/teacher-practice/youtube-playback.js"])
@@ -2250,7 +2361,7 @@ test("playback failures surface on every path, no silent skip", () => {
       f + " no extra cache download per line");
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
-  assert.match(read("sw.js"), /meerly-v28/);
+  assert.match(read("sw.js"), /meerly-v32/);
 });
 
 test("stall watchdog 3s + retry, Drive connect cannot hang", () => {

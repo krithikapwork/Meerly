@@ -99,7 +99,12 @@
               at > line.fsStart && at < line.fsEnd ? at : null);
             renderLines(); paint();
           } else if (b.dataset.act === "delete") {
-            lines.splice(i, 1); renderLines(); paint();
+            var gone = lines.splice(i, 1)[0];
+            renderLines(); paint();
+            M.showUndo("Deleted Line " + (i + 1), function () {
+              lines.splice(Math.min(i, lines.length), 0, gone);
+              renderLines(); paint();
+            });
           }
         };
       });
@@ -217,7 +222,6 @@
     M.$("teacherView").classList.remove("hidden");
     M.show("tFullScreen");
     M.$("fsLessonTitle").textContent = l.name;
-    M.$("fsDeleteConfirm").hidden = true;
     M.$("fsSpeed").value = 1; paintSpeed();
     msg("");
     renderLines(); paint();
@@ -300,16 +304,10 @@
     M.stopFullEditor();
     M.renderTeacherLessons();
   };
+  /* no confirmation: tap deletes (local-first; Drive on Push) */
   M.$("fsDeleteBtn").onclick = function () {
-    M.$("fsDeleteConfirm").hidden = false;
-  };
-  M.$("fsDeleteNo").onclick = function () {
-    M.$("fsDeleteConfirm").hidden = true;
-  };
-  M.$("fsDeleteYes").onclick = function () {
-    M.$("fsDeleteConfirm").hidden = true;
     M.stopFullEditor();
-    if (lesson) M.deleteLesson(lesson);
+    if (lesson && !lesson.bundled) M.deleteLesson(lesson);
   };
   /* Drive: 000 - full.<ext> original + 000 - lines.txt markers.
      Original uploaded once (again only if replaced); markers
@@ -322,7 +320,7 @@
       var up = await M.uploadFile(l, l.fullBlob, name,
         l.fullMime || "audio/mp4");
       if (l.fullId && l.fullId !== up.id) {
-        try { await M.api("files/" + l.fullId, { method: "DELETE" }) }
+        try { await M.trashDriveFile(l.fullId) }
         catch (e) {}
       }
       l.fullId = up.id; l.fullName = name;
