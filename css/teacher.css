@@ -590,5 +590,4 @@ button:disabled{cursor:not-allowed}
 .state-legend{font-size:10.5px;color:var(--muted,#7a6a4a);margin:8px 2px}
 
 /* iPhone home-screen: keep header below notch/status bar, clickable */
-.phone{margin-top:calc(10px + env(safe-area-inset-top,0px))}
-.body{padding-top:calc(18px + env(safe-area-inset-top,0px))}
+.phone{margin-top:calc(10px + env(safe-area-inset-top,0px));min-height:calc(100dvh - 20px - env(safe-area-inset-top,0px))}
