@@ -1,0 +1,131 @@
+/* Teacher page: back/home, select/clear portions, settings, bridge to teacher screens, startup. */
+(function(M){
+M.goLessons=function goLessons(){M.stop();if(M.lessons.length||M.offline)M.renderLessons();else M.show("firstScreen")}
+/* back from a lesson returns to the lessons list she came from —
+   her teacher lessons in teacher mode, student Lessons otherwise */
+M.backFromPractice=function backFromPractice(){
+  if(M.teacherMode&&window.__teacherHome){
+    M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");
+    window.__teacherHome();
+  }else M.goLessons();
+}
+M.$("practiceBack").onclick=M.backFromPractice;
+/* back from playback settings returns to the lesson itself, and
+   playback keeps going — she may only be changing the speed */
+M.$("settingsBack").onclick=function(){M.show(M.current?"practiceScreen":"lessonsScreen")};
+M.$("firstHome").onclick=M.goLessons;
+M.$("errHome").onclick=M.goLessons;
+M.$("emptyHome").onclick=M.goLessons;
+M.$("selectAll").onclick=function(){M.current.lines.forEach(function(l){
+  if(!l.error){l.sel=true;l.el.classList.add("selected");
+    l.el.setAttribute("aria-pressed","true")}});M.updateCount()};
+M.$("clearAll").onclick=function(){M.stop();M.current.lines.forEach(function(l){
+  l.sel=false;l.el.classList.remove("selected");
+  l.el.setAttribute("aria-pressed","false")});M.updateCount()};
+/* clear every line's portion back to the whole line; which lines
+   are selected is left as it is, and playback carries on into
+   the rest of the line (trim edits apply live) */
+M.$("clearPortions").onclick=function(){if(!M.current)return;
+  M.current.lines.forEach(function(l){l.start=0;l.end=1;
+    if(l.cv&&!l.error)M.paintWave(l)});
+  M.paintTransport()};
+M.$("settingsBtn").onclick=function(){
+  var backLabel="Back — "+(M.current?M.current.name:"lesson");
+  M.$("settingsBack").setAttribute("aria-label",backLabel);
+  M.$("settingsBack").title=backLabel;
+  M.show("settingsScreen")};
+M.$("settingsDone").onclick=function(){M.show(M.current?"practiceScreen":"lessonsScreen")};
+M.$("modeList").addEventListener("click",function(e){
+  var b=e.target.closest(".mode");if(!b)return;
+  document.querySelectorAll("#modeList .mode").forEach(function(m){
+    m.setAttribute("aria-checked",String(m===b))});
+});
+M.paintSpeed=function paintSpeed(){
+  var v=+M.$("speed").value;
+  M.$("speedValue").textContent=String(Math.round(v*100)/100);
+  M.$("speed").style.setProperty("--fill",((v-.25)/1.75*100)+"%");
+}
+M.$("speed").oninput=function(){M.paintSpeed();
+  var v=+M.$("speed").value;
+  if(M.current)M.current.lines.forEach(function(l){
+    if(l.media)l.media.playbackRate=v})};
+M.paintSpeed();
+/* first launch */
+M.paintConnect=function paintConnect(){
+  var empty=!M.$("folder").value.trim();
+  M.$("connectBtn").classList.toggle("is-empty",empty);
+  M.$("connectBtn").disabled=empty||M.connecting;
+  M.$("pasteBtn").disabled=M.connecting;
+}
+M.$("folder").addEventListener("input",M.paintConnect);
+M.$("folder").addEventListener("keydown",function(e){
+  if(e.key==="Enter")M.$("connectBtn").click()});
+M.$("connectBtn").onclick=function(){
+  var link=M.$("folder").value.trim();
+  if(!link){M.$("setupField").classList.remove("nudge");
+    void M.$("setupField").offsetWidth;M.$("setupField").classList.add("nudge");
+    M.$("folder").focus();return}
+  M.connect(link);
+};
+M.$("pasteBtn").onclick=async function(){
+  try{var t=await navigator.clipboard.readText();
+    if(t){M.$("folder").value=t.trim();M.paintConnect()}}catch(e){M.$("folder").focus()}
+};
+/* app settings */
+M.appSettingsReturn="lessonsScreen";
+M.openAppSettings=function openAppSettings(from){
+  M.appSettingsReturn=from||"lessonsScreen";
+  var backLabel="Back — "+(M.appSettingsReturn==="emptyScreen"?"No lessons yet":
+    M.appSettingsReturn==="folderErrorScreen"?"Can't open this folder":"Lessons");
+  M.$("appBack").setAttribute("aria-label",backLabel);
+  M.$("appBack").title=backLabel;
+  try{M.$("folder2").value=localStorage.meerlyFolder||M.lastLink||""}catch(e){}
+  M.$("folder2").readOnly=true;
+  M.$("changeFolderBtn").textContent="Change folder";
+  M.$("connectedPill").style.display=M.$("folder2").value?"":"none";
+  M.show("appSettingsScreen");
+}
+M.$("gearBtn").onclick=function(){M.openAppSettings("lessonsScreen")};
+M.$("emptyGear").onclick=function(){M.openAppSettings("emptyScreen")};
+M.$("changeFolderBtn").onclick=function(){
+  if(M.$("folder2").readOnly){
+    M.$("folder2").readOnly=false;M.$("folder2").focus();M.$("folder2").select();
+    M.$("changeFolderBtn").textContent="Save folder";
+  }else{
+    var link=M.$("folder2").value.trim();
+    if(link)M.connect(link);else M.show("firstScreen");
+  }
+};
+M.leaveAppSettings=function leaveAppSettings(){M.show(M.appSettingsReturn)}
+M.$("appBack").onclick=M.leaveAppSettings;
+M.$("appDoneBtn").onclick=M.leaveAppSettings;
+M.$("folderRetryBtn").onclick=function(){if(M.lastLink)M.connect(M.lastLink);else M.show("firstScreen")};
+M.$("folderChangeBtn").onclick=function(){M.openAppSettings("folderErrorScreen")};
+window.__studentHome=M.goLessons;window.__studentStop=M.stop;
+/* the teacher's lesson, opened on this same practice page; the copy
+   keeps the student lesson in step with hers */
+window.__studentPractice=function(name,teacherLines){
+  M.stop();
+  var copy=teacherLines.map(function(l,i){
+    return{num:i+1,caption:l.caption||"",src:l.src||null,
+      mimeType:l.mimeType||"",dur:l.dur||0,bundled:!!l.bundled,
+      id:l.id||null,name:l.name||"",size:l.size||0}});
+  var i=-1;
+  M.lessons.forEach(function(l,k){
+    if(i<0&&l.name.toLowerCase()===String(name).toLowerCase())i=k});
+  if(i<0)M.lessons.forEach(function(l,k){if(i<0&&l.fromTeacher)i=k});
+  if(i<0){M.lessons.push({name:name,lines:copy,fromTeacher:true});i=M.lessons.length-1}
+  else{M.lessons[i].name=name;M.lessons[i].lines=copy;M.lessons[i].fromTeacher=true}
+  M.picked=i;M.openLesson(i,true);
+};
+document.querySelectorAll("[data-to-teacher]").forEach(function(b){
+  b.onclick=function(){if(window.__toTeacher)window.__toTeacher()}});
+var q=new URLSearchParams(location.search);
+if(q.get("folder")){M.$("folder").value=q.get("folder");M.paintConnect();M.connect(q.get("folder"))}
+else{
+  var saved="";try{saved=localStorage.meerlyFolder||""}catch(e){}
+  if(saved){M.$("folder").value=saved;M.paintConnect()}
+  if(saved&&M.CFG.DRIVE_API_KEY)M.connect(saved);
+  else M.renderLessons();
+}
+})(window.MeerlyTeacherPractice);

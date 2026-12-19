@@ -1,0 +1,68 @@
+/* Teacher: trim/encode WAV, upload/save line to Drive. */
+(function(M){
+/* save: trim, encode WAV, upload to Drive when signed in */
+M.wavBlob=function wavBlob(buf){
+  var d=buf.getChannelData(0),b=new ArrayBuffer(44+d.length*2),v=new DataView(b);
+  function ws(o,s){for(var i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))}
+  ws(0,"RIFF");v.setUint32(4,36+d.length*2,true);ws(8,"WAVEfmt ");
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,buf.sampleRate,true);v.setUint32(28,buf.sampleRate*2,true);
+  v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,"data");
+  v.setUint32(40,d.length*2,true);
+  for(var i=0;i<d.length;i++)
+    v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);
+  return new Blob([b],{type:"audio/wav"});
+}
+M.trimmedFile=async function trimmedFile(){
+  var r=await M.decodePeaks(M.blob),buf=r.buf;
+  var s=Math.floor(buf.length*M.trimStart),e=Math.floor(buf.length*M.trimEnd);
+  if(!M.actx)M.actx=new (window.AudioContext||window.webkitAudioContext)();
+  var out=M.actx.createBuffer(1,Math.max(1,e-s),buf.sampleRate);
+  out.getChannelData(0).set(buf.getChannelData(0).subarray(s,e));
+  return{file:M.wavBlob(out),dur:(e-s)/buf.sampleRate};
+}
+M.uploadLine=async function uploadLine(lesson,file,name){
+  if(!lesson.id){
+    if(!M.rootId)await M.loadDriveLessons();
+    var existing=M.tLessons.filter(function(l){
+      return l.name.toLowerCase()===lesson.name.toLowerCase()&&l.id})[0];
+    if(existing){lesson.id=existing.id}
+    else{var f=await M.createFolder(lesson.name,M.rootId);lesson.id=f.id}
+  }
+  var form=new FormData();
+  form.append("metadata",new Blob([JSON.stringify(
+    {name:name,mimeType:"audio/wav",parents:[lesson.id]})],{type:"application/json"}));
+  form.append("file",file);
+  var r=await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,size",
+    {method:"POST",headers:{Authorization:"Bearer "+M.token},body:form});
+  if(!r.ok)throw new Error("upload");
+  return await r.json();
+}
+M.$("saveBtn").onclick=async function(){
+  if(!M.blob||M.saving)return;
+  M.stopPlayback();
+  var btn=M.$("saveBtn");M.saving=true;btn.textContent="Saving…";M.recMsg("");
+  M.paintRecordButtons();
+  try{
+    var t=await M.trimmedFile(),caption=M.$("reviewLabel").value.trim();
+    var num=(M.editIdx==null?M.current.lines.length:M.editIdx)+1;
+    var name=String(num).padStart(3,"0")+(caption?" - "+caption:"")+".wav";
+    var old=M.editIdx==null?null:M.current.lines[M.editIdx];
+    var line={caption:caption,size:t.file.size,dur:t.dur,name:name,
+      mimeType:"audio/wav",src:URL.createObjectURL(t.file),peaks:null};
+    if(M.token){
+      var up=await M.uploadLine(M.current,t.file,name);
+      line.id=up.id;if(up.size)line.size=+up.size;
+      if(old&&old.id&&old.id!==up.id){
+        try{await M.api("files/"+old.id,{method:"DELETE"})}catch(e){}}
+    }
+    if(M.editIdx==null)M.current.lines.push(line);else M.current.lines[M.editIdx]=line;
+    M.current.bundled=false;
+    M.saving=false;btn.textContent="Save";M.paintRecordButtons();
+    M.openTeacherLesson(M.tLessons.indexOf(M.current));
+  }catch(e){
+    M.saving=false;btn.textContent="Save";M.paintRecordButtons();
+    M.recMsg("Couldn't save. Try again.");
+  }
+};
+})(window.MeerlyTeacher);

@@ -1,0 +1,47 @@
+/* Student: back/home, select/clear, Clear portions, playback settings + speed. */
+(function(M){
+M.goLessons=function goLessons(){M.stop();if(M.lessons.length||M.offline)M.renderLessons();else M.goFirst("lessonsScreen")}
+M.goFirst=function goFirst(origin){M.firstOrigin=origin;M.setBackLabel("firstBack",origin);M.show("firstScreen")}
+M.backTo=function backTo(origin){if(origin==="lessonsScreen")M.goLessons();else M.show(origin)}
+/* Practice: one step back is Lessons. Playback settings: one
+   step back is Practice — and it must not stop playback, so
+   speed/mode can be changed mid-play and Back returns to the
+   lines still playing. Empty-folder keeps Home (no distinct
+   previous screen). */
+M.$("practiceBack").onclick=M.goLessons;
+M.$("settingsBack").onclick=function(){M.show(M.current?"practiceScreen":"lessonsScreen")};
+M.$("firstBack").onclick=function(){M.backTo(M.firstOrigin)};
+M.$("errBack").onclick=function(){M.backTo(M.errOrigin)};
+M.$("emptyHome").onclick=M.goLessons;
+M.$("selectAll").onclick=function(){if(!M.current)return;M.bulkSel=true;
+  M.current.lines.forEach(function(l){if(!l.error)M.setSel(l,true)});
+  M.bulkSel=false;M.updateCount();M.primeSelected(null)};
+M.$("clearAll").onclick=function(){if(!M.current)return;M.bulkSel=true;
+  M.current.lines.forEach(function(l){M.setSel(l,false)});
+  M.bulkSel=false;M.updateCount();
+  if(M.playing)M.stop()};
+/* Clear every trimmed portion back to its full line. Line
+   selection is untouched, and playback is not stopped: trim
+   bounds are read live, so a line playing its portion simply
+   carries on to the end of the full line. */
+M.$("clearPortions").onclick=function(){if(!M.current)return;
+  M.current.lines.forEach(function(l){
+    if(l.error)return;
+    l.start=0;l.end=1;M.paintWave(l)});
+  M.refreshButtons()};
+M.$("settingsBtn").onclick=function(){M.show("settingsScreen")};
+M.$("settingsDone").onclick=function(){M.show(M.current?"practiceScreen":"lessonsScreen")};
+M.$("modeList").addEventListener("click",function(e){
+  var b=e.target.closest(".mode");if(!b)return;
+  document.querySelectorAll("#modeList .mode").forEach(function(m){
+    m.setAttribute("aria-checked",String(m===b))});
+});
+M.paintSpeed=function paintSpeed(){
+  var v=+M.$("speed").value;
+  M.$("speedValue").textContent=String(parseFloat(v.toFixed(2)));
+  M.$("speed").style.setProperty("--fill",((v-.25)/1.75*100)+"%");
+}
+M.$("speed").oninput=function(){M.paintSpeed();
+  if(M.playing&&M.curMedia)M.curMedia.playbackRate=+M.$("speed").value};
+M.paintSpeed();
+})(window.MeerlyStudent);

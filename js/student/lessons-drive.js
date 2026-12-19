@@ -1,0 +1,52 @@
+/* Student: Drive folder connect + lessons list. */
+(function(M){
+M.folderId=function folderId(s){s=String(s||"").trim();
+  var m=s.match(/folders\/([-\w]+)/)||s.match(/[?&]folder=([-\w]+)/);
+  return m?m[1]:(/^[-\w]{20,}$/.test(s)?s:null)}
+M.driveList=function driveList(parent){
+  var q=encodeURIComponent("'"+parent+"' in parents and trashed=false");
+  var u="https://www.googleapis.com/drive/v3/files?q="+q+
+    "&fields=files(id,name,mimeType,size)&orderBy=name&pageSize=1000&key="+M.CFG.DRIVE_API_KEY;
+  return fetch(u).then(function(r){if(!r.ok)throw new Error("folder");return r.json()})
+    .then(function(j){return j.files||[]})}
+M.parseLine=function parseLine(f){var m=f.name.match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
+  return Object.assign({},f,{num:m?+m[1]:999,caption:m?m[2]:"",
+    src:"https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media&key="+M.CFG.DRIVE_API_KEY})}
+M.isMedia=function isMedia(f){return /audio|video/.test(f.mimeType||"")}
+M.byNum=function byNum(a,b){return a.num-b.num}
+M.connect=async function connect(link,origin){
+  M.lastLink=link;
+  if(origin){M.errOrigin=origin;M.setBackLabel("errBack",M.errOrigin)}
+  if(!M.folderId(link)||!M.CFG.DRIVE_API_KEY){M.show("folderErrorScreen");return}
+  M.connecting=true;M.refreshButtons();
+  try{
+    try{localStorage.meerlyFolder=link}catch(e){}
+    var top=await M.driveList(M.folderId(link)),
+        folders=top.filter(function(f){return f.mimeType.indexOf("folder")>=0}),found=[];
+    if(!folders.length)
+      found=[{name:"Lessons",lines:top.filter(M.isMedia).map(M.parseLine).sort(M.byNum)}];
+    else{
+      for(var i=0;i<folders.length;i++){var fs=await M.driveList(folders[i].id);
+        found.push({name:folders[i].name,lines:fs.filter(M.isMedia).map(M.parseLine).sort(M.byNum)})}}
+    M.lessons=[M.DEFAULT_LESSON].concat(found.filter(function(l){return l.lines.length}));
+    M.offline=false;
+    M.renderLessons();
+  }catch(e){
+    if(!navigator.onLine){M.offline=true;M.renderLessons()}
+    else M.show("folderErrorScreen");
+  }
+  M.connecting=false;M.refreshButtons();
+}
+M.renderLessons=function renderLessons(){
+  M.stop();M.show("lessonsScreen");
+  M.$("offlineBanner").classList.toggle("hidden",!M.offline);
+  var list=M.$("lessonList");list.className=M.offline?"err-lessons":"lesson-list";list.innerHTML="";
+  M.lessons.forEach(function(l,i){
+    var b=document.createElement("button");
+    b.className="lesson"+(i===M.picked&&!M.offline?" picked":"");
+    b.innerHTML='<span class="name">'+esc(l.name)+'</span>'+(M.offline?'<span class="err-cached">On phone</span>':CHEV);
+    b.onclick=function(){M.picked=i;M.openLesson(i)};
+    list.appendChild(b);
+  });
+}
+})(window.MeerlyStudent);

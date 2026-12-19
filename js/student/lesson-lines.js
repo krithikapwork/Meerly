@@ -1,0 +1,174 @@
+/* Student: opening a lesson, line rows, trim/long-press, media load + cache. */
+(function(M){
+M.openLesson=function openLesson(i){
+  M.stop();
+  M.current=M.lessons[i];M.$("lessonTitle").textContent=M.current.name;M.show("practiceScreen");
+  var box=M.$("lines");box.innerHTML="";box.classList.remove("has-playing");
+  M.current.lines.forEach(function(line,idx){
+    Object.assign(line,{sel:true,start:0,end:1,peaks:[],dur:4,durKnown:false,error:false});
+    var d=document.createElement("div");d.className="line selected";
+    d.setAttribute("role","button");d.setAttribute("aria-pressed","true");d.tabIndex=0;
+    d.innerHTML='<span class="row1">'+TICK+
+      '<span class="label-block"><span class="label">Line '+(idx+1)+'</span>'+
+      (line.caption?'<span class="transcript"><span class="transcript-text">'+esc(line.caption)+'</span></span>':'')+
+      '</span><span class="now-badge" aria-hidden="true">Playing</span>'+
+      '<span class="dur"></span></span>'+
+      '<span class="wave" aria-label="Drag to trim Line '+(idx+1)+'">'+waveBars(null)+
+      '<span class="playhead"></span><span class="handle h-start"></span><span class="handle h-end"></span></span>';
+    line.el=d;line.cv=d.querySelector(".wave");
+    /* One dedicated media element per line, its src set once and
+       never swapped. On iOS, swapping src on a shared element
+       loses the permission the Play tap granted, so the next
+       line's play() is refused and playback stops after line 1.
+       Each line's own element is primed inside a tap (below),
+       after which it may start on its own — line 2, the loop
+       back to line 1, repeat pauses, long-press starts. */
+    var isVid=/video/.test(line.mimeType||"");
+    var mel=document.createElement(isVid?"video":"audio");
+    mel.preload=M.current.lines.length<=12?"auto":"metadata";
+    mel.setAttribute("playsinline","");
+    if(isVid)mel.className="line-video";
+    mel.src=line.src;
+    line.mediaEl=mel;
+    d.appendChild(mel);
+    line.hStart=d.querySelector(".h-start");line.hEnd=d.querySelector(".h-end");
+    line.badge=d.querySelector(".now-badge");line.durEl=d.querySelector(".dur");
+    box.appendChild(d);M.paintWave(line);
+    d.onclick=function(e){
+      if(line.cv.contains(e.target)||line.error)return;
+      if(line._suppressUntil&&Date.now()<line._suppressUntil)return;
+      M.setSel(line,!line.sel);
+    };
+    /* Long-press a line: play from that line, then the selected
+       lines in order, looping around. Feedback at the threshold;
+       playback is attempted then, and if iOS only honours play()
+       inside the release itself, it starts synchronously on
+       pointerup instead. A move cancels it (scroll / trim drag),
+       and the tap that follows a long-press never toggles. */
+    var lpTimer=null,lpX=0,lpY=0;
+    function lpCancel(){
+      clearTimeout(lpTimer);lpTimer=null;
+      d.classList.remove("long-pressing","holding");
+      if(line.badge)line.badge.textContent=
+        d.classList.contains("waiting")?"Your turn":"Playing";
+    }
+    d.addEventListener("contextmenu",function(e){e.preventDefault()});
+    d.addEventListener("pointerdown",function(e){
+      if(line.error||e.button>0)return;
+      M.primeSelected(line);
+      lpX=e.clientX;lpY=e.clientY;line._longFired=false;
+      /* Show the hold building on this line from the first touch:
+         gold fill growing, badge saying where playback will start. */
+      if(line.badge)line.badge.textContent="▶ Play from here";
+      d.classList.remove("holding");void d.offsetWidth;
+      d.classList.add("holding");
+      clearTimeout(lpTimer);
+      lpTimer=setTimeout(function(){
+        lpTimer=null;line._longFired=true;
+        line._suppressUntil=Date.now()+900;
+        d.classList.add("long-pressing");
+        M.startFromLine(idx,true);
+      },550);
+    });
+    d.addEventListener("pointermove",function(e){
+      if(lpTimer&&Math.hypot(e.clientX-lpX,e.clientY-lpY)>10)lpCancel();
+    });
+    d.addEventListener("pointerup",function(){
+      var fired=line._longFired;
+      lpCancel();
+      if(fired){
+        line._suppressUntil=Date.now()+900;
+        if(M.pendingGestureIdx===idx){M.pendingGestureIdx=null;M.startFromLine(idx,false)}
+      }
+    });
+    d.addEventListener("pointercancel",lpCancel);
+    d.addEventListener("pointerleave",function(){if(lpTimer)lpCancel()});
+    d.onkeydown=function(e){
+      if(line.error)return;
+      if(e.key==="Enter"||e.key===" "){e.preventDefault();M.setSel(line,!line.sel)}
+    };
+    /* Tap anywhere on the line (waveform included) selects/deselects.
+       Dragging on the waveform trims just this line; a tap must not
+       destroy an existing trim, so nothing changes until the finger
+       has actually moved. */
+    var drag=null,downX=0,downPos=0,moved=false;
+    function pos(e){var r=line.cv.getBoundingClientRect();
+      return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))}
+    line.cv.addEventListener("pointerdown",function(e){
+      if(line.error)return;
+      try{line.cv.setPointerCapture(e.pointerId)}catch(err){}
+      downX=e.clientX;downPos=pos(e);moved=false;
+      drag=e.target===line.hStart?"start":e.target===line.hEnd?"end":"new";
+    });
+    line.cv.addEventListener("pointermove",function(e){
+      if(!drag)return;
+      if(!moved&&Math.abs(e.clientX-downX)<7)return;
+      moved=true;
+      if(!line.sel)M.setSel(line,true);
+      if(drag==="start")line.start=Math.min(pos(e),line.end-.03);
+      else if(drag==="end")line.end=Math.max(pos(e),line.start+.03);
+      else{line.start=Math.min(downPos,pos(e));line.end=Math.max(downPos,pos(e))}
+      M.paintWave(line);
+    });
+    function endDrag(cancelled){
+      if(!drag)return;
+      var wasDrag=moved,kind=drag;drag=null;moved=false;
+      if(!wasDrag){
+        if(!cancelled&&kind==="new"&&!line._longFired&&
+           !(line._suppressUntil&&Date.now()<line._suppressUntil))M.setSel(line,!line.sel);
+        return;
+      }
+      if(line.end-line.start<.03){line.start=0;line.end=1}
+      M.paintWave(line);
+    }
+    line.cv.addEventListener("pointerup",function(){endDrag(false)});
+    line.cv.addEventListener("pointercancel",function(){endDrag(true)});
+    M.loadLine(line,idx);
+    M.cacheAudio(line);
+  });
+  M.updateCount();
+  /* Opening a lesson happens inside the lesson tap, so prime
+     every line's element now while iOS is listening. */
+  M.primeSelected(null);
+}
+M.loadLine=function loadLine(line,idx){
+  M.peaks(line.src).then(function(r){
+    line.peaks=r.p;line.dur=r.dur;line.durKnown=true;line.error=false;
+    line.durEl.textContent=fmtDur(r.dur);
+    line.cv.querySelectorAll("i").forEach(function(bar,i){
+      bar.style.height=Math.max(14,Math.round(r.p[i]*100))+"%"});
+  }).catch(function(){
+    /* waveform could not be drawn (e.g. Drive file without CORS) —
+       the line may still play perfectly well through the media
+       element, so check that before calling it an error */
+    var probe=document.createElement(/video/.test(line.mimeType||"")?"video":"audio");
+    probe.preload="metadata";
+    probe.onloadedmetadata=function(){
+      if(isFinite(probe.duration)&&probe.duration){line.dur=probe.duration;line.durKnown=true;
+        line.durEl.textContent=fmtDur(probe.duration)}
+      line.error=false;
+    };
+    probe.onerror=function(){
+      /* E3 · this line couldn't load */
+      line.error=true;line.sel=false;
+      line.el.className="line line-error";
+      line.el.setAttribute("aria-disabled","true");line.el.tabIndex=-1;
+      line.el.innerHTML='<span class="row1"><span class="label-block">'+
+        '<span class="label">Line '+(idx+1)+'</span>'+
+        '<span class="err-line-msg">This line couldn\'t load</span></span>'+
+        '<button class="line-retry-btn" type="button">Retry</button></span>';
+      line.el.querySelector(".line-retry-btn").onclick=function(){
+        this.disabled=true;M.openLesson(M.lessons.indexOf(M.current))};
+      M.updateCount();
+    };
+    probe.src=line.src;
+  });
+}
+M.cacheAudio=async function cacheAudio(line){
+  try{if(line.bundled||!("caches" in window))return;
+    var c=await caches.open("meerly-audio"),keys=await c.keys(),cap=M.CFG.CACHE_CAP_MB||200;
+    if(keys.length>cap/2)await c.delete(keys[0]);
+    if(!(await c.match(line.src)))await c.add(line.src);
+  }catch(e){}
+}
+})(window.MeerlyStudent);
