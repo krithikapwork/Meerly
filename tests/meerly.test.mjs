@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v3/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v4/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -425,7 +425,7 @@ test("teacher <-> student view switching repeatedly, no state loss", () => {
     stopPlayback() { stops++; }, discardRecording() {},
     renderTeacherLessons() { renders++; }, show() {},
   };
-  const s = { window: { MeerlyTeacher: M, __studentHome() { homes++; }, __studentStop() {} } };
+  const s = { window: { MeerlyTeacher: M, __studentHome() { homes++; }, __studentRefresh() { homes++; }, __studentStop() {} } };
   vm.runInNewContext(read("js/teacher/view-switch.js"), s);
   for (let i = 0; i < 5; i++) {
     M.toStudent();
@@ -447,4 +447,57 @@ test("teacher <-> student view switching repeatedly, no state loss", () => {
     assert.equal((t.match(/teacherExtras/g) || []).length,
                  (t.match(/teacherViewBar/g) || []).length, rel);
   }
+});
+
+test("teacher: tiny saved/pushed icons per lesson/line with legend", () => {
+  const s = { Audio: class {}, window: { MEERLY_BUNDLED: { name: "Hare Rama", lines: [] },
+    MEERLY_CONFIG: {} } };
+  vm.runInNewContext(read("js/teacher/state.js"), s);
+  const M = s.window.MeerlyTeacher;
+  assert.equal(M.lineState({ bundled: true }), "built-in");
+  assert.equal(M.lineState({ id: "x" }), "drive");
+  assert.equal(M.lineState({}), "phone");
+  assert.equal(M.lineState({ unsaved: true }), "not-saved");
+  assert.equal(M.lessonState({ lines: [{ bundled: true }] }), "built-in");
+  assert.equal(M.lessonState({ lines: [{ bundled: true }, {}] }), "phone", "mixed lesson orange");
+  assert.equal(M.lessonState({ lines: [{ id: "a" }, { unsaved: true }] }), "not-saved");
+  assert.equal(M.lessonState({ lines: [{ id: "a" }] }), "drive");
+  assert.match(M.stateIcon("built-in"), /🔒/);
+  assert.match(M.stateIcon("drive"), /✓/);
+  assert.match(M.driveStatus(), /Drive isn't connected yet/);
+  const html = read(TEACHER_HTML);
+  assert.equal((html.match(/state-legend/g) || []).length, 2, "legend on lessons + inside lesson");
+  assert.match(html, /🔒 built-in/);
+  assert.match(read("js/teacher/lessons.js"), /M\.stateIcon\(M\.lessonState\(l\)\)/);
+  const lines = read("js/teacher-practice/lesson-lines.js");
+  assert.match(lines, /stateIcon\(window\.MeerlyTeacher\.lineState\(line\)\)/);
+  assert.match(lines, /M\.teacherMode&&!line\.bundled/, "built-in lines: no drag/edit/delete");
+  assert.doesNotMatch(read("index.html"), /state-legend|tDriveStatus/, "student page clean");
+});
+
+test("student lessons always latest, cache only offline fallback", () => {
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    const t = read(rel);
+    assert.match(t, /fetch\(u,\{cache:"no-store"\}\)/, rel + " Drive fetch no-store");
+    assert.match(t, /M\.refreshLessons=function/, rel);
+    assert.match(t, /if\(link&&M\.CFG\.DRIVE_API_KEY&&M\.folderId\(link\)\)\{M\.connect\(link\);return\}/, rel);
+    assert.match(t, /if\(!navigator\.onLine\)\{M\.offline=true;M\.renderLessons\(\)\}/, rel + " offline fallback");
+  }
+  assert.match(read("js/student/controls-settings.js"), /M\.refreshLessons\(\)/, "student home refetches");
+  assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
+  assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
+  const sw = read("sw.js");
+  assert.match(sw, /meerly-v4/);
+  assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
+  assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
+});
+
+test("iPhone home-screen safe-area top inset", () => {
+  for (const rel of ["styles.css", "css/teacher.css"]) {
+    assert.match(read(rel), /env\(safe-area-inset-top/, rel);
+    assert.match(read(rel), /\.phone\{margin-top:calc\(10px \+ env\(safe-area-inset-top/, rel);
+  }
+  for (const rel of ["index.html", TEACHER_HTML])
+    assert.match(read(rel), /viewport-fit=cover/, rel);
 });

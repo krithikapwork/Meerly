@@ -3,12 +3,13 @@
 /* ---- lessons ---- */
 M.renderTeacherLessons=function renderTeacherLessons(){
   M.show("tLessonsScreen");M.paintStorage();
+  var ds=M.$("tDriveStatus");if(ds)ds.textContent=M.driveStatus();
   var list=M.$("teacherLessonList");list.innerHTML="";
   M.tLessons.forEach(function(l,i){
     var b=document.createElement("button");
     b.className="lesson"+(i===M.picked?" picked":"");
     b.setAttribute("aria-label","Open "+l.name);
-    b.innerHTML='<span class="lesson-main"><span class="name">'+esc(l.name)+'</span></span>'+CHEV;
+    b.innerHTML='<span class="lesson-main"><span class="name">'+esc(l.name)+'</span>'+M.stateIcon(M.lessonState(l))+'</span>'+CHEV;
     b.onclick=function(){M.picked=i;M.openTeacherLesson(i)};
     list.appendChild(b);
   });

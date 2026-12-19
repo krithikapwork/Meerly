@@ -115,6 +115,7 @@
     <!-- Teacher only, on this same practice page: the record button.
          Hidden for students; per-line edit/delete join each line. -->
     <div id="teacherExtras" class="hidden">
+      <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
       <button class="record-btn" id="recordNextBtn" type="button">
         <span class="dot"></span><span id="recordNextLabel">Record Line 1</span>
       </button>
@@ -234,6 +235,8 @@
       <input id="newLessonName" type="text" placeholder="Lesson name" aria-label="Name the new lesson" autocomplete="off">
       <button class="create-lesson-btn" id="createLessonBtn" type="button" disabled>Create</button>
     </div>
+    <p class="drive-status" id="tDriveStatus" role="status"></p>
+    <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
     <div class="lesson-list teacher-lesson-list" id="teacherLessonList"></div>
     <div class="state-banner warn hidden" id="tStorageBanner" role="status">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 4 2.5 20h19Z"/><path d="M12 10v4.5M12 17.3v.1"/></svg>

@@ -1,7 +1,7 @@
 /* Meerly offline: app shell + bundled lesson cached, so the
    home-screen app opens and plays Hare Rama without a network.
    Bump CACHE when shipping changes so old shells are dropped. */
-var CACHE="meerly-v3";
+var CACHE="meerly-v4";
 var SHELL=[
   "./","index.html","teacher-596998.html",
   "styles.css","css/teacher.css","config.js",
@@ -46,6 +46,17 @@ self.addEventListener("fetch",function(e){
   if(req.method!=="GET")return;
   var url=new URL(req.url);
   if(url.origin!==self.location.origin)return; /* Drive/Google: network */
+  /* lessons are always latest: Drive is cross-origin (network
+     above); same-origin lesson audio is network-first, cache
+     only as offline fallback — never serve stale lessons */
+  if(/\/assets\/lessons\//.test(url.pathname)){
+    e.respondWith(fetch(req).then(function(r){
+      if(r&&r.ok){var copy=r.clone();
+        caches.open(CACHE).then(function(c){c.put(req,copy)});}
+      return r;
+    }).catch(function(){return caches.match(req)}));
+    return;
+  }
   if(req.mode==="navigate"){
     e.respondWith(fetch(req).then(function(r){
       var copy=r.clone();

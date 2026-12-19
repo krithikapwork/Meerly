@@ -576,3 +576,19 @@ button:disabled{cursor:not-allowed}
   border:1.5px solid rgba(217,164,65,.7);box-shadow:0 6px 14px rgba(109,18,32,.22);
   font-size:13px;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
 .signin-state .teacher-view-bar{align-self:stretch}
+
+/* where stored: small, quiet */
+.lesson-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.where{display:block;font-size:12.5px;font-weight:600;letter-spacing:.02em;color:var(--muted,#7a6a4a)}
+.drive-status{margin:14px 2px 0;font-size:13px;line-height:1.4;color:var(--muted,#7a6a4a)}
+#teacherExtras .drive-status{margin:0 0 10px}
+
+.state-icon{font-size:11px;margin-left:6px;vertical-align:middle}
+.state-drive{color:#2e7d32;font-weight:700}
+.state-phone{color:#d97706}
+.state-not-saved{color:#c62828}
+.state-legend{font-size:10.5px;color:var(--muted,#7a6a4a);margin:8px 2px}
+
+/* iPhone home-screen: keep header below notch/status bar, clickable */
+.phone{margin-top:calc(10px + env(safe-area-inset-top,0px))}
+.body{padding-top:calc(18px + env(safe-area-inset-top,0px))}

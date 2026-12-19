@@ -39,9 +39,9 @@ M.saveLocal=function saveLocal(){
   var data;
   try{data=serialize()}catch(e){return Promise.resolve(false)}
   return kv("readwrite",function(s){return s.put(data,"lessons")})
-    .then(function(){M.localWarn="";return true})
+    .then(function(){M.localWarn="";M.localSaved=true;M.tLessons.forEach(function(l){l.lines.forEach(function(x){x.unsaved=false})});return true})
     .catch(function(){
-      M.localWarn="Couldn't save on this phone. Keep this page open.";
+      M.localWarn="Couldn't save on this phone. Keep this page open.";M.localSaved=false;
       if(M.paintStorage)M.paintStorage();
       return false;
     });

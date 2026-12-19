@@ -5,7 +5,7 @@ M.toStudent=function toStudent(){
   M.stopPlayback();M.discardRecording();
   M.$("teacherView").classList.add("hidden");
   M.$("studentView").classList.remove("hidden");
-  if(window.__studentHome)window.__studentHome();
+  if(window.__studentRefresh)window.__studentRefresh();else if(window.__studentHome)window.__studentHome();
 }
 M.toTeacher=function toTeacher(){
   if(window.__studentStop)window.__studentStop();

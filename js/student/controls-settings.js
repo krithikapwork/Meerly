@@ -1,6 +1,6 @@
 /* Student: back/home, select/clear, Clear portions, playback settings + speed. */
 (function(M){
-M.goLessons=function goLessons(){M.stop();if(M.lessons.length||M.offline)M.renderLessons();else M.goFirst("lessonsScreen")}
+M.goLessons=function goLessons(){M.stop();if(M.lessons.length||M.offline)M.refreshLessons();else M.goFirst("lessonsScreen")}
 M.goFirst=function goFirst(origin){M.firstOrigin=origin;M.setBackLabel("firstBack",origin);M.show("firstScreen")}
 M.backTo=function backTo(origin){if(origin==="lessonsScreen")M.goLessons();else M.show(origin)}
 /* Practice: one step back is Lessons. Playback settings: one

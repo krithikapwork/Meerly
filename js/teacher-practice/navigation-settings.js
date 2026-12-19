@@ -1,6 +1,6 @@
 /* Teacher page: back/home, select/clear portions, settings, bridge to teacher screens, startup. */
 (function(M){
-M.goLessons=function goLessons(){M.stop();if(M.lessons.length||M.offline)M.renderLessons();else M.show("firstScreen")}
+M.goLessons=function goLessons(){M.stop();if(M.teacherMode){M.renderLessons()}else if(M.lessons.length||M.offline)M.refreshLessons();else M.show("firstScreen")}
 /* back from a lesson returns to the lessons list she came from —
    her teacher lessons in teacher mode, student Lessons otherwise */
 M.backFromPractice=function backFromPractice(){
@@ -108,7 +108,7 @@ M.$("appBack").onclick=M.leaveAppSettings;
 M.$("appDoneBtn").onclick=M.leaveAppSettings;
 M.$("folderRetryBtn").onclick=function(){if(M.lastLink)M.connect(M.lastLink);else M.show("firstScreen")};
 M.$("folderChangeBtn").onclick=function(){M.openAppSettings("folderErrorScreen")};
-window.__studentHome=M.goLessons;window.__studentStop=M.stop;
+window.__studentHome=M.goLessons;window.__studentRefresh=function(){M.stop();M.teacherMode=false;M.$("teacherExtras").classList.add("hidden");M.$("teacherViewBar").classList.add("hidden");M.refreshLessons()};window.__studentStop=M.stop;
 /* the teacher's lesson, opened on this same practice page; the copy
    keeps the student lesson in step with hers */
 window.__studentPractice=function(name,teacherLines){
