@@ -320,7 +320,7 @@
       var up = await M.uploadFile(l, l.fullBlob, name,
         l.fullMime || "audio/mp4");
       if (l.fullId && l.fullId !== up.id) {
-        try { await M.api("files/" + l.fullId, { method: "DELETE" }) }
+        try { await M.trashDriveFile(l.fullId) }
         catch (e) {}
       }
       l.fullId = up.id; l.fullName = name;

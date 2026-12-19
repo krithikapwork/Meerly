@@ -37,7 +37,10 @@ use Meerly with their own Drive folder.
   until the next push. Unsynced local lessons win over the Drive
   copy on reload/sign-in, and locally deleted lessons stay deleted
   invisibly — no row, no deleted count — applying silently on the
-  next Push to Drive of any lesson. Renaming a
+  next Push to Drive of any lesson. **All Drive deletes go to
+  Trash** (`PATCH files/{id}` with `{trashed:true}` — lesson
+  folders, line files, replaced full-song originals), never
+  permanent `DELETE`; recoverable from Drive Trash for 30 days. Renaming a
   lesson is local-first too: orange until Push renames the Drive
   lesson folder (see teacher-view.md).
 - **Name collisions (Dec 19, 2026):** Push never adopts or writes

@@ -21,6 +21,12 @@ M.trimmedFile=async function trimmedFile(){
   out.getChannelData(0).set(buf.getChannelData(0).subarray(s,e));
   return{file:M.wavBlob(out),dur:(e-s)/buf.sampleRate};
 }
+/* Drive deletes go to Trash, never permanent: PATCH trashed=true
+   keeps the file/folder recoverable in Drive Trash for 30 days. */
+M.trashDriveFile=function trashDriveFile(id){
+  return M.api("files/"+id,{method:"PATCH",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({trashed:true})})};
 /* Push never adopts a same-name Drive folder: that folder is a
    different lesson until proven otherwise, and writing into it
    would silently overwrite it. A duplicate name stops the Push
@@ -94,7 +100,7 @@ M.flushPendingLessonDeletes=async function flushPendingLessonDeletes(exceptId){
   var pending=M.pendingLessonDeletes(),keep=[];
   for(var k=0;k<pending.length;k++){
     if(exceptId&&pending[k].id===exceptId){keep.push(pending[k]);continue}
-    try{await M.api("files/"+pending[k].id,{method:"DELETE"})}
+    try{await M.trashDriveFile(pending[k].id)}
     catch(e){keep.push(pending[k])}
   }
   M.setPendingLessonDeletes(keep);
@@ -108,7 +114,7 @@ M.saveLessonToDrive=async function saveLessonToDrive(l){
     await M.flushPendingLessonDeletes(l.id);
     if(l.pendingDeletes&&l.pendingDeletes.length){
       for(var d=0;d<l.pendingDeletes.length;d++){
-        try{await M.api("files/"+l.pendingDeletes[d],{method:"DELETE"})}catch(e){}}
+        try{await M.trashDriveFile(l.pendingDeletes[d])}catch(e){}}
       l.pendingDeletes=[];
     }
     /* rename first: the Drive folder takes the new name, so the

@@ -457,7 +457,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v30/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v31/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -565,7 +565,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v30/);
+  assert.match(sw, /meerly-v31/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -580,8 +580,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=30/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=20/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=31/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=21/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -1264,8 +1264,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=20/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v30/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=21/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v31/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1688,7 +1688,7 @@ test("local-first: Save never writes Drive; Push syncs pending changes", async (
   M.saveLocal = async () => true;
   M.createFolder = async () => ({ id: "folder-1" });
   const apiCalls = [];
-  M.api = async (path, opts) => { apiCalls.push([path, opts && opts.method]); return {}; };
+  M.api = async (path, opts) => { apiCalls.push([path, opts && opts.method, opts && opts.body]); return {}; };
   vm.runInNewContext(save, s);
 
   const lesson = { name: "Lesson 1", unsynced: true,
@@ -1698,8 +1698,11 @@ test("local-first: Save never writes Drive; Push syncs pending changes", async (
   assert.equal(M.lineState(lesson.lines[0]), "phone");
   assert.equal(M.lessonNeedsDrive(lesson), true);
   await M.pushLessonToDrive(lesson);
-  assert.deepEqual(apiCalls, [["files/old-line", "DELETE"]],
-    "pending delete applied on Push");
+  assert.deepEqual(apiCalls,
+    [["files/old-line", "PATCH", JSON.stringify({ trashed: true })]],
+    "pending delete trashes (never permanent) on Push");
+  assert.doesNotMatch(save + read("js/teacher/full-song.js"),
+    /method:\s*"DELETE"/, "no permanent Drive DELETE anywhere");
   assert.equal(lesson.lines[0].id, "drive-line-1", "push uploads line");
   assert.equal(lesson.unsynced, false);
   assert.equal(M.lessonState(lesson), "drive", "check after push");
@@ -1974,8 +1977,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=30$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=30/, "student css versioned");
+    assert.match(m[1], /\?v=31$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=31/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
