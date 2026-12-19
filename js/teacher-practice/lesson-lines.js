@@ -34,12 +34,7 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
         '<button type="button" class="trash-btn" aria-label="Delete Line '+(idx+1)+'">'+M.TRASH+'</button>':'')+
       '</span>'+
       '<span class="wave" aria-label="Drag to trim Line '+(idx+1)+'">'+waveBars(null)+
-      '<span class="playhead"></span><span class="handle h-start"></span><span class="handle h-end"></span></span>'+
-      (M.teacherMode&&!line.bundled?
-        '<span class="delete-inline" hidden role="alertdialog" aria-label="Delete Line '+(idx+1)+'?">'+
-        '<span class="di-q">Delete Line '+(idx+1)+'?</span>'+
-        '<button type="button" class="di-delete">Delete</button>'+
-        '<button type="button" class="di-cancel">Cancel</button></span>':'');
+      '<span class="playhead"></span><span class="handle h-start"></span><span class="handle h-end"></span></span>';
     /* this line's own media element, src set once here and never
        swapped: iPhone lets an element that played inside a tap play
        again later, but refuses a fresh src outside one — that is
@@ -120,22 +115,13 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
     d.addEventListener("pointercancel",cancelPress);
     d.addEventListener("pointerleave",cancelPress);
     if(M.teacherMode&&!line.bundled){
-      var confirm=d.querySelector(".delete-inline");
       /* position looked up at tap time — lines can be reordered */
       d.querySelector(".edit-btn").onclick=function(e){
         e.stopPropagation();M.stop();
         if(window.__teacherEditLine)
           window.__teacherEditLine(M.current.lines.indexOf(line))};
+      /* delete is immediate; the Undo bar brings it back */
       d.querySelector(".trash-btn").onclick=function(e){
-        e.stopPropagation();
-        box.querySelectorAll(".delete-inline").forEach(function(x){x.hidden=true});
-        box.querySelectorAll(".line").forEach(function(x){x.classList.remove("to-delete")});
-        confirm.hidden=false;d.classList.add("to-delete");
-      };
-      confirm.onclick=function(e){e.stopPropagation()};
-      confirm.querySelector(".di-cancel").onclick=function(e){
-        e.stopPropagation();confirm.hidden=true;d.classList.remove("to-delete")};
-      confirm.querySelector(".di-delete").onclick=function(e){
         e.stopPropagation();M.stop();
         if(window.__teacherDeleteLine)
           window.__teacherDeleteLine(M.current.lines.indexOf(line))};
@@ -257,24 +243,11 @@ M.loadLine=function loadLine(line,idx){
       window.MeerlyPlayError.reason(e,line.media)+')</span></span>'+
       '<button class="line-retry-btn" type="button">Retry</button>'+
       (M.teacherMode&&!line.bundled?'<button type="button" class="trash-btn" aria-label="Delete Line '+(idx+1)+'">'+M.TRASH+'</button>':'')+
-      '</span>'+
-      (M.teacherMode&&!line.bundled?
-        '<span class="delete-inline" hidden role="alertdialog" aria-label="Delete Line '+(idx+1)+'?">'+
-        '<span class="di-q">Delete Line '+(idx+1)+'?</span>'+
-        '<button type="button" class="di-delete">Delete</button>'+
-        '<button type="button" class="di-cancel">Cancel</button></span>':'');
+      '</span>';
     line.el.querySelector(".line-retry-btn").onclick=function(){
       M.stop();M.openLesson(M.lessons.indexOf(M.current),M.teacherMode,M.current)};
     if(M.teacherMode&&!line.bundled){
-      var confirm=line.el.querySelector(".delete-inline");
       line.el.querySelector(".trash-btn").onclick=function(e){
-        e.stopPropagation();confirm.hidden=false;
-        line.el.classList.add("to-delete")};
-      confirm.onclick=function(e){e.stopPropagation()};
-      confirm.querySelector(".di-cancel").onclick=function(e){
-        e.stopPropagation();confirm.hidden=true;
-        line.el.classList.remove("to-delete")};
-      confirm.querySelector(".di-delete").onclick=function(e){
         e.stopPropagation();M.stop();
         if(window.__teacherDeleteLine)
           window.__teacherDeleteLine(M.current.lines.indexOf(line))};

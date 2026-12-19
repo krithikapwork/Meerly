@@ -316,7 +316,12 @@
     /* tap-to-split leaves the last partial line open; close it
        to the end of the video so nothing is lost on Save */
     if (splitStack.length) {
-      var tail = YT.finishLine(lesson.lines, duration());
+      /* close the open line where she stopped listening, not
+         to the end of a possibly hour-long video */
+      var nowT = 0;
+      try { nowT = player ? player.getCurrentTime() || 0 : 0 } catch (e) {}
+      var tail = YT.finishLine(lesson.lines,
+        nowT > 0 ? Math.min(nowT, duration() || nowT) : duration());
       if (tail) lesson.lines.push(tail);
       splitStack = [];
     }

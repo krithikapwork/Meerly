@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="css/teacher.css?v=23">
+<link rel="stylesheet" href="css/teacher.css?v=26">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -124,7 +124,8 @@
     </div>
     <div id="ytBox" class="yt-box hidden">
       <div id="ytPlayerHost" class="yt-host"></div>
-      <button class="yt-expand-btn" id="ytExpandBtn" type="button" aria-expanded="false">⛶ Expand</button>
+      <div id="ytNativeShield" class="yt-native-shield hidden" aria-hidden="true"></div>
+      <button class="yt-expand-btn" id="ytExpandBtn" type="button" aria-expanded="false" aria-label="Expand video" title="Expand">⛶</button>
       <p class="yt-error hidden" id="ytError" role="status"></p>
     </div>
     <div id="videoBox"></div>
@@ -138,7 +139,6 @@
       </button>
       <button class="save-order-btn hidden" id="saveOrderBtn" type="button">Push to Drive</button>
       <button class="quiet-btn view-switch-bottom" id="practiceStudentBtn" type="button">Switch to student view</button>
-      <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
     </div>
     <div class="bottom-bar">
       <button class="big-btn primary" id="playBtn" type="button" aria-pressed="false" disabled>
@@ -261,7 +261,6 @@
       <button class="create-lesson-btn" id="createLessonBtn" type="button" disabled>Create</button>
     </div>
     <p class="drive-status" id="tDriveStatus" role="status"></p>
-    <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
     <div class="state-banner warn hidden" id="tStorageBanner" role="status">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 4 2.5 20h19Z"/><path d="M12 10v4.5M12 17.3v.1"/></svg>
       <div><div class="sb-big" id="tStorageBannerText"></div></div>
@@ -278,6 +277,7 @@
     <button class="quiet-btn test-mode-btn" id="testModeBtn" type="button" aria-pressed="false">Test mode: Off</button>
     <button class="quiet-btn student-view-btn" id="studentViewBtn" type="button">Switch to student view</button>
     <button class="quiet-btn hidden" id="signOutBtn" type="button">Sign out</button>
+    <p class="build-stamp" data-build-stamp></p>
   </section>
 
   <!-- 7 · Inside one lesson is the practice page itself (above),
@@ -285,6 +285,7 @@
 
   <!-- 8 · Record &amp; review, one screen -->
   <section class="screen hidden" id="tRecordScreen">
+    <button class="quiet-btn view-switch-bottom to-student-top" type="button">Switch to student view</button>
     <div class="teacher-view-bar" role="status">Teacher view</div>
     <div class="teacher-top">
       <button class="back-btn" id="tRecordBack" type="button" aria-label="Back — lesson" title="Back — lesson"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
@@ -340,10 +341,10 @@
         </div>
       </div>
     </div>
-    <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
   </section>
   <!-- 9 · YouTube lesson: paste link, mark lines, captions -->
   <section class="screen hidden" id="tYouTubeScreen">
+    <button class="quiet-btn view-switch-bottom to-student-top" type="button">Switch to student view</button>
     <div class="teacher-view-bar" role="status">Teacher view</div>
     <div class="teacher-top">
       <button class="back-btn" id="tYouTubeBack" type="button" aria-label="Back — Your lessons" title="Back — Your lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
@@ -355,7 +356,7 @@
     </div>
     <div class="yt-box hidden" id="ytEditBox">
       <div id="ytEditHost" class="yt-host"></div>
-      <button class="yt-expand-btn" id="ytEditExpandBtn" type="button" aria-expanded="false">⛶ Expand</button>
+      <button class="yt-expand-btn" id="ytEditExpandBtn" type="button" aria-expanded="false" aria-label="Expand video" title="Expand">⛶</button>
     </div>
     <p class="yt-error hidden" id="ytEditError" role="status"></p>
     <div class="yt-speed-row">
@@ -365,6 +366,7 @@
     </div>
     <button class="yt-split-here-btn" id="ytSplitHereBtn" type="button" disabled>✂ Split here</button>
     <button class="yt-undo-split-btn hidden" id="ytUndoSplitBtn" type="button">Undo last split</button>
+    <div class="yt-lines" id="ytLines"></div>
     <div class="yt-mark-row">
       <button class="ctl-btn" id="ytMarkStartBtn" type="button" disabled>Mark start</button>
       <button class="ctl-btn" id="ytMarkEndBtn" type="button" disabled>Mark end</button>
@@ -385,13 +387,12 @@
       <button class="di-delete" id="ytSplitYes" type="button">Replace</button>
       <button class="di-cancel" id="ytSplitNo" type="button">Keep</button>
     </div>
-    <div class="yt-lines" id="ytLines"></div>
     <button class="done-btn" id="ytSaveBtn" type="button" disabled>Save lesson</button>
     <button class="yt-delete-btn" id="ytDeleteBtn" type="button">Delete lesson</button>
-    <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
   </section>
   <!-- 10 · Full song: upload/record once, split into lines -->
   <section class="screen hidden" id="tFullScreen">
+    <button class="quiet-btn view-switch-bottom to-student-top" type="button">Switch to student view</button>
     <div class="teacher-view-bar" role="status">Teacher view</div>
     <div class="teacher-top">
       <button class="back-btn" id="tFullBack" type="button" aria-label="Back — Your lessons" title="Back — Your lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
@@ -435,7 +436,6 @@
     <div class="yt-lines" id="fsLines"></div>
     <button class="done-btn" id="fsSaveBtn" type="button" disabled>Save lesson</button>
     <button class="yt-delete-btn" id="fsDeleteBtn" type="button">Delete lesson</button>
-    <p class="state-legend">🔒 built-in · <span class="state-drive">✓</span> drive · <span class="state-phone">●</span> phone · <span class="state-not-saved">●</span> not saved</p>
   </section>
 </div>
 
@@ -445,35 +445,35 @@
      inside the Play tap — playback never swaps src, which is what
      iPhone refuses outside a tap -->
 <div id="audioBox" class="hidden" aria-hidden="true"></div>
-<script src="config.js"></script>
-<script src="js/teacher/config.js?v=33"></script>
-<script src="assets/mirabai.js?v=33"></script>
-<script src="assets/bundled-lesson.js?v=33"></script>
-<script src="js/shared/helpers.js?v=33"></script>
-<script src="js/shared/youtube.js?v=33"></script>
-<script src="js/shared/full-song.js?v=33"></script>
-<script src="js/teacher-practice/state.js?v=33"></script>
-<script src="js/teacher-practice/lessons-drive.js?v=33"></script>
-<script src="js/teacher-practice/waveform-controls.js?v=33"></script>
-<script src="js/teacher-practice/lesson-lines.js?v=33"></script>
-<script src="js/teacher-practice/playback.js?v=33"></script>
-<script src="js/teacher-practice/navigation-settings.js?v=33"></script>
-<script src="js/teacher/state.js?v=33"></script>
-<script src="js/teacher/local-store.js?v=33"></script>
-<script src="js/teacher/view-switch.js?v=33"></script>
-<script src="js/teacher/test-mode.js?v=33"></script>
-<script src="js/teacher/sign-in-drive.js?v=33"></script>
-<script src="js/teacher/lessons.js?v=33"></script>
-<script src="js/teacher/lesson-edit.js?v=33"></script>
-<script src="js/teacher/record.js?v=33"></script>
-<script src="js/teacher/record-trim-playback.js?v=33"></script>
-<script src="js/teacher/save-upload.js?v=33"></script>
-<script src="js/teacher-practice/youtube-playback.js?v=33"></script>
-<script src="js/teacher/youtube-lesson.js?v=33"></script>
-<script src="js/teacher/full-song.js?v=33"></script>
 <div class="undo-toast hidden" id="undoToast" role="status">
   <span id="undoToastText">Deleted</span>
   <button type="button" id="undoToastBtn">Undo</button>
 </div>
+<script src="config.js?v=36"></script>
+<script src="js/teacher/config.js?v=36"></script>
+<script src="assets/mirabai.js?v=36"></script>
+<script src="assets/bundled-lesson.js?v=36"></script>
+<script src="js/shared/helpers.js?v=36"></script>
+<script src="js/shared/youtube.js?v=36"></script>
+<script src="js/shared/full-song.js?v=36"></script>
+<script src="js/teacher-practice/state.js?v=36"></script>
+<script src="js/teacher-practice/lessons-drive.js?v=36"></script>
+<script src="js/teacher-practice/waveform-controls.js?v=36"></script>
+<script src="js/teacher-practice/lesson-lines.js?v=36"></script>
+<script src="js/teacher-practice/playback.js?v=36"></script>
+<script src="js/teacher-practice/navigation-settings.js?v=36"></script>
+<script src="js/teacher/state.js?v=36"></script>
+<script src="js/teacher/local-store.js?v=36"></script>
+<script src="js/teacher/view-switch.js?v=36"></script>
+<script src="js/teacher/test-mode.js?v=36"></script>
+<script src="js/teacher/sign-in-drive.js?v=36"></script>
+<script src="js/teacher/lessons.js?v=36"></script>
+<script src="js/teacher/lesson-edit.js?v=36"></script>
+<script src="js/teacher/record.js?v=36"></script>
+<script src="js/teacher/record-trim-playback.js?v=36"></script>
+<script src="js/teacher/save-upload.js?v=36"></script>
+<script src="js/teacher-practice/youtube-playback.js?v=36"></script>
+<script src="js/teacher/youtube-lesson.js?v=36"></script>
+<script src="js/teacher/full-song.js?v=36"></script>
 </body>
 </html>

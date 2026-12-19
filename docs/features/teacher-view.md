@@ -80,6 +80,15 @@ would — on the same practice page, not a separate preview.
   same 8-second **Undo** bar ("Deleted Line N") restoring the
   line, its position, saved state and pending-delete tombstone;
   remaining lines renumber. Drive file moves to Trash on Push to Drive.
+- **Layout (Dec 19)**: lines frame tall (many lines visible,
+  scrolls between pinned header/transport); YouTube expand is a
+  small ⛶ icon over the player top corner, no Expand row; no
+  legend; Switch to student/teacher view pinned top beside the
+  Teacher view label on every screen.
+- **Build stamp**: tiny quiet "Meerly v34 · Dec 19, 5:12 PM" at
+  the very bottom of home/settings (student + teacher), updated
+  on every PR/deploy with the SW/script version, so Krithika can
+  tell whether her phone has the latest build.
 - Lessons, recordings, deletes, and reorders persist on the phone
   (IndexedDB) across reload, with a plain warning if saving fails:
   "Couldn't save on this phone. Keep this page open."
