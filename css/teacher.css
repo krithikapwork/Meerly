@@ -728,3 +728,26 @@ body{overflow-x:hidden}
   font-weight:600;color:var(--ink)}
 .fs-split-or{color:var(--ink-dim,#7a6a4a);font-weight:700}
 #fsAudio{display:none}
+
+/* Rename lesson: quiet pencil in the row, inline editor below */
+.lesson-rename-btn{flex:none;width:44px;border-radius:20px;cursor:pointer;
+  border:1.5px solid rgba(109,18,32,.25);background:transparent;
+  color:var(--ink-dim,#7a5c48);display:flex;align-items:center;justify-content:center}
+.lesson-row .rename-inline{flex-basis:100%}
+.rename-inline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  margin-top:7px;padding-top:7px;border-top:1px dashed rgba(109,18,32,.25)}
+.rename-inline[hidden]{display:none}
+.rename-inline input{flex:1;min-width:140px;box-sizing:border-box;font:inherit;
+  font-size:16px;font-weight:600;color:var(--ink);min-height:44px;
+  padding:8px 12px;border:1.5px solid rgba(109,18,32,.3);border-radius:12px;
+  background:transparent}
+.rename-inline input:focus{border-color:var(--maroon);outline:none;
+  box-shadow:0 0 0 3px var(--maroon-soft)}
+.rename-inline button{font-size:14px;font-weight:600;min-height:44px;
+  padding:6px 14px;border-radius:999px;border:none;cursor:pointer;
+  background:transparent;color:var(--ink-dim)}
+.rename-inline .ri-save{color:var(--maroon-deep,#6d1220);
+  background:rgba(109,18,32,.08)}
+.rename-inline .ri-save:disabled{opacity:.4;cursor:default}
+.rename-inline .ri-msg{flex-basis:100%;font-size:13px;color:#8a6d3b}
+.rename-inline .ri-msg:empty{display:none}

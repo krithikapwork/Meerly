@@ -15,7 +15,9 @@
     e.classList.toggle("hidden", !t);
   }
   function paint() {
-    M.$("ytLoadBtn").disabled = !YT.parseId(M.$("ytLink").value);
+    /* Load stays tappable with any text so a wrong link gets a
+       plain explanation, not a dead-looking button */
+    M.$("ytLoadBtn").disabled = !M.$("ytLink").value.trim();
     M.$("ytMarkStartBtn").disabled = !ready;
     M.$("ytMarkEndBtn").disabled = !ready || pendingStart == null;
     var p = M.$("ytPending");

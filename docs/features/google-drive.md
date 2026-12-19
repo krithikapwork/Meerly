@@ -36,7 +36,9 @@ use Meerly with their own Drive folder.
   ✓ after push; any later edit/reorder/delete returns to orange
   until the next push. Unsynced local lessons win over the Drive
   copy on reload/sign-in, and locally deleted lessons stay deleted
-  (tombstone row with Push to Drive) until pushed.
+  (tombstone row with Push to Drive) until pushed. Renaming a
+  lesson is local-first too: orange until Push renames the Drive
+  lesson folder (see teacher-view.md).
 - Until a client ID is configured, teacher sign-in shows
   "Google sign-in isn't connected yet." and a temporary **Continue**
   opens the teacher pages with phone-only storage. Once configured,

@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v19/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v20/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -490,7 +490,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v19/);
+  assert.match(sw, /meerly-v20/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -506,7 +506,7 @@ test("iPhone home-screen safe-area top inset", () => {
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
   assert.match(read("index.html"), /styles\.css\?v=11/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=16/, "teacher stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=17/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -1161,8 +1161,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=16/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v19/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=17/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v20/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1609,4 +1609,76 @@ test("local-first: Save never writes Drive; Push syncs pending changes", async (
   const local = read("js/teacher/local-store.js");
   assert.match(local, /unsynced:!!l\.unsynced,pendingDeletes/);
   assert.match(local, /meerlyPendingLessonDeletes/);
+});
+
+test("rename lesson: local-first, orange until Push renames Drive folder", async () => {
+  const lessons = read("js/teacher/lessons.js");
+  assert.match(lessons, /lesson-rename-btn/, "quiet pencil in the row");
+  assert.match(lessons, /aria-label","Rename "/);
+  const renameFn = lessons.split("M.renameLesson=async")[1].split("M.deleteLesson")[0];
+  assert.doesNotMatch(renameFn, /M\.api\(|fetch\(|createFolder/,
+    "rename makes no Drive write, even signed in");
+  assert.match(renameFn, /Name can't be empty/);
+  assert.match(renameFn, /already exists/, "duplicate handled plainly");
+  assert.match(lessons, /canRename[\s\S]*MEERLY_BUNDLED/,
+    "built-in Hare Rama stays locked");
+  assert.match(read("js/teacher/local-store.js"), /driveName:l\.driveName/,
+    "driveName persists across reload");
+  assert.match(read("js/teacher/sign-in-drive.js"),
+    /driveName:folders\[i\]\.name/, "Drive load knows folder name");
+
+  const els = {};
+  const s = {
+    Audio: class {}, console,
+    document: { getElementById: (id) => (els[id] ||= {}) },
+    window: { MEERLY_BUNDLED: { name: "Hare Rama", lines: [] },
+              MEERLY_CONFIG: {} },
+    URL, Blob, FormData,
+    fetch: async () => ({ ok: true, json: async () => ({}) }),
+  };
+  s.window.window = s.window;
+  vm.runInNewContext(read("js/teacher/state.js"), s);
+  const M = s.window.MeerlyTeacher;
+  M.$ = (id) => (els[id] ||= {});
+  M.token = "signed-in"; M.rootId = "root";
+  M.saveLocal = async () => true;
+  const apiCalls = [];
+  M.api = async (path, opts) => {
+    apiCalls.push([path, opts && opts.method,
+      opts && opts.body ? JSON.parse(opts.body).name : null]);
+    return {};
+  };
+  const chunk = lessons.split("M.canRename=")[1]
+    .split("/* Delete a whole lesson")[0];
+  vm.runInNewContext("(function(M){M.canRename=" + chunk +
+    "})(window.MeerlyTeacher)", s);
+  vm.runInNewContext(read("js/teacher/save-upload.js"), s);
+
+  const bundled = { name: "Hare Rama", bundled: true, lines: [] };
+  const lesson = { name: "Lesson 1", driveName: "Lesson 1", id: "folder-1",
+    type: "youtube", youtubeId: "abc", ytFileId: "yt-1",
+    lines: [{ caption: "a", ytDrive: true }] };
+  const other = { name: "Lesson 2", lines: [] };
+  M.tLessons = [bundled, lesson, other];
+  assert.equal(M.canRename(bundled), false, "built-in locked");
+  assert.equal(M.canRename(lesson), true, "youtube lesson renamable");
+  assert.equal((await M.renameLesson(lesson, "  ")).ok, false, "empty rejected");
+  assert.equal((await M.renameLesson(lesson, "lesson 2")).ok, false,
+    "duplicate rejected");
+  assert.equal(lesson.name, "Lesson 1", "rejected rename changes nothing");
+  assert.equal(M.lessonState(lesson), "drive");
+  const r = await M.renameLesson(lesson, "  Vishnu Sahasranamam  ");
+  assert.equal(r.ok, true);
+  assert.equal(lesson.name, "Vishnu Sahasranamam", "trimmed, shows at once");
+  assert.equal(M.lessonState(lesson), "phone", "orange until pushed");
+  assert.equal(M.lessonNeedsDrive(lesson), true, "Push offered");
+  assert.deepEqual(apiCalls, [], "no Drive write on rename");
+  M.saveYouTubeToDrive = async () => {};
+  await M.pushLessonToDrive(lesson);
+  assert.deepEqual(apiCalls,
+    [["files/folder-1", "PATCH", "Vishnu Sahasranamam"]],
+    "Push renames the Drive folder");
+  assert.equal(lesson.driveName, "Vishnu Sahasranamam");
+  assert.equal(M.lessonState(lesson), "drive", "check after push");
+  assert.equal(M.lessonNeedsDrive(lesson), false);
 });

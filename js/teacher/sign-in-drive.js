@@ -36,7 +36,7 @@ M.loadDriveLessons=async function loadDriveLessons(){
         if(rr.ok)parsed=window.MeerlyYouTube.parseMarkers(await rr.text());
       }catch(e){}
       if(parsed){
-        loaded.push({id:folders[i].id,name:folders[i].name,type:"youtube",
+        loaded.push({id:folders[i].id,name:folders[i].name,driveName:folders[i].name,type:"youtube",
           youtubeId:parsed.youtubeId,ytFileId:ytFile.id,
           lines:parsed.lines.map(function(l,k){
             return Object.assign({},l,{num:k+1,ytDrive:true,size:0})})});
@@ -54,7 +54,7 @@ M.loadDriveLessons=async function loadDriveLessons(){
       }catch(e){}
       if(parsedFull){
         var ext=(fullFile.name.match(/(\.[^.]+)$/)||[])[1]||".m4a";
-        loaded.push({id:folders[i].id,name:folders[i].name,type:"full",
+        loaded.push({id:folders[i].id,name:folders[i].name,driveName:folders[i].name,type:"full",
           fullId:fullFile.id,fullName:fullFile.name,fullExt:ext.toLowerCase(),
           fullMime:fullFile.mimeType,fullSize:+fullFile.size||0,
           linesFileId:linesFile.id,
@@ -73,7 +73,7 @@ M.loadDriveLessons=async function loadDriveLessons(){
         return{id:f.id,name:f.name,mimeType:f.mimeType,
           num:m?+m[1]:999,caption:m?m[2]:"",size:+f.size||0,src:null};
       }).sort(function(a,b){return a.num-b.num});
-    loaded.push({id:folders[i].id,name:folders[i].name,lines:lines});
+    loaded.push({id:folders[i].id,name:folders[i].name,driveName:folders[i].name,lines:lines});
   }
   if(!loaded.some(function(l){return l.name.toLowerCase()===window.MEERLY_BUNDLED.name.toLowerCase()}))
     loaded.unshift(M.bundledLesson());

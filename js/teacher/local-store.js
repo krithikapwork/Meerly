@@ -25,7 +25,7 @@ function kv(mode,fn){
 }
 function serialize(){
   return M.tLessons.map(function(l){
-    return{name:l.name,id:l.id||null,bundled:!!l.bundled,type:l.type||null,
+    return{name:l.name,driveName:l.driveName||null,id:l.id||null,bundled:!!l.bundled,type:l.type||null,
           youtubeId:l.youtubeId||null,ytFileId:l.ytFileId||null,
           fullId:l.fullId||null,fullName:l.fullName||null,
           fullExt:l.fullExt||null,fullMime:l.fullMime||null,
@@ -62,7 +62,7 @@ M.loadLocal=function loadLocal(){
     .then(function(data){
       if(!data||!data.length){M.localLoaded=true;return false}
       M.tLessons=data.map(function(l){
-        var lesson={name:l.name,id:l.id||null,bundled:!!l.bundled,type:l.type||null,
+        var lesson={name:l.name,driveName:l.driveName||null,id:l.id||null,bundled:!!l.bundled,type:l.type||null,
           youtubeId:l.youtubeId||null,ytFileId:l.ytFileId||null,
           fullId:l.fullId||null,fullName:l.fullName||null,
           fullExt:l.fullExt||null,fullMime:l.fullMime||null,

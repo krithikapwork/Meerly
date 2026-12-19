@@ -63,6 +63,7 @@ M.lessonState=function lessonState(l){
   var s=l.lines.map(M.lineState);
   if(s.indexOf("not-saved")>=0)return"not-saved";
   if(l.unsynced||(l.pendingDeletes&&l.pendingDeletes.length))return"phone";
+  if(l.id&&l.driveName&&l.name!==l.driveName)return"phone";
   if(s.indexOf("phone")>=0)return"phone";
   if(s.length&&s.every(function(x){return x==="built-in"}))return"built-in";
   if(!l.lines.length)return l.id?"drive":"phone";

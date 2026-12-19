@@ -62,6 +62,7 @@ M.uploadLine=async function uploadLine(lesson,file,name){
 M.lessonNeedsDrive=function lessonNeedsDrive(l){
   if(!l)return false;
   if(l.unsynced||(l.pendingDeletes&&l.pendingDeletes.length))return true;
+  if(l.id&&l.driveName&&l.name!==l.driveName)return true;
   if(l.bundled)return false;
   if(l.type==="youtube")return !!(l.youtubeId&&l.lines.length&&
     (!l.ytFileId||l.lines.some(function(x){return !x.ytDrive})));
@@ -82,6 +83,14 @@ M.saveLessonToDrive=async function saveLessonToDrive(l){
         try{await M.api("files/"+l.pendingDeletes[d],{method:"DELETE"})}catch(e){}}
       l.pendingDeletes=[];
     }
+    /* rename first: the Drive folder takes the new name, so the
+       type saves below never create/adopt a folder by name */
+    if(l.id&&l.driveName&&l.name!==l.driveName){
+      await M.api("files/"+l.id,{method:"PATCH",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name:l.name})});
+      l.driveName=l.name;
+    }
     if(l.type==="youtube"){await M.saveYouTubeToDrive(l)}
     else if(l.type==="full"){await M.saveFullToDrive(l)}
     else{
@@ -100,6 +109,7 @@ M.saveLessonToDrive=async function saveLessonToDrive(l){
       }
       if(M.renumberFiles)await M.renumberFiles(l);
     }
+    if(l.id)l.driveName=l.name;
     l.unsynced=false;
     l.lines.forEach(function(x){x.unsynced=false});
     if(M.dirtyLesson===l)M.dirtyLesson=null;
