@@ -492,3 +492,12 @@ test("student lessons always latest, cache only offline fallback", () => {
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
+
+test("iPhone home-screen safe-area top inset", () => {
+  for (const rel of ["styles.css", "css/teacher.css"]) {
+    assert.match(read(rel), /env\(safe-area-inset-top/, rel);
+    assert.match(read(rel), /\.phone\{margin-top:calc\(10px \+ env\(safe-area-inset-top/, rel);
+  }
+  for (const rel of ["index.html", TEACHER_HTML])
+    assert.match(read(rel), /viewport-fit=cover/, rel);
+});
