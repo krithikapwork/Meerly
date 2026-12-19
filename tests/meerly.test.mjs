@@ -2269,3 +2269,12 @@ test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
     assert.match(read(f), /MeerlyFetchTimeout\([\s\S]{0,200}10000/,
       f + " Drive reads time out at 10s");
 });
+
+test("YouTube split duration never hangs waiting", () => {
+  const src = read("js/teacher/youtube-lesson.js");
+  assert.match(src, /cueVideoById/, "cues video to surface duration");
+  assert.match(src, /p\.mute\(\); p\.playVideo\(\)/, "muted play nudge");
+  assert.match(src, /Couldn't get the video length\. Tap Load to try again\./,
+    "10s timeout is a plain error with retry, not a hang");
+  assert.match(src, /durFailed/, "failed state painted, not Waiting forever");
+});
