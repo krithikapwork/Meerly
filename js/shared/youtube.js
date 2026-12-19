@@ -45,10 +45,27 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (isFinite(a) && isFinite(b) && b > a)
         lines.push({ ytStart: a, ytEnd: b, caption: (m[3] || "").trim(), dur: b - a });
     });
+    lines.sort(function (a, b) { return a.ytStart - b.ytStart });
     return id && lines.length ? { youtubeId: id, lines: lines } : null;
   };
   /* The embedded player only offers these rates; snap the
      0.25x-2x slider to the nearest one it can actually do. */
+  /* Split the whole video into equal lines: 0:00-1:00, 1:00-2:00,
+     … with the last line running to the end of the video.
+     Captions are kept by line number when re-splitting. */
+  YT.splitEvery = function (dur, every, keep) {
+    dur = +dur || 0; every = +every || 60;
+    if (!(dur > 0) || !(every > 0)) return [];
+    var out = [];
+    for (var t = 0; t < dur - 0.2; t += every) {
+      var end = Math.min(t + every, dur);
+      out.push({ caption: (keep && keep[out.length]) || "",
+        ytStart: t, ytEnd: end, dur: end - t, size: 0 });
+    }
+    return out.length ? out :
+      [{ caption: (keep && keep[0]) || "", ytStart: 0, ytEnd: dur,
+         dur: dur, size: 0 }];
+  };
   YT.snapRate = function (v) {
     var rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], best = 1;
     rates.forEach(function (r) { if (Math.abs(r - v) < Math.abs(best - v)) best = r });

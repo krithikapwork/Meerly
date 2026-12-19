@@ -67,6 +67,15 @@ Meerly Lessons/
   ordered by name. Full-song folders hold `000 - full.<ext>` +
   `000 - lines.txt` markers only — no per-line clips; see
   [full-song-lessons](full-song-lessons.md).
+- **Reading is tolerant** (student and teacher): stray files,
+  unexpected subfolders, unnumbered audio (caption = file name,
+  sorted after numbered lines), missing/extra files and malformed
+  marker lines are skipped silently and whatever is usable is
+  shown. A malformed/unreadable `000 - youtube.txt` or
+  `000 - lines.txt` falls back to the folder's other media (a lone
+  `000 - full` file alone is not a line). One unreadable
+  lesson folder never breaks the others; a plain empty/unreadable
+  state shows only when nothing usable is found.
 
 ## Configuration and security
 

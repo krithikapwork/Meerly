@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v20/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v21/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -490,7 +490,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v20/);
+  assert.match(sw, /meerly-v21/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -506,7 +506,7 @@ test("iPhone home-screen safe-area top inset", () => {
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
   assert.match(read("index.html"), /styles\.css\?v=11/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=17/, "teacher stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=18/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -1161,8 +1161,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=17/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v20/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=18/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v21/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1681,4 +1681,97 @@ test("rename lesson: local-first, orange until Push renames Drive folder", async
   assert.equal(lesson.driveName, "Vishnu Sahasranamam");
   assert.equal(M.lessonState(lesson), "drive", "check after push");
   assert.equal(M.lessonNeedsDrive(lesson), false);
+});
+
+test("youtube split every minute: lines, last partial, captions kept, confirm", () => {
+  const s = { console };
+  s.window = s;
+  vm.runInNewContext(read("js/shared/youtube.js"), s);
+  const YT = s.window.MeerlyYouTube;
+  const lines = YT.splitEvery(150, 60, ["one", "two"]);
+  assert.equal(JSON.stringify(lines.map((l) => [l.ytStart, l.ytEnd, l.caption])),
+    JSON.stringify([[0, 60, "one"], [60, 120, "two"], [120, 150, ""]]),
+    "0:00-1:00, 1:00-2:00, last partial; captions by line number");
+  assert.equal(JSON.stringify(YT.splitEvery(45, 60).map((l) => [l.ytStart, l.ytEnd])),
+    "[[0,45]]", "short video is one line");
+  assert.equal(YT.splitEvery(0, 60).length, 0, "no duration, no lines");
+  assert.equal(YT.splitEvery(200, 30).length, 7, "adjustable interval");
+
+  const html = read(TEACHER_HTML);
+  assert.match(html, /id="ytEverySel"[\s\S]*?<option value="60" selected>Every 1 min<\/option>/,
+    "default Every 1 min");
+  assert.match(html, /id="ytSplitBtn"[^>]*disabled>Split</);
+  assert.match(html, /id="ytSplitConfirm" hidden>[\s\S]*?Replace the lines\?[\s\S]*?>Replace<[\s\S]*?>Keep</,
+    "inline Keep/Replace confirm");
+  const editor = read("js/teacher/youtube-lesson.js");
+  assert.match(editor, /player\.getDuration\(\)/, "duration from player");
+  assert.match(editor, /ytSplitBtn"\)\.disabled = !dur/,
+    "disabled until duration known");
+  assert.match(editor, /Waiting for the video length[\s\S]*Load a video first/,
+    "plain reason while disabled");
+  assert.match(editor, /lesson\.lines\.length\)\s*\n?\s*M\.\$\("ytSplitConfirm"\)\.hidden = false/,
+    "existing lines ask before replacing");
+  assert.match(editor, /YT\.splitEvery\(dur, \+M\.\$\("ytEverySel"\)\.value \|\| 60, keep\)/);
+  const save = editor.split('M.$("ytSaveBtn").onclick')[1];
+  assert.doesNotMatch(save, /saveYouTubeToDrive|fetch\(/,
+    "split lines save local-first like marked lines");
+});
+
+test("drive reading tolerant: messy folders, bad markers, one broken lesson", async () => {
+  const F = (id, name) => ({ id, name, mimeType: "application/vnd.google-apps.folder" });
+  const A = (id, name, mimeType = "audio/wav") => ({ id, name, mimeType });
+  const tree = {
+    root: [F("good", "Good"), F("bad", "Bad markers"), F("full", "Full only"),
+           F("broken", "Broken"), F("empty", "Empty"),
+           { id: "x", name: "cat.jpg", mimeType: "image/jpeg" }, null, {}],
+    good: [A("a2", "002 - second.wav"), A("a1", "001 - first.wav"),
+           A("a3", "unnumbered take.m4a", ""), { id: "n", name: "notes.txt", mimeType: "text/plain" }],
+    bad: [{ id: "yt", name: "000 - youtube.txt", mimeType: "text/plain" },
+          A("b1", "001 - still here.wav")],
+    full: [A("f1", "000 - full.m4a", "audio/mp4"),
+           { id: "fl", name: "000 - lines.txt", mimeType: "text/plain" },
+           A("f2", "001 - extra.wav")],
+    empty: [],
+  };
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [], $: () => null };
+    const sandbox = { console, setTimeout, navigator: { onLine: true },
+      localStorage: {}, document: { querySelector: () => null,
+        addEventListener() {} },
+      fetch: async (u) => ({ ok: true, text: async () =>
+        String(u).includes("/yt?") ? "not a youtube lesson\n1:00-0:30 backwards\n"
+                                   : "garbage\nno markers here\n" }) };
+    sandbox.window = { MeerlyStudent: M, MeerlyTeacherPractice: M,
+      addEventListener() {} };
+    vm.runInNewContext(read("js/shared/youtube.js"), sandbox);
+    vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
+    vm.runInNewContext(read(rel), sandbox);
+    M.driveList = async (id) => {
+      if (id === "broken") { const e = new Error("folder"); e.status = 403; throw e; }
+      return tree[id] || [];
+    };
+    const state = { failed: false };
+    const found = await M.collectLessons(tree.root, 0, state);
+    const byName = Object.fromEntries(found.map((l) => [l.name, l]));
+    assert.equal(JSON.stringify(Object.keys(byName).sort()),
+      JSON.stringify(["Bad markers", "Full only", "Good"]), rel + ": valid lessons shown");
+    assert.equal(JSON.stringify(byName.Good.lines.map((l) => l.caption)),
+      JSON.stringify(["first", "second", "unnumbered take"]), rel + ": numbered then unnumbered");
+    assert.equal(JSON.stringify(byName["Bad markers"].lines.map((l) => l.caption)),
+      JSON.stringify(["still here"]), rel + ": bad youtube markers fall back to media");
+    assert.equal(JSON.stringify(byName["Full only"].lines.map((l) => l.caption)),
+      JSON.stringify(["extra"]), rel + ": bad full markers fall back to other media");
+    assert.equal(state.failed, true, rel + ": broken folder noted, others kept");
+  }
+  // marker parsers skip malformed lines, sort the rest
+  const s2 = { console }; s2.window = s2;
+  vm.runInNewContext(read("js/shared/youtube.js"), s2);
+  const yt = s2.window.MeerlyYouTube.parseMarkers(
+    "https://www.youtube.com/watch?v=abcdefghijk\n1:00-2:00 two\njunk\n0:00-1:00 one\n2:00-2:00 zero\n");
+  assert.equal(JSON.stringify(yt.lines.map((l) => l.caption)), JSON.stringify(["one", "two"]));
+  // teacher load: missing mimeType + one unreadable folder break nothing
+  const lessons = read("js/teacher/sign-in-drive.js");
+  assert.match(lessons, /one unreadable lesson must not break the others/);
+  assert.match(lessons, /\/folder\/\.test\(f\.mimeType\|\|""\)/);
 });

@@ -20,6 +20,15 @@ practise those portions from the embedded player.
   never inherits a saved speed), **Mark start** / **Mark end**
   (disabled until the player is ready; Mark end also needs a start),
   a pending line note ("Line N starts at 0:42 — tap Mark end"),
+  **Every 30s / 45s / 1 min / 90s** (default **Every 1 min**) +
+  **Split**, like full-song split: tapping makes lines
+  0:00–1:00, 1:00–2:00, … with the last line running to the end
+  of the video. Split is disabled with a plain note ("Load a
+  video first" / "Waiting for the video length…") until the
+  player reports the duration. If lines already exist, an inline
+  "Replace the lines?" **Replace** / **Keep** confirm appears;
+  replacing keeps captions by line number. Split lines are
+  edited, captioned, previewed and deleted like marked lines,
   the marked lines, **Save lesson**, **Delete lesson** with inline
   confirm ("Delete this lesson?" **Delete** / **Keep**), legend at
   the bottom.
@@ -87,6 +96,9 @@ and a controllable player — no dead end.
 
 ## Acceptance checks
 
+- Split every 1 min on a >2 min video → 0:00–1:00, 1:00–2:00,
+  last partial line; split again → Replace keeps captions, Keep
+  changes nothing; save → orange, Push writes the same markers.
 - Mark 2 lines, caption, preview, save, practise 1→2→loop, Stop,
   deselect, long-press Line 2; leave while playing → silence;
   reopen → controllable; delete → gone after reload.

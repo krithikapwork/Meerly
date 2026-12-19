@@ -604,6 +604,14 @@ button:disabled{cursor:not-allowed}
 .yt-mark-row{display:flex;gap:8px;margin:6px 0}
 .yt-mark-row .ctl-btn{flex:1}
 .yt-pending{margin:6px 2px;font-size:14px;font-weight:600;text-align:center}
+.yt-split-row{display:flex;align-items:center;gap:10px;margin:10px 0 4px}
+.yt-split-row select{flex:1;min-height:48px;border-radius:14px;padding:10px 12px;
+  border:1.5px solid var(--line,#e3d3ae);background:#fffaf0;font:inherit;
+  font-weight:600;color:var(--ink)}
+.yt-split-row select:disabled{opacity:.45}
+.yt-split-row .ctl-btn{flex:1;min-height:48px}
+.yt-split-note{margin:4px 2px;font-size:13px;color:var(--ink-dim,#7a6a4a);text-align:center}
+.yt-split-note.hidden{display:none}
 .yt-lines{display:flex;flex-direction:column;gap:8px;margin:10px 0}
 .yt-line{background:#fffaf0;border:1px solid var(--line,#e3d3ae);border-radius:14px;padding:10px 12px}
 .yt-line-head{display:flex;align-items:center;gap:8px;font-weight:600}

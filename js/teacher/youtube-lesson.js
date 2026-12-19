@@ -6,7 +6,11 @@
 (function (M) {
   var YT = window.MeerlyYouTube;
   var lesson = null, player = null, ready = false, pendingStart = null;
-  var previewEnd = null, previewInt = null, saving = false;
+  var previewEnd = null, previewInt = null, saving = false, durInt = null;
+  function duration() {
+    if (!ready || !player) return 0;
+    try { return player.getDuration() || 0 } catch (e) { return 0 }
+  }
   (M.SCREENS=M.SCREENS||[]).push("tYouTubeScreen");
 
   function msg(t) {
@@ -28,6 +32,14 @@
     M.$("ytSaveBtn").disabled = saving || !lesson ||
       !lesson.youtubeId || !lesson.lines.length;
     M.$("ytSaveBtn").textContent = saving ? "Saving…" : "Save lesson";
+    /* Split needs the video length; say why while it is unknown */
+    var dur = duration();
+    M.$("ytSplitBtn").disabled = !dur;
+    M.$("ytEverySel").disabled = !dur;
+    var note = M.$("ytSplitNote");
+    note.textContent = dur ? "" :
+      (ready ? "Waiting for the video length…" : "Load a video first");
+    note.classList.toggle("hidden", !!dur);
   }
   function renderLines() {
     var box = M.$("ytLines"); box.innerHTML = "";
@@ -87,6 +99,7 @@
      recreates a controllable player here. */
   M.stopYouTubeEditor = function () {
     clearInterval(previewInt); previewInt = null;
+    clearInterval(durInt); durInt = null;
     YT.unexpand("ytEditBox");
     if (player) {
       try { player.pauseVideo() } catch (e) {}
@@ -108,6 +121,17 @@
         player = p; ready = true;
         try { p.setPlaybackRate(YT.snapRate(+M.$("ytSpeed").value)) } catch (e) {}
         renderLines(); paint();
+        /* duration can arrive after ready; enable Split when it does */
+        clearInterval(durInt);
+        if (!duration()) {
+          var tries = 0;
+          durInt = setInterval(function () {
+            if (duration() || ++tries > 40) {
+              clearInterval(durInt); durInt = null;
+            }
+            paint();
+          }, 250);
+        }
       })
       .catch(function () { msg("This video couldn't load. Try again."); paint() });
   }
@@ -122,6 +146,7 @@
     M.show("tYouTubeScreen");
     M.$("ytLessonTitle").textContent = l.name;
     M.$("ytDeleteConfirm").hidden = true;
+    M.$("ytSplitConfirm").hidden = true;
     M.$("ytLink").value = l.youtubeId
       ? "https://www.youtube.com/watch?v=" + l.youtubeId : "";
     M.$("ytSpeed").value = 1; /* editor always starts at 1x */
@@ -176,6 +201,29 @@
       dur: end - pendingStart, size: 0 });
     pendingStart = null;
     renderLines(); paint();
+  };
+  /* Split the whole video every 30s/45s/1 min/90s, like full song.
+     Existing lines are replaced only after an inline confirm;
+     captions stay with their line number. */
+  function applySplit() {
+    var dur = duration();
+    if (!lesson || !dur) { paint(); return }
+    var keep = lesson.lines.map(function (l) { return l.caption });
+    lesson.lines = YT.splitEvery(dur, +M.$("ytEverySel").value || 60, keep);
+    pendingStart = null;
+    M.$("ytSplitConfirm").hidden = true;
+    msg("");
+    renderLines(); paint();
+  }
+  M.$("ytSplitBtn").onclick = function () {
+    if (!duration()) { paint(); return }
+    if (lesson && lesson.lines.length)
+      M.$("ytSplitConfirm").hidden = false;
+    else applySplit();
+  };
+  M.$("ytSplitYes").onclick = applySplit;
+  M.$("ytSplitNo").onclick = function () {
+    M.$("ytSplitConfirm").hidden = true;
   };
   M.$("tYouTubeBack").onclick = function () {
     M.stopYouTubeEditor();
