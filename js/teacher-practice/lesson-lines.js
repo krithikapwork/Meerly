@@ -4,6 +4,7 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
   M.teacherMode=!!asTeacher;
   M.$("teacherExtras").classList.toggle("hidden",!M.teacherMode);
   M.$("teacherViewBar").classList.toggle("hidden",!M.teacherMode);
+  M.$("practiceStudentBtn").classList.toggle("hidden",!M.teacherMode);
   if(M.paintTestModeBar)M.paintTestModeBar();
   if(M.current)M.current.lines.forEach(function(l){
     if(l.media)try{l.media.pause()}catch(e){}});
