@@ -589,3 +589,29 @@ button:disabled{cursor:not-allowed}
 
 /* iPhone home-screen: keep header below notch/status bar, clickable */
 .phone{margin-top:calc(10px + env(safe-area-inset-top,0px));min-height:calc(100dvh - 20px - env(safe-area-inset-top,0px))}
+
+/* YouTube lesson editor + type choice */
+.lesson-type-row{display:flex;gap:8px;margin:8px 0}
+.lesson-type{flex:1;padding:11px 8px;border-radius:12px;border:1px solid var(--line,#e3d3ae);
+  background:#fffaf0;font:inherit;font-weight:600;color:inherit;cursor:pointer}
+.lesson-type.is-picked{background:var(--maroon,#6d1220);color:#fffaf0;border-color:var(--maroon,#6d1220)}
+.yt-link-row{display:flex;gap:8px;margin:12px 0}
+.yt-link-row input{flex:1;min-width:0;padding:12px;border-radius:12px;
+  border:1px solid var(--line,#e3d3ae);font:inherit;background:#fff}
+.yt-speed-row{display:flex;align-items:center;gap:10px;margin:12px 2px}
+.yt-speed-row input[type=range]{flex:1}
+.yt-mark-row{display:flex;gap:8px;margin:6px 0}
+.yt-mark-row .ctl-btn{flex:1}
+.yt-pending{margin:6px 2px;font-size:14px;font-weight:600;text-align:center}
+.yt-lines{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.yt-line{background:#fffaf0;border:1px solid var(--line,#e3d3ae);border-radius:14px;padding:10px 12px}
+.yt-line-head{display:flex;align-items:center;gap:8px;font-weight:600}
+.yt-line-head .yt-times{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ink-dim,#7a6a4a);font-size:13px}
+.yt-caption{width:100%;box-sizing:border-box;margin-top:8px;padding:9px 10px;border-radius:10px;
+  border:1px solid var(--line,#e3d3ae);font:inherit;background:#fff}
+.yt-line-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.yt-line-btns button{padding:7px 10px;border-radius:99px;border:1px solid var(--line,#e3d3ae);
+  background:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.yt-line-btns button:disabled{opacity:.45}
+#tYouTubeScreen .state-legend{margin-top:auto;padding-top:16px}
+#ytSaveBtn{width:100%;margin-top:6px}

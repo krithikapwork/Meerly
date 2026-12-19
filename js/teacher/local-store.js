@@ -25,11 +25,14 @@ function kv(mode,fn){
 }
 function serialize(){
   return M.tLessons.map(function(l){
-    return{name:l.name,id:l.id||null,bundled:!!l.bundled,
+    return{name:l.name,id:l.id||null,bundled:!!l.bundled,type:l.type||null,
+          youtubeId:l.youtubeId||null,ytFileId:l.ytFileId||null,type:l.type||null,
+      youtubeId:l.youtubeId||null,ytFileId:l.ytFileId||null,
       lines:l.lines.map(function(x){
         return{caption:x.caption||"",size:x.size||0,dur:x.dur||0,
           name:x.name||"",mimeType:x.mimeType||"",id:x.id||null,
-          num:x.num||0,bundled:!!x.bundled,
+          num:x.num||0,bundled:!!x.bundled,ytStart:x.ytStart||0,ytEnd:x.ytEnd||0,
+          ytDrive:!!x.ytDrive,
           src:x.bundled?x.src:null,
           blob:(!x.id&&x.blob)?x.blob:null};
       })};
@@ -58,6 +61,7 @@ M.loadLocal=function loadLocal(){
             var line={caption:x.caption||"",size:x.size||0,dur:x.dur||0,
               name:x.name||"",mimeType:x.mimeType||"",id:x.id||null,
               num:x.num||0,bundled:!!x.bundled,src:x.src||null,
+              ytStart:x.ytStart||0,ytEnd:x.ytEnd||0,ytDrive:!!x.ytDrive,
               blob:x.blob||null};
             if(line.blob)line.src=URL.createObjectURL(line.blob);
             return line;

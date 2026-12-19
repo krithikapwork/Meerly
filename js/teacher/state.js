@@ -48,7 +48,7 @@ M.fmtGB=function fmtGB(b){if(b<1e7)return (b/1e6).toFixed(1).replace(/\.0$/,"")+
    orange dot phone only, red dot not saved */
 M.lineState=function lineState(x){
   if(x.bundled)return"built-in";
-  if(x.id)return"drive";
+  if(x.id||x.ytDrive)return"drive";
   if(x.unsaved||M.localSaved===false)return"not-saved";
   return"phone"};
 M.lessonState=function lessonState(l){

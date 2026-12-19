@@ -36,7 +36,7 @@ M.paintTransport=function paintTransport(){
   var sel=M.current?M.selectedLines().length:0;
   var canPlay=!!M.current&&(sel>0||
     (M.resumeLine&&M.current.lines.indexOf(M.resumeLine)>=0&&!M.resumeLine.error));
-  M.$("playBtn").disabled=M.playing||!canPlay;
+  M.$("playBtn").disabled=M.playing||!canPlay||!!M.ytBlocked;
   M.$("stopBtn").disabled=!M.playing;
   var selectable=M.current?M.current.lines.filter(function(l){return !l.error}).length:0;
   M.$("selectAll").disabled=!M.current||sel>=selectable;

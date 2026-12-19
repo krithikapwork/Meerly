@@ -17,7 +17,7 @@ M.paintStorage=function paintStorage(){
   else if(M.localWarn){banner.className="state-banner warn";
     M.$("tStorageBannerText").textContent=M.localWarn;}
   else banner.className="state-banner warn hidden";
-  M.$("recordNextBtn").disabled=pct>=100;
+  M.$("recordNextBtn").disabled=pct>=100&&!(M.current&&M.current.type==="youtube");
 }
 M.lineBlob=async function lineBlob(line){
   if(line.src)return await (await fetch(line.src)).blob();
@@ -48,6 +48,8 @@ M.openTeacherLesson=async function openTeacherLesson(i){
   try{
   if(M.localReady)await M.localReady;
   M.current=M.tLessons[i];
+  if(M.current&&M.current.type==="youtube"&&!M.current.lines.length){
+    M.openYouTubeEditor(M.current);return}
   /* Drive lines need their audio fetched with her sign-in before the
      practice page can play them; bundled/recorded lines already can */
   for(var k=0;k<M.current.lines.length;k++){
@@ -58,8 +60,8 @@ M.openTeacherLesson=async function openTeacherLesson(i){
   }
   M.$("teacherView").classList.add("hidden");
   M.$("studentView").classList.remove("hidden");
-  M.$("recordNextLabel").textContent="Record Line "+(M.current.lines.length+1);
-  if(window.__studentPractice)window.__studentPractice(M.current.name,M.current.lines);
+  M.$("recordNextLabel").textContent=M.current.type==="youtube"?"Add line":"Record Line "+(M.current.lines.length+1);
+  if(window.__studentPractice)window.__studentPractice(M.current);
   M.paintSaveOrder();
   M.paintStorage();
   }finally{
@@ -73,7 +75,9 @@ M.toTeacherView=function toTeacherView(){
   M.$("teacherView").classList.remove("hidden");
 }
 window.__teacherHome=function(){M.toTeacherView();M.renderTeacherLessons()};
-window.__teacherEditLine=function(idx){M.toTeacherView();M.editLine(idx)};
+window.__teacherEditLine=function(idx){
+  if(M.current&&M.current.type==="youtube"){M.openYouTubeEditor(M.current);return}
+  M.toTeacherView();M.editLine(idx)};
 /* a line's file name carries its number: 001, 002, … with its words
    and extension kept. Save to Drive renames the files to match the
    order in the app. */
@@ -112,7 +116,8 @@ window.__teacherReorder=function(ordered){
     var found=null;
     lesson.lines.forEach(function(l){
       if(!found&&used.indexOf(l)<0&&
-         ((o.id&&l.id===o.id)||(o.src&&l.src===o.src)))found=l;
+         ((o.ytEnd!=null&&l.ytStart===o.ytStart&&l.ytEnd===o.ytEnd)||
+          (o.id&&l.id===o.id&&o.ytEnd==null)||(o.src&&l.src===o.src)))found=l;
     });
     if(found)used.push(found);
     return found;
@@ -133,7 +138,8 @@ M.$("saveOrderBtn").onclick=async function(){
   var btn=M.$("saveOrderBtn");
   M.savingOrder=true;btn.disabled=true;btn.textContent="Saving…";
   try{
-    await M.renumberFiles(M.dirtyLesson);
+    if(M.dirtyLesson.type==="youtube")await M.saveYouTubeToDrive(M.dirtyLesson);
+    else await M.renumberFiles(M.dirtyLesson);
     M.dirtyLesson=null;M.saveLocal();
   }catch(e){
     /* still unsaved — the button stays for another tap */
@@ -145,6 +151,13 @@ window.__teacherDeleteLine=async function(idx){
   if(M.deletingLine||!M.current||!M.current.lines[idx])return;
   M.deletingLine=true;
   var line=M.current.lines[idx];
+  if(M.current.type==="youtube"){
+    M.current.lines.splice(idx,1);
+    M.current.lines.forEach(function(l,i){l.num=i+1});
+    if(M.token){try{await M.saveYouTubeToDrive(M.current)}catch(e){}}
+    await M.saveLocal();M.deletingLine=false;
+    M.openTeacherLesson(M.tLessons.indexOf(M.current));return;
+  }
   if(M.token&&line&&line.id){
     try{await M.api("files/"+line.id,{method:"DELETE"})}catch(e){}}
   M.current.lines.splice(idx,1);
@@ -154,6 +167,7 @@ window.__teacherDeleteLine=async function(idx){
   M.openTeacherLesson(M.tLessons.indexOf(M.current));
 };
 M.$("recordNextBtn").onclick=function(){
+  if(M.current&&M.current.type==="youtube"){M.openYouTubeEditor(M.current);return}
   if(M.usedBytes()>=M.capBytes())return;
   if(window.__studentStop)window.__studentStop();
   M.toTeacherView();

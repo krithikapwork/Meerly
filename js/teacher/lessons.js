@@ -20,9 +20,21 @@ M.$("newLessonBtn").onclick=function(){
   M.$("newLessonBtn").setAttribute("aria-expanded",String(open));
   if(open)M.$("newLessonName").focus();
 };
+M.newLessonType="lines";
+M.paintLessonType=function paintLessonType(){
+  var yt=M.newLessonType==="youtube";
+  M.$("typeLinesBtn").classList.toggle("is-picked",!yt);
+  M.$("typeYoutubeBtn").classList.toggle("is-picked",yt);
+  M.$("typeLinesBtn").setAttribute("aria-checked",String(!yt));
+  M.$("typeYoutubeBtn").setAttribute("aria-checked",String(yt));
+};
+M.$("typeLinesBtn").onclick=function(){M.newLessonType="lines";M.paintLessonType()};
+M.$("typeYoutubeBtn").onclick=function(){M.newLessonType="youtube";M.paintLessonType()};
 M.createLesson=async function createLesson(){
   var name=M.$("newLessonName").value.trim();if(!name)return;
-  var lesson={name:name,lines:[]};
+  var lesson=M.newLessonType==="youtube"
+    ?{name:name,type:"youtube",youtubeId:"",lines:[]}
+    :{name:name,lines:[]};
   if(M.token){
     try{if(!M.rootId)await M.loadDriveLessons();
       var f=await M.createFolder(name,M.rootId);lesson.id=f.id;
@@ -31,7 +43,8 @@ M.createLesson=async function createLesson(){
   M.tLessons.unshift(lesson);M.picked=0;M.saveLocal();
   M.$("newLessonName").value="";M.paintCreate();M.$("newLessonRow").hidden=true;
   M.$("newLessonBtn").setAttribute("aria-expanded","false");
-  M.openTeacherLesson(0);
+  if(lesson.type==="youtube")M.openYouTubeEditor(lesson);
+  else M.openTeacherLesson(0);
 }
 M.paintCreate=function paintCreate(){M.$("createLessonBtn").disabled=!M.$("newLessonName").value.trim()}
 M.$("newLessonName").addEventListener("input",M.paintCreate);

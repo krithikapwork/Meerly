@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v8/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v9/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -397,8 +397,8 @@ test("storage value formats MB for starter, GB only when large", () => {
 
 test("explicit Teacher view top bar on teacher screens, student switch kept", () => {
   const html = read(TEACHER_HTML);
-  assert.equal((html.match(/class="teacher-view-bar[^"]*"[^>]*>Teacher view</g) || []).length, 4,
-    "sign-in, Your lessons, record, teacher lesson practice");
+  assert.equal((html.match(/class="teacher-view-bar[^"]*"[^>]*>Teacher view</g) || []).length, 5,
+    "sign-in, Your lessons, record, teacher lesson practice, YouTube editor");
   assert.doesNotMatch(html, /teacher-pill/, "old pill replaced by top bar");
   assert.match(html, /id="studentViewBtn"[^>]*>Switch to student view</, "bottom switch is an action");
   assert.match(read("css/teacher.css"), /\.teacher-view-bar\{width:100%[^}]*color:var\(--ink-dim\)/, "quiet teacher bar");
@@ -468,7 +468,7 @@ test("teacher: tiny saved/pushed icons per lesson/line with legend", () => {
   assert.match(M.stateIcon("drive"), /✓/);
   assert.match(M.driveStatus(), /Drive isn't connected yet/);
   const html = read(TEACHER_HTML);
-  assert.equal((html.match(/state-legend/g) || []).length, 3, "legend on lessons + inside lesson + record");
+  assert.equal((html.match(/state-legend/g) || []).length, 4, "legend on lessons + inside lesson + record + YouTube editor");
   assert.match(html, /🔒 built-in/);
   assert.match(read("js/teacher/lessons.js"), /M\.stateIcon\(M\.lessonState\(l\)\)/);
   const lines = read("js/teacher-practice/lesson-lines.js");
@@ -490,7 +490,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v8/);
+  assert.match(sw, /meerly-v9/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -505,8 +505,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=6/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=7/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=7/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=8/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -525,7 +525,7 @@ test("built-in lines render whole, controls only on own lines", () => {
   assert.match(local, /if\(M\.localReady&&!M\.localLoaded\)/, "save waits for load");
   // record label set before practice render, same count as record screen
   const edit = read("js/teacher/lesson-edit.js");
-  assert.ok(edit.indexOf("recordNextLabel") < edit.indexOf("__studentPractice(M.current.name"),
+  assert.ok(edit.indexOf("recordNextLabel") < edit.indexOf("__studentPractice(M.current)"),
     "Record Line N label before render");
   // legend at bottom: after record/save buttons, and on record screen
   const html = read(TEACHER_HTML);
@@ -604,15 +604,121 @@ test("student view shows only Drive + built-in, never phone-saved", () => {
   const nav = read("js/teacher-practice/navigation-settings.js");
   assert.doesNotMatch(nav, /M\.lessons\.push|M\.lessons\[i\]\.lines=copy/,
     "teacher copy must not be written into student lessons");
-  assert.match(nav, /M\.openLesson\(-1,true,\{name:name,lines:copy,fromTeacher:true\}\)/);
+  assert.match(nav, /M\.openLesson\(-1,true,\{name:teacherLesson\.name,type:teacherLesson\.type\|\|null,/);
   assert.match(read("js/teacher-practice/lesson-lines.js"),
     /M\.current=lesson\|\|M\.lessons\[i\]/);
   // Only Drive audio is cached for offline; phone audio never is.
   for (const rel of ["js/student/lesson-lines.js", "js/teacher-practice/lesson-lines.js"])
-    assert.match(read(rel), /if\(line\.bundled\|\|!line\.id\|\|!\("caches" in window\)\)return;/,
+    assert.match(read(rel), /if\(line\.bundled\|\|!line\.id\|\|!line\.src\|\|!\("caches" in window\)\)return;/,
       `${rel}: cache only Drive lines`);
   // Teacher view still sees phone-saved lessons/lines.
   assert.match(read("js/teacher/lessons.js"), /M\.tLessons\.forEach/);
   assert.match(read("js/teacher/state.js"), /return"phone"/);
   assert.match(read("js/teacher/local-store.js"), /indexedDB\.open\("meerly-teacher"/);
+});
+
+test("YouTube lessons: markers only, one type per lesson", () => {
+  // Behavioural: marker file round-trip + link parsing.
+  const sandbox = { window: {}, console };
+  vm.runInNewContext(read("js/shared/youtube.js"), sandbox);
+  const YT = sandbox.window.MeerlyYouTube;
+  assert.equal(YT.parseId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=9"), "dQw4w9WgXcQ");
+  assert.equal(YT.parseId("https://youtu.be/dQw4w9WgXcQ"), "dQw4w9WgXcQ");
+  assert.equal(YT.parseId("https://www.youtube.com/shorts/dQw4w9WgXcQ"), "dQw4w9WgXcQ");
+  assert.equal(YT.parseId("not a link"), null);
+  const lesson = { youtubeId: "dQw4w9WgXcQ", lines: [
+    { ytStart: 0, ytEnd: 42, caption: "hare rama" },
+    { ytStart: 64, ytEnd: 80.4, caption: "" },
+  ]};
+  const text = YT.serialize(lesson);
+  assert.match(text, /^Meerly YouTube lesson\nhttps:\/\/www\.youtube\.com\/watch\?v=dQw4w9WgXcQ\n0:00-0:42 hare rama\n1:04-1:20\n$/);
+  const parsed = YT.parseMarkers(text);
+  assert.equal(parsed.youtubeId, "dQw4w9WgXcQ");
+  assert.equal(JSON.stringify(parsed.lines.map((l) => [l.ytStart, l.ytEnd, l.caption])),
+    JSON.stringify([[0, 42, "hare rama"], [64, 80, ""]]));
+  assert.equal(YT.parseMarkers("hello\n"), null);
+  assert.equal(YT.snapRate(0.3), 0.25);
+  assert.equal(YT.snapRate(1.9), 2);
+  // type chosen at New lesson; full song not offered until built
+  const html = read(TEACHER_HTML);
+  assert.match(html, /id="typeLinesBtn"[^>]*>Line by line</);
+  assert.match(html, /id="typeYoutubeBtn"[^>]*>YouTube video</);
+  assert.doesNotMatch(html, /Full song/);
+  assert.match(read("js/teacher/lessons.js"), /type:"youtube",youtubeId:"",lines:\[\]/);
+  // editor: large player, mark start/end, speed while marking, caption
+  for (const id of ["tYouTubeScreen", "ytLink", "ytLoadBtn", "ytEditHost",
+                    "ytSpeed", "ytMarkStartBtn", "ytMarkEndBtn", "ytLines", "ytSaveBtn"])
+    assert.ok(html.includes(`id="${id}"`), `editor missing ${id}`);
+  assert.match(html, /id="ytSpeed" min="0\.25" max="2" step="0\.05" value="1"/);
+  const editor = read("js/teacher/youtube-lesson.js");
+  assert.match(editor, /pendingStart = player\.getCurrentTime\(\)/);
+  assert.match(editor, /lesson\.lines\.push\(\{ caption: "", ytStart: pendingStart/);
+  assert.ok(editor.includes('data-act="preview"'));
+  assert.match(editor, /Start = now/);
+  assert.match(editor, /"000 - youtube\.txt"/, "Drive marker file name");
+  assert.match(editor, /Saved on this phone\. Drive didn't save/);
+  // local persistence of type/markers across reload
+  const local = read("js/teacher/local-store.js");
+  assert.match(local, /type:l\.type\|\|null/);
+  assert.match(local, /youtubeId:l\.youtubeId\|\|null,ytFileId:l\.ytFileId\|\|null/);
+  assert.match(local, /ytStart:x\.ytStart\|\|0,ytEnd:x\.ytEnd\|\|0/);
+  // status icons: phone until Drive marker file saved, then drive
+  assert.match(read("js/teacher/state.js"), /if\(x\.id\|\|x\.ytDrive\)return"drive"/);
+});
+
+test("YouTube practice playback + student view guard", () => {
+  // large embedded player on both practice pages, plain embed error
+  for (const rel of ["index.html", TEACHER_HTML]) {
+    const html = read(rel);
+    assert.ok(html.indexOf('id="ytBox"') < html.indexOf('id="lines"'), rel + " video above lines");
+    assert.match(html, /id="ytError"/);
+  }
+  assert.match(read("styles.css"), /\.yt-host\{[^}]*aspect-ratio:16\/9/);
+  const shared = read("js/shared/youtube.js");
+  assert.match(shared, /This video can't play here\. Try another video\./);
+  assert.match(shared, /seekTo\(a, true\)/);
+  assert.match(shared, /nextSelected\(curIdx\)/, "auto-advance + loop");
+  assert.match(shared, /mode\(\) === "along" \? 0 : mode\(\) === "repeat" \? 1 : 2/,
+    "repeat pauses");
+  assert.match(shared, /ytSkipIfCurrent/, "deselect playing line skips");
+  // existing per-line media playback untouched for other lessons
+  for (const rel of ["js/student/youtube-playback.js",
+                     "js/teacher-practice/youtube-playback.js"]) {
+    const t = read(rel);
+    assert.match(t, /if \(!M\.ytIsActive\(\)\) \{ origPlay\(\); return \}/, rel);
+    assert.match(t, /M\.ytPlayFrom/, rel + " long-press / play");
+  }
+  // Drive folder with youtube.txt -> YouTube lesson on both surfaces;
+  // its lines carry the Drive id, phone-only lines have none and drop
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    const t = read(rel);
+    assert.match(t, /000\\s\*-\\s\*youtube\\\.txt/, rel);
+    assert.match(t, /type:"youtube",youtubeId:parsed\.youtubeId/, rel);
+    assert.match(t, /Object\.assign\(\{\},l,\{num:i\+1,id:yt\.id\}\)/, rel);
+  }
+  const sandbox = { window: { MeerlyStudent: { CFG: {} } }, console };
+  vm.runInNewContext(read("js/student/lessons-drive.js"), sandbox);
+  const guard = sandbox.window.MeerlyStudent.studentLessons;
+  const out = guard([
+    { name: "Phone YouTube", type: "youtube", youtubeId: "dQw4w9WgXcQ",
+      lines: [{ ytStart: 0, ytEnd: 42, caption: "x" }] },
+    { name: "Drive YouTube", type: "youtube", youtubeId: "dQw4w9WgXcQ",
+      lines: [{ ytStart: 0, ytEnd: 42, caption: "x", id: "markerfile" }] },
+  ]);
+  assert.equal(JSON.stringify(out.map((l) => l.name)), JSON.stringify(["Drive YouTube"]),
+    "phone-saved YouTube lesson must not leak into student view");
+  // teacher lesson page = student page + Add line / edit / delete
+  assert.match(read("js/teacher/lesson-edit.js"), /"Add line"/);
+  assert.match(read("js/teacher/lesson-edit.js"),
+    /M\.current\.type==="youtube"\)\{M\.openYouTubeEditor\(M\.current\);return\}/);
+  // caption under line rendered on practice rows (both pages)
+  for (const rel of ["js/student/lesson-lines.js",
+                     "js/teacher-practice/lesson-lines.js"])
+    assert.ok(read(rel).includes('class="transcript"><span class="transcript-text">'), rel);
+  // SW precaches the new files
+  const sw = read("sw.js");
+  for (const f of ["js/shared/youtube.js", "js/student/youtube-playback.js",
+                   "js/teacher-practice/youtube-playback.js", "js/teacher/youtube-lesson.js"])
+    assert.ok(sw.includes(f), "sw precache " + f);
 });

@@ -5,7 +5,7 @@ M.openLesson=function openLesson(i){
   M.current=M.lessons[i];M.$("lessonTitle").textContent=M.current.name;M.show("practiceScreen");
   var box=M.$("lines");box.innerHTML="";box.classList.remove("has-playing");
   M.current.lines.forEach(function(line,idx){
-    Object.assign(line,{sel:true,start:0,end:1,peaks:[],dur:4,durKnown:false,error:false});
+    Object.assign(line,{sel:true,start:0,end:1,peaks:[],dur:line.ytEnd!=null?line.ytEnd-line.ytStart:4,durKnown:line.ytEnd!=null,error:false});
     var d=document.createElement("div");d.className="line selected";
     d.setAttribute("role","button");d.setAttribute("aria-pressed","true");d.tabIndex=0;
     d.innerHTML='<span class="row1">'+TICK+
@@ -23,16 +23,20 @@ M.openLesson=function openLesson(i){
        Each line's own element is primed inside a tap (below),
        after which it may start on its own — line 2, the loop
        back to line 1, repeat pauses, long-press starts. */
+    var isYt=M.current.type==="youtube";
     var isVid=/video/.test(line.mimeType||"");
-    var mel=document.createElement(isVid?"video":"audio");
-    mel.preload=M.current.lines.length<=12?"auto":"metadata";
-    mel.setAttribute("playsinline","");
-    if(isVid)mel.className="line-video";
-    mel.src=line.src;
+    var mel=isYt?null:document.createElement(isVid?"video":"audio");
+    if(mel){
+      mel.preload=M.current.lines.length<=12?"auto":"metadata";
+      mel.setAttribute("playsinline","");
+      if(isVid)mel.className="line-video";
+      mel.src=line.src;
+      d.appendChild(mel);
+    }
     line.mediaEl=mel;
-    d.appendChild(mel);
     line.hStart=d.querySelector(".h-start");line.hEnd=d.querySelector(".h-end");
     line.badge=d.querySelector(".now-badge");line.durEl=d.querySelector(".dur");
+    if(isYt)line.durEl.textContent=fmtDur(line.dur);
     box.appendChild(d);M.paintWave(line);
     d.onclick=function(e){
       if(line.cv.contains(e.target)||line.error)return;
@@ -123,10 +127,11 @@ M.openLesson=function openLesson(i){
     }
     line.cv.addEventListener("pointerup",function(){endDrag(false)});
     line.cv.addEventListener("pointercancel",function(){endDrag(true)});
-    M.loadLine(line,idx);
-    M.cacheAudio(line);
+    if(!isYt){M.loadLine(line,idx);M.cacheAudio(line)}
   });
   M.updateCount();
+  if(M.current.type==="youtube"){if(M.ytOpen)M.ytOpen(M.current)}
+  else if(M.ytClose)M.ytClose();
   /* Opening a lesson happens inside the lesson tap, so prime
      every line's element now while iOS is listening. */
   M.primeSelected(null);
@@ -165,7 +170,7 @@ M.loadLine=function loadLine(line,idx){
   });
 }
 M.cacheAudio=async function cacheAudio(line){
-  try{if(line.bundled||!line.id||!("caches" in window))return;
+  try{if(line.bundled||!line.id||!line.src||!("caches" in window))return;
     var c=await caches.open("meerly-audio"),keys=await c.keys(),cap=M.CFG.CACHE_CAP_MB||200;
     if(keys.length>cap/2)await c.delete(keys[0]);
     if(!(await c.match(line.src)))await c.add(line.src);

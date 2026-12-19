@@ -26,6 +26,22 @@ M.loadDriveLessons=async function loadDriveLessons(){
   var loaded=[];
   for(var i=0;i<folders.length;i++){
     var fs=await M.driveList(folders[i].id);
+    var ytFile=fs.filter(function(f){return /^000\s*-\s*youtube\.txt$/i.test(f.name||"")})[0];
+    if(ytFile){
+      var parsed=null;
+      try{
+        var rr=await fetch("https://www.googleapis.com/drive/v3/files/"+ytFile.id+"?alt=media",
+          {headers:{Authorization:"Bearer "+M.token}});
+        if(rr.ok)parsed=window.MeerlyYouTube.parseMarkers(await rr.text());
+      }catch(e){}
+      if(parsed){
+        loaded.push({id:folders[i].id,name:folders[i].name,type:"youtube",
+          youtubeId:parsed.youtubeId,ytFileId:ytFile.id,
+          lines:parsed.lines.map(function(l,k){
+            return Object.assign({},l,{num:k+1,ytDrive:true,size:0})})});
+        continue;
+      }
+    }
     var lines=fs.filter(function(f){return /audio|video/.test(f.mimeType||"")})
       .map(function(f){
         var m=f.name.match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);

@@ -14,6 +14,28 @@ M.parseLine=function parseLine(f){var m=f.name.match(/^(\d+)\s*-?\s*(.*?)\.[^.]+
     src:"https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media&key="+M.CFG.DRIVE_API_KEY})}
 M.isMedia=function isMedia(f){return /audio|video/.test(f.mimeType||"")}
 M.byNum=function byNum(a,b){return a.num-b.num}
+M.isYouTubeFile=function isYouTubeFile(f){return /^000\s*-\s*youtube\.txt$/i.test(f.name||"")}
+/* A folder with 000 - youtube.txt is a YouTube lesson: link +
+   markers only, lines play from the embedded player. Its lines
+   carry the Drive file id, so the student guard keeps them;
+   a phone-only YouTube lesson has no id and is dropped. */
+M.lessonFromFiles=async function lessonFromFiles(name,files){
+  var yt=files.filter(M.isYouTubeFile)[0];
+  if(yt){
+    try{
+      var r=await fetch("https://www.googleapis.com/drive/v3/files/"+yt.id+
+        "?alt=media&key="+M.CFG.DRIVE_API_KEY,{cache:"no-store"});
+      if(r.ok){
+        var parsed=window.MeerlyYouTube.parseMarkers(await r.text());
+        if(parsed)return{name:name,type:"youtube",youtubeId:parsed.youtubeId,
+          lines:parsed.lines.map(function(l,i){
+            return Object.assign({},l,{num:i+1,id:yt.id})})};
+      }
+    }catch(e){}
+    return{name:name,lines:[]};
+  }
+  return{name:name,lines:files.filter(M.isMedia).map(M.parseLine).sort(M.byNum)};
+}
 /* Student view shows ONLY built-in lines and Drive lines (they
    carry a Drive id). Anything saved only on this phone is dropped
    here, lesson and line alike, so it can never leak into what a
@@ -35,10 +57,10 @@ M.connect=async function connect(link){
     var top=await M.driveList(M.folderId(link)),
         folders=top.filter(function(f){return f.mimeType.indexOf("folder")>=0}),found=[];
     if(!folders.length)
-      found=[{name:"Lessons",lines:top.filter(M.isMedia).map(M.parseLine).sort(M.byNum)}];
+      found=[await M.lessonFromFiles("Lessons",top)];
     else{
       for(var i=0;i<folders.length;i++){var fs=await M.driveList(folders[i].id);
-        found.push({name:folders[i].name,lines:fs.filter(M.isMedia).map(M.parseLine).sort(M.byNum)})}}
+        found.push(await M.lessonFromFiles(folders[i].name,fs))}}
     M.lessons=M.studentLessons([M.DEFAULT_LESSON].concat(found));
     M.offline=false;
     M.renderLessons();

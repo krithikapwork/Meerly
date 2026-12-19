@@ -1,0 +1,217 @@
+/* Teacher: YouTube lesson editor. Paste a link, the video plays
+   large here, Mark start / Mark end makes Line 1, 2, 3… with a
+   caption under each line. Only the link + markers are saved —
+   on this phone (IndexedDB) and, when Drive is connected, as
+   000 - youtube.txt in the lesson folder. */
+(function (M) {
+  var YT = window.MeerlyYouTube;
+  var lesson = null, player = null, ready = false, pendingStart = null;
+  var previewEnd = null, previewInt = null, saving = false;
+  M.SCREENS.push("tYouTubeScreen");
+
+  function msg(t) {
+    var e = M.$("ytEditError");
+    e.textContent = t || "";
+    e.classList.toggle("hidden", !t);
+  }
+  function paint() {
+    M.$("ytLoadBtn").disabled = !YT.parseId(M.$("ytLink").value);
+    M.$("ytMarkStartBtn").disabled = !ready;
+    M.$("ytMarkEndBtn").disabled = !ready || pendingStart == null;
+    var p = M.$("ytPending");
+    p.classList.toggle("hidden", pendingStart == null);
+    if (pendingStart != null)
+      p.textContent = "Line " + ((lesson ? lesson.lines.length : 0) + 1) +
+        " starts at " + YT.fmt(pendingStart) + " — tap Mark end";
+    M.$("ytSaveBtn").disabled = saving || !lesson ||
+      !lesson.youtubeId || !lesson.lines.length;
+    M.$("ytSaveBtn").textContent = saving ? "Saving…" : "Save lesson";
+  }
+  function renderLines() {
+    var box = M.$("ytLines"); box.innerHTML = "";
+    (lesson ? lesson.lines : []).forEach(function (line, i) {
+      var d = document.createElement("div"); d.className = "yt-line";
+      d.innerHTML =
+        '<div class="yt-line-head"><span>Line ' + (i + 1) + '</span>' +
+        '<span class="yt-times">' + YT.fmt(line.ytStart) + "–" + YT.fmt(line.ytEnd) + "</span></div>" +
+        '<input class="yt-caption" type="text" placeholder="Caption" aria-label="Caption for Line ' +
+        (i + 1) + '" autocomplete="off" value="' + esc(line.caption || "") + '">' +
+        '<div class="yt-line-btns">' +
+        '<button type="button" data-act="preview">▶ Preview</button>' +
+        '<button type="button" data-act="start-now">Start = now</button>' +
+        '<button type="button" data-act="end-now">End = now</button>' +
+        '<button type="button" data-act="delete">Delete</button></div>';
+      d.querySelector(".yt-caption").addEventListener("input", function () {
+        line.caption = this.value;
+      });
+      d.querySelectorAll("[data-act]").forEach(function (b) {
+        b.disabled = b.dataset.act !== "delete" && !ready;
+        b.onclick = function () {
+          var now = ready && player ? player.getCurrentTime() : 0;
+          if (b.dataset.act === "preview") preview(line);
+          else if (b.dataset.act === "start-now") {
+            if (now < line.ytEnd - 0.2) { line.ytStart = now; line.dur = line.ytEnd - now; renderLines(); paint() }
+          } else if (b.dataset.act === "end-now") {
+            if (now > line.ytStart + 0.2) { line.ytEnd = now; line.dur = now - line.ytStart; renderLines(); paint() }
+          } else if (b.dataset.act === "delete") {
+            lesson.lines.splice(i, 1); renderLines(); paint();
+          }
+        };
+      });
+      box.appendChild(d);
+    });
+    paint();
+  }
+  function preview(line) {
+    if (!ready || !player) return;
+    clearInterval(previewInt);
+    previewEnd = line.ytEnd;
+    try {
+      player.setPlaybackRate(YT.snapRate(+M.$("ytSpeed").value));
+      player.seekTo(line.ytStart, true);
+      player.playVideo();
+    } catch (e) {}
+    previewInt = setInterval(function () {
+      if (!player) { clearInterval(previewInt); return }
+      var t = 0; try { t = player.getCurrentTime() || 0 } catch (e) {}
+      if (t >= previewEnd - 0.05) {
+        clearInterval(previewInt);
+        try { player.pauseVideo() } catch (e) {}
+      }
+    }, 100);
+  }
+  function loadVideo(id) {
+    lesson.youtubeId = id;
+    ready = false; pendingStart = null; player = null;
+    M.$("ytEditBox").classList.remove("hidden");
+    M.$("ytEditHost").innerHTML = '<div id="ytEditPlayer"></div>';
+    msg(""); paint(); renderLines();
+    YT.createPlayer(M.$("ytEditPlayer"), id, function (m) { msg(m); paint() })
+      .then(function (p) {
+        player = p; ready = true;
+        try { p.setPlaybackRate(YT.snapRate(+M.$("ytSpeed").value)) } catch (e) {}
+        renderLines(); paint();
+      })
+      .catch(function () { msg("This video couldn't load. Try again."); paint() });
+  }
+  /* Open the editor for a YouTube lesson (new or existing).
+     Editing works on the lesson itself; Save lesson persists. */
+  M.openYouTubeEditor = function (l) {
+    lesson = l; M.current = l; pendingStart = null; ready = false; player = null;
+    if (window.__studentStop) window.__studentStop();
+    M.$("studentView").classList.add("hidden");
+    M.$("teacherView").classList.remove("hidden");
+    M.show("tYouTubeScreen");
+    M.$("ytLessonTitle").textContent = l.name;
+    M.$("ytLink").value = l.youtubeId
+      ? "https://www.youtube.com/watch?v=" + l.youtubeId : "";
+    var saved = 1;
+    try { saved = parseFloat(localStorage.meerlySpeed) || 1 } catch (e) {}
+    M.$("ytSpeed").value = Math.min(2, Math.max(0.25, saved));
+    paintSpeed();
+    msg(l.youtubeId ? "" : "");
+    if (l.youtubeId) loadVideo(l.youtubeId);
+    else { M.$("ytEditBox").classList.add("hidden"); renderLines(); paint() }
+  };
+  function paintSpeed() {
+    var v = +M.$("ytSpeed").value;
+    M.$("ytSpeedValue").textContent = String(parseFloat(v.toFixed(2)));
+  }
+  M.$("ytSpeed").addEventListener("input", function () {
+    paintSpeed();
+    if (ready && player)
+      try { player.setPlaybackRate(YT.snapRate(+M.$("ytSpeed").value)) } catch (e) {}
+  });
+  M.$("ytLink").addEventListener("input", paint);
+  M.$("ytLoadBtn").onclick = function () {
+    var id = YT.parseId(M.$("ytLink").value);
+    if (!id) { msg("That doesn't look like a YouTube link."); return }
+    if (lesson && lesson.youtubeId && lesson.youtubeId !== id && lesson.lines.length) {
+      /* a different video means the old markers no longer fit */
+      lesson.lines = [];
+    }
+    loadVideo(id);
+  };
+  M.$("ytMarkStartBtn").onclick = function () {
+    if (!ready || !player) return;
+    pendingStart = player.getCurrentTime() || 0;
+    paint();
+  };
+  M.$("ytMarkEndBtn").onclick = function () {
+    if (!ready || !player || pendingStart == null) return;
+    var end = player.getCurrentTime() || 0;
+    if (end <= pendingStart + 0.2) {
+      msg("Mark end after the start."); return;
+    }
+    msg("");
+    lesson.lines.push({ caption: "", ytStart: pendingStart, ytEnd: end,
+      dur: end - pendingStart, size: 0 });
+    pendingStart = null;
+    renderLines(); paint();
+  };
+  M.$("tYouTubeBack").onclick = function () {
+    clearInterval(previewInt);
+    if (player) try { player.pauseVideo() } catch (e) {}
+    M.renderTeacherLessons();
+  };
+  /* Drive: 000 - youtube.txt in the lesson folder. Created or
+     updated in place; students read the same file. */
+  M.saveYouTubeToDrive = async function (l) {
+    if (!M.token) return false;
+    if (!l.id) {
+      if (!M.rootId) await M.loadDriveLessons();
+      var existing = M.tLessons.filter(function (x) {
+        return x !== l && x.id &&
+          x.name.toLowerCase() === l.name.toLowerCase();
+      })[0];
+      if (existing) l.id = existing.id;
+      else { var f = await M.createFolder(l.name, M.rootId); l.id = f.id }
+    }
+    var text = YT.serialize(l);
+    if (l.ytFileId) {
+      var r = await fetch("https://www.googleapis.com/upload/drive/v3/files/" +
+        l.ytFileId + "?uploadType=media",
+        { method: "PATCH",
+          headers: { Authorization: "Bearer " + M.token,
+                     "Content-Type": "text/plain" },
+          body: text });
+      if (!r.ok) throw new Error("upload");
+    } else {
+      var form = new FormData();
+      form.append("metadata", new Blob([JSON.stringify(
+        { name: "000 - youtube.txt", mimeType: "text/plain", parents: [l.id] })],
+        { type: "application/json" }));
+      form.append("file", new Blob([text], { type: "text/plain" }));
+      var r2 = await fetch(
+        "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
+        { method: "POST", headers: { Authorization: "Bearer " + M.token }, body: form });
+      if (!r2.ok) throw new Error("upload");
+      l.ytFileId = (await r2.json()).id;
+    }
+    l.lines.forEach(function (x) { x.ytDrive = true });
+    return true;
+  };
+  M.$("ytSaveBtn").onclick = async function () {
+    if (!lesson || saving || !lesson.lines.length) return;
+    saving = true; paint(); msg("");
+    try {
+      lesson.type = "youtube";
+      lesson.lines.forEach(function (x, i) { x.num = i + 1 });
+      var driveFailed = false;
+      if (M.token) {
+        try { await M.saveYouTubeToDrive(lesson) }
+        catch (e) { driveFailed = true; }
+      }
+      await M.saveLocal();
+      saving = false; paint();
+      if (driveFailed) {
+        msg("Saved on this phone. Drive didn't save — tap Save lesson again.");
+        return;
+      }
+      M.openTeacherLesson(M.tLessons.indexOf(lesson));
+    } catch (e) {
+      saving = false; paint();
+      msg("Couldn't save. Try again.");
+    }
+  };
+})(window.MeerlyTeacher);
