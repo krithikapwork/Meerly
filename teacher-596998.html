@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="css/teacher.css?v=28">
+<link rel="stylesheet" href="css/teacher.css?v=29">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -28,6 +28,7 @@
 <div id="studentView" class="screen hidden">
   <!-- 1 · First launch -->
   <section class="screen hidden" id="firstScreen">
+    <div class="view-row"><div class="teacher-view-bar" role="status">Student view</div><button class="view-switch view-switch-bottom" type="button" data-to-teacher>Switch to teacher view</button></div>
     <div class="err-top-row">
       <button class="home-btn" id="firstHome" type="button" aria-label="Home — Lessons" title="Home — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button>
       <div class="brand-line"><span class="eyebrow" id="brandEyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
@@ -42,7 +43,6 @@
       </div>
       <button class="connect-btn is-empty" id="connectBtn" type="button" disabled>Connect</button>
     </div>
-    <button class="view-switch view-switch-bottom" type="button" data-to-teacher>Switch to teacher view</button>
   </section>
 
   <!-- 1b · App settings (gear) -->
@@ -78,6 +78,7 @@
 
   <!-- 2 · Lessons (+ E1 offline) -->
   <section class="screen" id="lessonsScreen">
+    <div class="view-row"><div class="teacher-view-bar" role="status">Student view</div><button class="view-switch view-switch-bottom" type="button" data-to-teacher>Switch to teacher view</button></div>
     <div class="test-mode-bar hidden" id="testModeBar" role="status">Test mode</div>
     <div class="lessons-head">
       <div class="home-brand">
@@ -102,12 +103,11 @@
     <div class="drive-actions hidden" id="driveActions">
       <button class="change-btn" id="driveRetryBtn" type="button">Retry</button>
     </div>
-    <button class="view-switch view-switch-bottom" type="button" data-to-teacher>Switch to teacher view</button>
   </section>
 
   <!-- 3 · Practice (+ E3 line couldn't load) -->
   <section class="screen hidden" id="practiceScreen">
-    <div class="teacher-view-bar hidden" id="teacherViewBar" role="status">Teacher view</div>
+    <div class="view-row"><div class="teacher-view-bar hidden" id="teacherViewBar" role="status">Teacher view</div><button class="quiet-btn view-switch-bottom hidden" id="practiceStudentBtn" type="button">Switch to student view</button></div>
     <div class="test-mode-bar hidden" id="testModePracticeBar" role="status">Test mode</div>
     <div class="title-nav-row">
       <button class="back-btn" id="practiceBack" type="button" aria-label="Back — Lessons" title="Back — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
@@ -138,7 +138,6 @@
         <span class="dot"></span><span id="recordNextLabel">Record Line 1</span>
       </button>
       <button class="save-order-btn hidden" id="saveOrderBtn" type="button">Push to Drive</button>
-      <button class="quiet-btn view-switch-bottom" id="practiceStudentBtn" type="button">Switch to student view</button>
     </div>
     <div class="bottom-bar">
       <button class="big-btn primary" id="playBtn" type="button" aria-pressed="false" disabled>
@@ -217,8 +216,8 @@
 <div id="teacherView" class="screen">
   <!-- 5 · Teacher sign-in -->
   <section class="screen" id="tSigninScreen">
+    <div class="view-row"><div class="teacher-view-bar" role="status">Teacher view</div><button class="quiet-btn view-switch-bottom" id="tSigninStudentBtn" type="button">Switch to student view</button></div>
     <div class="signin-state">
-      <div class="teacher-view-bar" role="status">Teacher view</div>
       <div class="teacher-top">
         
       </div>
@@ -234,13 +233,12 @@
         <span>Sign in with Google</span>
       </button>
       <button class="quiet-btn hidden" id="tContinueBtn" type="button">Continue</button>
-      <button class="quiet-btn view-switch-bottom" id="tSigninStudentBtn" type="button">Switch to student view</button>
     </div>
   </section>
 
   <!-- 6 · All your lessons -->
   <section class="screen hidden" id="tLessonsScreen">
-    <div class="teacher-view-bar" role="status">Teacher view</div>
+    <div class="view-row"><div class="teacher-view-bar" role="status">Teacher view</div><button class="quiet-btn student-view-btn" id="studentViewBtn" type="button">Switch to student view</button></div>
     <div class="home-brand">
       <div class="medallion-wrap home-medallion"><div class="setup-lotus"><img class="mirabai-img" alt="Mirabai playing the veena, in a Kangra miniature painting"></div></div>
       <div>
@@ -275,7 +273,6 @@
       </div>
     </div>
     <button class="quiet-btn test-mode-btn" id="testModeBtn" type="button" aria-pressed="false">Test mode: Off</button>
-    <button class="quiet-btn student-view-btn" id="studentViewBtn" type="button">Switch to student view</button>
     <button class="quiet-btn hidden" id="signOutBtn" type="button">Sign out</button>
   </section>
 
@@ -284,8 +281,7 @@
 
   <!-- 8 · Record &amp; review, one screen -->
   <section class="screen hidden" id="tRecordScreen">
-    <button class="quiet-btn view-switch-bottom to-student-top" type="button">Switch to student view</button>
-    <div class="teacher-view-bar" role="status">Teacher view</div>
+    <div class="view-row"><div class="teacher-view-bar" role="status">Teacher view</div><button class="quiet-btn view-switch-bottom to-student-top" type="button">Switch to student view</button></div>
     <div class="teacher-top">
       <button class="back-btn" id="tRecordBack" type="button" aria-label="Back — lesson" title="Back — lesson"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
       
@@ -343,8 +339,7 @@
   </section>
   <!-- 9 · YouTube lesson: paste link, mark lines, captions -->
   <section class="screen hidden" id="tYouTubeScreen">
-    <button class="quiet-btn view-switch-bottom to-student-top" type="button">Switch to student view</button>
-    <div class="teacher-view-bar" role="status">Teacher view</div>
+    <div class="view-row"><div class="teacher-view-bar" role="status">Teacher view</div><button class="quiet-btn view-switch-bottom to-student-top" type="button">Switch to student view</button></div>
     <div class="teacher-top">
       <button class="back-btn" id="tYouTubeBack" type="button" aria-label="Back — Your lessons" title="Back — Your lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
     </div>
@@ -391,8 +386,7 @@
   </section>
   <!-- 10 · Full song: upload/record once, split into lines -->
   <section class="screen hidden" id="tFullScreen">
-    <button class="quiet-btn view-switch-bottom to-student-top" type="button">Switch to student view</button>
-    <div class="teacher-view-bar" role="status">Teacher view</div>
+    <div class="view-row"><div class="teacher-view-bar" role="status">Teacher view</div><button class="quiet-btn view-switch-bottom to-student-top" type="button">Switch to student view</button></div>
     <div class="teacher-top">
       <button class="back-btn" id="tFullBack" type="button" aria-label="Back — Your lessons" title="Back — Your lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
     </div>
@@ -448,31 +442,31 @@
   <span id="undoToastText">Deleted</span>
   <button type="button" id="undoToastBtn">Undo</button>
 </div>
-<script src="config.js?v=38"></script>
-<script src="js/teacher/config.js?v=38"></script>
-<script src="assets/mirabai.js?v=38"></script>
-<script src="assets/bundled-lesson.js?v=38"></script>
-<script src="js/shared/helpers.js?v=38"></script>
-<script src="js/shared/youtube.js?v=38"></script>
-<script src="js/shared/full-song.js?v=38"></script>
-<script src="js/teacher-practice/state.js?v=38"></script>
-<script src="js/teacher-practice/lessons-drive.js?v=38"></script>
-<script src="js/teacher-practice/waveform-controls.js?v=38"></script>
-<script src="js/teacher-practice/lesson-lines.js?v=38"></script>
-<script src="js/teacher-practice/playback.js?v=38"></script>
-<script src="js/teacher-practice/navigation-settings.js?v=38"></script>
-<script src="js/teacher/state.js?v=38"></script>
-<script src="js/teacher/local-store.js?v=38"></script>
-<script src="js/teacher/view-switch.js?v=38"></script>
-<script src="js/teacher/test-mode.js?v=38"></script>
-<script src="js/teacher/sign-in-drive.js?v=38"></script>
-<script src="js/teacher/lessons.js?v=38"></script>
-<script src="js/teacher/lesson-edit.js?v=38"></script>
-<script src="js/teacher/record.js?v=38"></script>
-<script src="js/teacher/record-trim-playback.js?v=38"></script>
-<script src="js/teacher/save-upload.js?v=38"></script>
-<script src="js/teacher-practice/youtube-playback.js?v=38"></script>
-<script src="js/teacher/youtube-lesson.js?v=38"></script>
-<script src="js/teacher/full-song.js?v=38"></script>
+<script src="config.js?v=39"></script>
+<script src="js/teacher/config.js?v=39"></script>
+<script src="assets/mirabai.js?v=39"></script>
+<script src="assets/bundled-lesson.js?v=39"></script>
+<script src="js/shared/helpers.js?v=39"></script>
+<script src="js/shared/youtube.js?v=39"></script>
+<script src="js/shared/full-song.js?v=39"></script>
+<script src="js/teacher-practice/state.js?v=39"></script>
+<script src="js/teacher-practice/lessons-drive.js?v=39"></script>
+<script src="js/teacher-practice/waveform-controls.js?v=39"></script>
+<script src="js/teacher-practice/lesson-lines.js?v=39"></script>
+<script src="js/teacher-practice/playback.js?v=39"></script>
+<script src="js/teacher-practice/navigation-settings.js?v=39"></script>
+<script src="js/teacher/state.js?v=39"></script>
+<script src="js/teacher/local-store.js?v=39"></script>
+<script src="js/teacher/view-switch.js?v=39"></script>
+<script src="js/teacher/test-mode.js?v=39"></script>
+<script src="js/teacher/sign-in-drive.js?v=39"></script>
+<script src="js/teacher/lessons.js?v=39"></script>
+<script src="js/teacher/lesson-edit.js?v=39"></script>
+<script src="js/teacher/record.js?v=39"></script>
+<script src="js/teacher/record-trim-playback.js?v=39"></script>
+<script src="js/teacher/save-upload.js?v=39"></script>
+<script src="js/teacher-practice/youtube-playback.js?v=39"></script>
+<script src="js/teacher/youtube-lesson.js?v=39"></script>
+<script src="js/teacher/full-song.js?v=39"></script>
 </body>
 </html>
