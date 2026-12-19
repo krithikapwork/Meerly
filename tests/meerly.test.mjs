@@ -382,7 +382,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v7/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v8/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -477,20 +477,20 @@ test("teacher: tiny saved/pushed icons per lesson/line with legend", () => {
   assert.doesNotMatch(read("index.html"), /state-legend|tDriveStatus/, "student page clean");
 });
 
-test("student lessons always latest, cache only offline fallback", () => {
+test("student lessons always latest, no cached list fallback", () => {
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     const t = read(rel);
     assert.match(t, /fetch\(u,\{cache:"no-store"\}\)/, rel + " Drive fetch no-store");
     assert.match(t, /M\.refreshLessons=function/, rel);
     assert.match(t, /if\(link&&M\.CFG\.DRIVE_API_KEY&&M\.folderId\(link\)\)\{M\.connect\(link\);return\}/, rel);
-    assert.match(t, /if\(!navigator\.onLine\)\{M\.offline=true;M\.renderLessons\(\)\}/, rel + " offline fallback");
+    assert.match(t, /if\(!navigator\.onLine\)\{M\.offline=true;M\.lessons=\[M\.DEFAULT_LESSON\];M\.renderLessons\(\)\}/, rel + " offline: built-in only, no cached list");
   }
   assert.match(read("js/student/controls-settings.js"), /M\.refreshLessons\(\)/, "student home refetches");
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v7/);
+  assert.match(sw, /meerly-v8/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -564,4 +564,55 @@ test("view switches at bottom as actions; teacher info at top; drive/legend/stor
   const tcss2 = read("css/teacher.css");
   assert.match(tcss2, /\.state-legend\{font-size:9\.5px[^}]*opacity:\.72/);
   assert.match(tcss2, /#tRecordScreen \.state-legend\{margin-top:auto/);
+});
+
+test("student view shows only Drive + built-in, never phone-saved", () => {
+  // Behavioural: run the guard from both student surfaces.
+  for (const [rel, ns] of [
+    ["js/student/lessons-drive.js", "MeerlyStudent"],
+    ["js/teacher-practice/lessons-drive.js", "MeerlyTeacherPractice"],
+  ]) {
+    const sandbox = { window: { [ns]: { CFG: {} } }, console };
+    vm.runInNewContext(read(rel), sandbox);
+    const guard = sandbox.window[ns].studentLessons;
+    assert.equal(typeof guard, "function", `${rel}: studentLessons guard missing`);
+    const out = guard([
+      { name: "Hare Rama", lines: [
+        { bundled: true, src: "line-1.mp3" },
+        { bundled: true, src: "line-2.mp3" },
+        { src: "blob:phone-line-3" }, // recorded on phone, not in Drive
+      ]},
+      { name: "Drive Lesson", lines: [{ id: "drive1", src: "https://drive/1" }] },
+      { name: "Phone Only", lines: [{ src: "blob:phone" }] },
+      { name: "Empty", lines: [] },
+    ]);
+    assert.deepEqual(out.map((l) => l.name), ["Hare Rama", "Drive Lesson"],
+      `${rel}: phone-only lesson must not reach student view`);
+    assert.equal(out[0].lines.length, 2,
+      `${rel}: phone line added to built-in lesson must be dropped`);
+    assert.ok(out.every((l) => l.lines.every((x) => x.bundled || x.id)),
+      `${rel}: every student line is built-in or Drive`);
+    // guard applied on connect and on every render (switch/offline paths)
+    const text = read(rel);
+    assert.match(text, /M\.lessons=M\.studentLessons\(\[M\.DEFAULT_LESSON\]/);
+    assert.match(text, /renderLessons=function renderLessons\(\)\{\s*M\.lessons=M\.studentLessons\(M\.lessons\)/);
+    // switch/refresh with no latest Drive fetch: built-in only, no cached list
+    assert.match(text, /M\.lessons=\[M\.DEFAULT_LESSON\];M\.offline=false;M\.renderLessons\(\)/);
+    assert.match(text, /M\.offline=true;M\.lessons=\[M\.DEFAULT_LESSON\];M\.renderLessons\(\)/);
+  }
+  // Teacher lesson copy never enters the student lessons list.
+  const nav = read("js/teacher-practice/navigation-settings.js");
+  assert.doesNotMatch(nav, /M\.lessons\.push|M\.lessons\[i\]\.lines=copy/,
+    "teacher copy must not be written into student lessons");
+  assert.match(nav, /M\.openLesson\(-1,true,\{name:name,lines:copy,fromTeacher:true\}\)/);
+  assert.match(read("js/teacher-practice/lesson-lines.js"),
+    /M\.current=lesson\|\|M\.lessons\[i\]/);
+  // Only Drive audio is cached for offline; phone audio never is.
+  for (const rel of ["js/student/lesson-lines.js", "js/teacher-practice/lesson-lines.js"])
+    assert.match(read(rel), /if\(line\.bundled\|\|!line\.id\|\|!\("caches" in window\)\)return;/,
+      `${rel}: cache only Drive lines`);
+  // Teacher view still sees phone-saved lessons/lines.
+  assert.match(read("js/teacher/lessons.js"), /M\.tLessons\.forEach/);
+  assert.match(read("js/teacher/state.js"), /return"phone"/);
+  assert.match(read("js/teacher/local-store.js"), /indexedDB\.open\("meerly-teacher"/);
 });

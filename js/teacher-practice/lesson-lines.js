@@ -1,13 +1,13 @@
 /* Teacher page: lesson rows incl. record/edit/delete/reorder controls, media load + cache. */
 (function(M){
-M.openLesson=function openLesson(i,asTeacher){
+M.openLesson=function openLesson(i,asTeacher,lesson){
   M.teacherMode=!!asTeacher;
   M.$("teacherExtras").classList.toggle("hidden",!M.teacherMode);
   M.$("teacherViewBar").classList.toggle("hidden",!M.teacherMode);
   if(M.current)M.current.lines.forEach(function(l){
     if(l.media)try{l.media.pause()}catch(e){}});
   M.$("audioBox").innerHTML="";M.$("videoBox").innerHTML="";
-  M.current=M.lessons[i];M.$("lessonTitle").textContent=M.current.name;M.show("practiceScreen");
+  M.current=lesson||M.lessons[i];M.$("lessonTitle").textContent=M.current.name;M.show("practiceScreen");
   var backLabel=M.teacherMode?"Back — Your lessons":"Back — Lessons";
   M.$("practiceBack").setAttribute("aria-label",backLabel);
   M.$("practiceBack").title=backLabel;
@@ -240,7 +240,7 @@ M.loadLine=function loadLine(line,idx){
         '<button type="button" class="di-delete">Delete</button>'+
         '<button type="button" class="di-cancel">Cancel</button></span>':'');
     line.el.querySelector(".line-retry-btn").onclick=function(){
-      M.stop();M.openLesson(M.lessons.indexOf(M.current),M.teacherMode)};
+      M.stop();M.openLesson(M.lessons.indexOf(M.current),M.teacherMode,M.current)};
     if(M.teacherMode&&!line.bundled){
       var confirm=line.el.querySelector(".delete-inline");
       line.el.querySelector(".trash-btn").onclick=function(e){
@@ -259,7 +259,7 @@ M.loadLine=function loadLine(line,idx){
   });
 }
 M.cacheAudio=async function cacheAudio(line){
-  try{if(line.bundled||!("caches" in window))return;
+  try{if(line.bundled||!line.id||!("caches" in window))return;
     var c=await caches.open("meerly-audio"),keys=await c.keys(),cap=M.CFG.CACHE_CAP_MB||200;
     while(keys.length>cap/2){await c.delete(keys[0]);keys=await c.keys()}
     if(!(await c.match(line.src)))await c.add(line.src);
