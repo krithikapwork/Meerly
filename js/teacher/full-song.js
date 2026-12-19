@@ -347,19 +347,12 @@
           fsStart: l.fsStart, fsEnd: l.fsEnd, dur: l.fsEnd - l.fsStart,
           size: 0, mimeType: lesson.fullMime || "audio/mp4",
           id: lesson.fullId || null, src: lesson.fullSrc || null,
-          fsDrive: !!lesson.fullId && !lesson.fullDirty };
+          fsDrive: false, unsynced: true };
       });
-      var driveFailed = false;
-      if (M.token) {
-        try { await M.saveFullToDrive(lesson) }
-        catch (e) { driveFailed = true; }
-      }
+      /* local only, even signed in; Push to Drive syncs original+markers */
+      if (M.markUnsynced) M.markUnsynced(lesson);
       await M.saveLocal();
       saving = false; paint();
-      if (driveFailed) {
-        msg("Saved on this phone. Drive didn't save — tap Save lesson again.");
-        return;
-      }
       M.stopFullEditor();
       M.openTeacherLesson(M.tLessons.indexOf(lesson));
     } catch (e) {

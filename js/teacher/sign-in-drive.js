@@ -77,8 +77,20 @@ M.loadDriveLessons=async function loadDriveLessons(){
   }
   if(!loaded.some(function(l){return l.name.toLowerCase()===window.MEERLY_BUNDLED.name.toLowerCase()}))
     loaded.unshift(M.bundledLesson());
-  var localOnly=M.tLessons.filter(function(l){return !l.id&&!l.bundled&&!loaded.some(function(d){return d.name.toLowerCase()===l.name.toLowerCase()})});
-  M.tLessons=loaded.concat(localOnly);M.picked=0;M.saveLocal();
+  /* local-first: unsynced local lessons win over the Drive copy,
+     and locally deleted lessons stay deleted until Push */
+  var tomb=M.pendingLessonDeletes?M.pendingLessonDeletes():[];
+  loaded=loaded.filter(function(d){
+    return !tomb.some(function(p){return p.id===d.id})});
+  var localKeep=M.tLessons.filter(function(l){
+    return !l.bundled&&(l.unsynced||(l.pendingDeletes&&l.pendingDeletes.length)||
+      (!l.id&&!loaded.some(function(d){
+        return d.name.toLowerCase()===l.name.toLowerCase()})))});
+  loaded=loaded.filter(function(d){
+    return !localKeep.some(function(l){
+      return (l.id&&l.id===d.id)||
+        l.name.toLowerCase()===d.name.toLowerCase()})});
+  M.tLessons=loaded.concat(localKeep);M.picked=0;M.saveLocal();
 }
 M.signingIn=false;
 M.paintSignin=function paintSignin(){M.$("googleSigninBtn").disabled=M.signingIn}

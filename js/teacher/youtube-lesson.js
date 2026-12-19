@@ -222,17 +222,11 @@
     try {
       lesson.type = "youtube";
       lesson.lines.forEach(function (x, i) { x.num = i + 1 });
-      var driveFailed = false;
-      if (M.token) {
-        try { await M.saveYouTubeToDrive(lesson) }
-        catch (e) { driveFailed = true; }
-      }
+      /* local only, even signed in; Push to Drive syncs markers */
+      lesson.lines.forEach(function (x) { x.ytDrive = false; x.unsynced = true });
+      if (M.markUnsynced) M.markUnsynced(lesson);
       await M.saveLocal();
       saving = false; paint();
-      if (driveFailed) {
-        msg("Saved on this phone. Drive didn't save — tap Save lesson again.");
-        return;
-      }
       M.stopYouTubeEditor();
       M.openTeacherLesson(M.tLessons.indexOf(lesson));
     } catch (e) {

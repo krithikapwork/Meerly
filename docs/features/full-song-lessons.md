@@ -37,8 +37,8 @@ it into practice lines.
   practice page (status icons per line); **Edit lines** / pencil
   reopens the split editor from the original audio for re-splitting.
   Delete line/lesson and reorder work as for other types; markers
-  are rewritten on save. **Save to Drive** anytime for phone-only
-  full-song lessons. Test mode previews phone-only full-song
+  are rewritten on **Push to Drive**; Save lesson is local only
+  (orange ●), even signed in. Test mode previews phone-only full-song
   lessons in student view. Student view (real) shows only Drive +
   built-in; the student bundle has no editor/record code.
 

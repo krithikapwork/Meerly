@@ -31,13 +31,14 @@ function serialize(){
           fullExt:l.fullExt||null,fullMime:l.fullMime||null,
           fullSize:l.fullSize||0,fullDur:l.fullDur||0,
           fullDirty:!!l.fullDirty,linesFileId:l.linesFileId||null,
+          unsynced:!!l.unsynced,pendingDeletes:l.pendingDeletes||[],
           fullBlob:(!l.fullId||l.fullDirty)&&l.fullBlob?l.fullBlob:null,
       lines:l.lines.map(function(x){
         return{caption:x.caption||"",size:x.size||0,dur:x.dur||0,
           name:x.name||"",mimeType:x.mimeType||"",id:x.id||null,
           num:x.num||0,bundled:!!x.bundled,ytStart:x.ytStart||0,ytEnd:x.ytEnd||0,
           ytDrive:!!x.ytDrive,fsStart:x.fsStart,fsEnd:x.fsEnd,
-          fsDrive:!!x.fsDrive,
+          fsDrive:!!x.fsDrive,unsynced:!!x.unsynced,
           src:x.bundled?x.src:null,
           blob:(!x.id&&x.blob)?x.blob:null};
       })};
@@ -67,6 +68,7 @@ M.loadLocal=function loadLocal(){
           fullExt:l.fullExt||null,fullMime:l.fullMime||null,
           fullSize:l.fullSize||0,fullDur:l.fullDur||0,
           fullDirty:!!l.fullDirty,linesFileId:l.linesFileId||null,
+          unsynced:!!l.unsynced,pendingDeletes:l.pendingDeletes||[],
           fullBlob:l.fullBlob||null,
           lines:(l.lines||[]).map(function(x){
             var line={caption:x.caption||"",size:x.size||0,dur:x.dur||0,
@@ -74,6 +76,7 @@ M.loadLocal=function loadLocal(){
               num:x.num||0,bundled:!!x.bundled,src:x.src||null,
               ytStart:x.ytStart||0,ytEnd:x.ytEnd||0,ytDrive:!!x.ytDrive,
               fsStart:x.fsStart,fsEnd:x.fsEnd,fsDrive:!!x.fsDrive,
+              unsynced:!!x.unsynced,
               blob:x.blob||null};
             if(line.blob)line.src=URL.createObjectURL(line.blob);
             return line;
@@ -107,5 +110,12 @@ M.loadLocal=function loadLocal(){
     });
   return M.localReady;
 };
+/* Whole lessons deleted locally while synced to Drive: remember
+   the folder id so Push to Drive can delete it there too, and a
+   Drive reload never resurrects it meanwhile. */
+M.pendingLessonDeletes=function pendingLessonDeletes(){
+  try{return JSON.parse(localStorage.getItem("meerlyPendingLessonDeletes")||"[]")}catch(e){return[]}};
+M.setPendingLessonDeletes=function setPendingLessonDeletes(list){
+  try{localStorage.setItem("meerlyPendingLessonDeletes",JSON.stringify(list||[]))}catch(e){}};
 M.loadLocal();
 })(window.MeerlyTeacher);
