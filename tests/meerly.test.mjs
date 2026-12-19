@@ -264,3 +264,32 @@ test("home-screen install: distinct names, manifests and icons", () => {
     for (const icon of m.icons) assert.ok(exists(icon.src), `missing ${icon.src}`);
   }
 });
+
+test("Mirabai medallion + Meerly + tagline always on home screens", () => {
+  const section = (html, id) => {
+    const start = html.indexOf(`id="${id}"`);
+    assert.ok(start >= 0, `missing #${id}`);
+    const next = html.indexOf("<section", start + 1);
+    return html.slice(start, next < 0 ? undefined : next);
+  };
+  for (const [file, ids] of [
+    ["index.html", ["lessonsScreen"]],
+    [TEACHER_HTML, ["lessonsScreen", "tLessonsScreen"]],
+  ]) {
+    const html = read(file);
+    for (const id of ids) {
+      const home = section(html, id);
+      assert.match(home, /home-medallion/, `${file} #${id}: medallion`);
+      assert.match(home, /class="mirabai-img"/, `${file} #${id}: Mirabai img`);
+      assert.match(home, />Meerly</, `${file} #${id}: Meerly`);
+      assert.match(
+        home,
+        /More than just practice/,
+        `${file} #${id}: tagline`
+      );
+    }
+  }
+  // The medallion image is wired from the real repo file.
+  assert.match(read("assets/mirabai.js"), /assets\/mirabai\.webp/);
+  assert.ok(exists("assets/mirabai.webp"), "assets/mirabai.webp must exist");
+});
