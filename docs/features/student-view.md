@@ -26,7 +26,8 @@ controls — and none of that code is even shipped on this page.
 4. **Playback settings** — "Playback settings", **Speed** slider
    0.25×–2× (default 1×, ends labelled "0.25× slow" / "2× fast"),
    **Play mode**: "Practice along", "Repeat after teacher",
-   "Repeat twice", **Done**. Back returns to the lesson; playback
+   "Repeat twice", **Your turn volume** slider 0-100%
+   (default 0% muted, ends "Muted" / "Same"), **Done**. Back returns to the lesson; playback
    keeps going while settings change.
 5. **Drive folder** (gear) — "Drive folder", the connected
    folder name with a "Connected" pill only after the folder was
@@ -70,14 +71,16 @@ controls — and none of that code is even shipped on this page.
 - Line order and captions come from file names: `001 - caption.wav`
   is Line 1 with caption "caption" shown under the line, read-only.
   Unnumbered media sorts last.
-- Speed and play mode persist across reload
-  (`localStorage.meerlySpeed`, `localStorage.meerlyMode`).
+- Speed, play mode and Your turn volume persist across reload
+  (`localStorage.meerlySpeed`, `localStorage.meerlyMode`,
+  `localStorage.meerlyYourTurnVolume`).
 - Back goes one step back (practice → Lessons, settings → lesson,
   app settings → where you came from). No dead ends.
 
 ## Data
 
-- `localStorage`: `meerlyFolder`, `meerlySpeed`, `meerlyMode` only.
+- `localStorage`: `meerlyFolder`, `meerlySpeed`, `meerlyMode`,
+  `meerlyYourTurnVolume` only.
 - Drive audio is cached for offline practice (see
   [storage and offline](storage-and-offline.md)); phone audio never is.
 
@@ -94,7 +97,7 @@ controls — and none of that code is even shipped on this page.
 - First-load home (Mirabai + Meerly + tagline + Lessons) shows a clear **Connect Drive** button when no folder is connected; it disappears once the folder is read successfully. The gear remains to change folder.
 - A student link with `?folder=<folder-id>` auto-connects on open, no pasting.
 - Exact home sequence: tap Meerly, built-in Hare Rama shows instantly, quiet "Connecting to Drive…" under Lessons while the folder reads in the background, then Drive lessons appear and the progress line disappears. First paint never waits on Drive.
-- Honest status: "Connected" shows only after the folder was actually read. Distinct short home lines + **Retry**: empty folder "This folder is empty"; items but no lessons "No lessons in this folder"; can't read / not shared "Can't read this folder"; network "Couldn't connect to Drive". Retry visibly re-reads: "Connecting to Drive…" is held long enough to see and Retry is disabled while connecting. No instruction paragraph or sharing helper text anywhere in the app. Lessons nested one level deeper (connected folder, then Meerly Lessons, then lesson) and media recognised by extension are collected; an unreadable subfolder counts as failure, not empty.
+- Honest status: "Connected" shows only after the folder was actually read. Distinct short home lines + **Retry**: empty folder "This folder is empty"; items but no lessons "No lessons in this folder"; can't read / not shared "Can't read this folder"; network "Couldn't connect to Drive". Retry visibly re-reads: "Connecting to Drive…" is held long enough to see and Retry is disabled while connecting. No instruction paragraph or sharing helper text anywhere in the app. Lessons nested one level deeper (connected folder, then Meerly Lessons, then lesson) and media recognised by extension are collected; an unreadable subfolder counts as failure, not empty. A YouTube/full-song marker download that fails (timeout/403/429/5xx) is retried once; if it still fails and nothing usable was found the state is "Couldn't connect to Drive" / "Can't read this folder" with Retry — never "No lessons in this folder" (Dec 20, 2026 intermittent bug: both real lessons are YouTube lessons, so swallowed marker failures read as an empty folder). If some lessons load and another marker fails, the loaded lessons show with "Some lessons couldn't load" + Retry. Only a marker that downloads but does not parse, with no other media, is genuinely no-lessons. Cached folder state (empty/no-lessons/error) is never restored as current truth on reopen — only the folder name is; the fresh background read decides. Disconnecting during a connect cancels that read, so it cannot reconnect behind her back.
 - The teacher must share **Meerly Lessons** in Drive as Anyone with the link → Viewer; students get only that folder link, never the whole Drive.
 
 - The Drive folder card shows the real connected folder name (never a hardcoded label) and a detail line: lessons found count, or the empty / no-lessons / can't-read state. **Disconnect** sits inline in that connected row, not as a separate button.

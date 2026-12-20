@@ -17,6 +17,24 @@ M.driveMeta=function driveMeta(id){
     "?fields=id,name,mimeType&supportsAllDrives=true&key="+M.CFG.DRIVE_API_KEY,
     {cache:"no-store"},10000).then(function(r){
       if(!r.ok){var e=new Error("folder");e.status=r.status;throw e}return r.json()})}
+/* Marker files (YouTube / full-song lines) are tiny, but their
+   download can fail transiently (timeout, 429/5xx, quota 403).
+   Retry once, and let the caller tell a failed download apart
+   from a genuinely empty/malformed marker: a failed download
+   must never read as "No lessons in this folder". */
+M.markerText=async function markerText(id){
+  var last=null;
+  for(var a=0;a<2;a++){
+    try{
+      var r=await window.MeerlyFetchTimeout(
+        "https://www.googleapis.com/drive/v3/files/"+id+
+        "?alt=media&key="+M.CFG.DRIVE_API_KEY,{cache:"no-store"},10000);
+      if(r.ok)return await r.text();
+      var e=new Error("marker");e.status=r.status;last=e;
+      if(r.status===400||r.status===401||r.status===404)break;
+    }catch(e){last=e}
+  }
+  throw last||new Error("marker")};
 M.parseLine=function parseLine(f){var m=String(f.name||"").match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
   return Object.assign({},f,{num:m?+m[1]:999,
     caption:m&&m[2]?m[2]:String(f.name||"").replace(/\.[^.]+$/,""),
@@ -29,17 +47,15 @@ M.isYouTubeFile=function isYouTubeFile(f){return /\.txt$/i.test(f.name||"")&&!/^
    markers only, lines play from the embedded player. Its lines
    carry the Drive file id, so the student guard keeps them;
    a phone-only YouTube lesson has no id and is dropped. */
-M.lessonFromFiles=async function lessonFromFiles(name,files){
+M.lessonFromFiles=async function lessonFromFiles(name,files,state){
+  var markerFailed=null;
   files=(Array.isArray(files)?files:[]).filter(function(f){return f&&f.id&&f.name});
   var FS=window.MeerlyFullSong||{isFullFile:function(){return false},isLinesFile:function(){return false}};
   var fullFile=files.filter(function(f){return FS.isFullFile(f)})[0],
       linesFile=files.filter(function(f){return FS.isLinesFile(f)})[0];
   if(fullFile&&linesFile){
     try{
-      var rf=await window.MeerlyFetchTimeout("https://www.googleapis.com/drive/v3/files/"+linesFile.id+
-        "?alt=media&key="+M.CFG.DRIVE_API_KEY,{cache:"no-store"},10000);
-      if(rf.ok){
-        var parsedFull=FS.parseMarkers(await rf.text());
+        var parsedFull=FS.parseMarkers(await M.markerText(linesFile.id));
         if(parsedFull){
           var src="https://www.googleapis.com/drive/v3/files/"+fullFile.id+
             "?alt=media&key="+M.CFG.DRIVE_API_KEY;
@@ -53,27 +69,31 @@ M.lessonFromFiles=async function lessonFromFiles(name,files){
                 fsEnd:x.fsEnd,dur:x.dur,id:fullFile.id,src:src,
                 mimeType:fullFile.mimeType,size:0,fsDrive:true}})};
         }
-      }
-    }catch(e){}
+    }catch(e){markerFailed=e}
     /* markers unreadable/malformed: use whatever media is here */
   }
   var yts=window.MeerlyYouTube?window.MeerlyYouTube.markerCandidates(files,name):[];
   for(var yi=0;yi<yts.length;yi++){
     var yt=yts[yi];
     try{
-      var r=await window.MeerlyFetchTimeout("https://www.googleapis.com/drive/v3/files/"+yt.id+
-        "?alt=media&key="+M.CFG.DRIVE_API_KEY,{cache:"no-store"},10000);
-      if(r.ok){
-        var parsed=window.MeerlyYouTube.parseMarkers(await r.text());
+        var parsed=window.MeerlyYouTube.parseMarkers(
+          await M.markerText(yt.id));
         if(parsed)return{name:name,type:"youtube",youtubeId:parsed.youtubeId,
           lines:parsed.lines.map(function(l,i){
             return Object.assign({},l,{num:i+1,id:yt.id})})};
-      }
-    }catch(e){}
+    }catch(e){markerFailed=e}
     /* try the next .txt; unreadable markers fall back to media */
   }
-  return{name:name,lines:files.filter(function(f){
+  var media={name:name,lines:files.filter(function(f){
     return M.isMedia(f)&&!FS.isFullFile(f)}).map(M.parseLine).sort(M.byNum)};
+  /* Nothing usable AND a marker download failed: that is a
+     load failure (Retry), not an empty folder. A marker that
+     downloaded but did not parse stays tolerant/no-lessons. */
+  if(!media.lines.length&&markerFailed&&state){
+    state.failed=true;
+    if(markerFailed.status&&!state.failedStatus)
+      state.failedStatus=markerFailed.status;}
+  return media;
 }
 /* Student view shows ONLY built-in lines and Drive lines (they
    carry a Drive id). Anything saved only on this phone is dropped
@@ -91,7 +111,7 @@ M.studentLessons=function studentLessons(lessons){
    cannot be read is unreadable, not empty. */
 M.collectLessons=async function collectLessons(files,depth,state){
   var found=[],lesson={lines:[]};
-  try{lesson=await M.lessonFromFiles("Lessons",files)}catch(e){state.failed=true}
+  try{lesson=await M.lessonFromFiles("Lessons",files,state)}catch(e){state.failed=true;if(e&&e.status&&!state.failedStatus)state.failedStatus=e.status}
   if(lesson.lines.length)found.push(lesson);
   if(depth>=2)return found;
   var folders=(Array.isArray(files)?files:[]).filter(function(f){return f&&f.id&&/folder/.test(f.mimeType||"")});
@@ -101,15 +121,18 @@ M.collectLessons=async function collectLessons(files,depth,state){
           got=await M.collectLessons(sub,depth+1,state);
       got.forEach(function(l){
         if(l.name==="Lessons")l.name=folders[i].name;found.push(l)});
-    }catch(e){state.failed=true}
+    }catch(e){state.failed=true;if(e&&e.status&&!state.failedStatus)state.failedStatus=e.status}
   }
   return found;
 };
 M.driveConnected=false;M.driveMsg="";M.driveState="";
 M.driveFolderName="";M.driveLessonCount=null;
+/* Only the folder name is restored from cache. A cached
+   empty/no-lessons/error state is stale the moment the app
+   reopens and must not paint as current truth before the
+   fresh background read finishes. */
 try{var _fi=JSON.parse(localStorage.meerlyFolderInfo||"null");
-  if(_fi){M.driveFolderName=_fi.name||"";M.driveLessonCount=_fi.count;
-    M.driveState=_fi.state||""}}catch(e){}
+  if(_fi)M.driveFolderName=_fi.name||""}catch(e){}
 M.folderDetailText=function folderDetailText(){
   if(M.connecting)return"Connecting to Drive\u2026";
   if(M.driveState==="empty")return"This folder is empty";
@@ -161,6 +184,7 @@ M.connect=async function connect(link,origin){
     M.driveMsg="Can't read this folder";
     if(!M.lessons.length)M.lessons=[M.DEFAULT_LESSON];
     M.renderLessons();return}
+  var gen=(M._connectGen=(M._connectGen||0)+1);
   M.connecting=true;M.driveMsg="";
   if(M.paintConnect)M.paintConnect();
   if(M.$("connectBtn"))M.$("connectBtn").textContent="Connecting…";
@@ -176,17 +200,21 @@ M.connect=async function connect(link,origin){
           if(e&&e.status)throw e;return null}),
         top=await M.driveList(fid),state={failed:false},
         found=await M.collectLessons(top,0,state);
+    if(gen!==M._connectGen)return; /* disconnected meanwhile */
     if(meta&&meta.name)M.driveFolderName=meta.name;
     if(!found.length&&state.failed){
-      var fe=new Error("folder");fe.status=403;throw fe}
+      var fe=new Error("folder");
+      if(state.failedStatus)fe.status=state.failedStatus;throw fe}
     try{localStorage.meerlyFolder=link}catch(e){}
     M.driveConnected=true;M.driveLessonCount=found.length;
     M.driveState=found.length?"connected":(top.length?"no-lessons":"empty");
     M.lessons=M.studentLessons([M.DEFAULT_LESSON].concat(found));
-    M.driveMsg=found.length?"":(top.length?
+    M.driveMsg=found.length?(state.failed?
+      "Some lessons couldn't load":""):(top.length?
       "No lessons in this folder":"This folder is empty");
     M.offline=false;
   }catch(e){
+    if(gen!==M._connectGen)return;
     M.driveConnected=false;M.driveLessonCount=null;
     if(e&&e.status){M.driveState="unreadable";
       M.driveMsg="Can't read this folder";M.offline=false}
@@ -198,6 +226,7 @@ M.connect=async function connect(link,origin){
        so Retry never looks like a dead tap */
     var wait=(M.minConnectMs==null?650:M.minConnectMs)-(Date.now()-startedAt);
     if(wait>0)await new Promise(function(r){setTimeout(r,wait)});
+    if(gen!==M._connectGen)return;
     try{localStorage.meerlyFolderInfo=JSON.stringify(
       {name:M.driveFolderName,count:M.driveLessonCount,
        state:M.driveState})}catch(e){}
@@ -210,6 +239,7 @@ M.connect=async function connect(link,origin){
   }
   /* lessons replace the progress line; don't yank a screen
      the user moved to while Drive was loading */
+  if(gen!==M._connectGen)return;
   if(M.homeVisible()||explicit)M.renderLessons();else M.paintDriveHome();
 }
 /* Entry to student home: paint what we have instantly, then

@@ -67,7 +67,12 @@ M.clearPlaying=function clearPlaying(){
     if(cap){cap.classList.remove("cap-live");cap.style.transform=""}
   });
 }
+M.restoreYourTurnVolume=function restoreYourTurnVolume(){
+  if(M._yourTurnMedia){
+    try{M._yourTurnMedia.muted=false;M._yourTurnMedia.volume=1}catch(e){}
+    M._yourTurnMedia=null}};
 M.stop=function stop(){
+  M.restoreYourTurnVolume();
   M.seg++;M.playing=false;M.cur=-1;M.curMedia=null;M.resumeIdx=null;M.pendingGestureIdx=null;
   clearTimeout(M.timer);cancelAnimationFrame(M.raf);
   if(M.current)M.current.lines.forEach(function(l){
@@ -116,6 +121,7 @@ M.startFromLine=function startFromLine(idx,fromTimer){
 M.mode=function mode(){var m=document.querySelector('#modeList .mode[aria-checked="true"]');
   return m?m.dataset.mode:"along"}
 M.skipCurrent=function skipCurrent(){
+  M.restoreYourTurnVolume();
   M.seg++;clearTimeout(M.timer);cancelAnimationFrame(M.raf);
   if(M.curMedia)M.curMedia.pause();
   M.advance();
@@ -354,7 +360,32 @@ M.finish=function finish(line,len,speed,mySeg){
   line.el.classList.remove("playing-now");
   line.el.classList.add("waiting");
   line.badge.textContent="Your turn";
+  /* Your-turn volume: 0% (default) is the silent pause as
+     before; above 0 the same portion replays quietly while
+     she repeats, once per pause window, then normal volume
+     is restored before the next line. */
+  var ytVol=window.MeerlyYourTurnVolume?window.MeerlyYourTurnVolume():0;
+  if(ytVol>0){
+    var m=M.mediaFor(line),FS=window.MeerlyFullSong;
+    var startT=FS&&FS.isSegment(line)?FS.segStart(line)
+      :(line.start||0)*(m.duration||line.dur||0);
+    var replays=pauses;
+    M._yourTurnMedia=m;
+    var replay=function(){
+      if(!M.playing||mySeg!==M.seg||replays<=0)return;
+      replays--;
+      try{m.currentTime=startT;m.muted=false;
+        m.volume=ytVol/100;m.playbackRate=speed;
+        var pr=m.play();if(pr&&pr.catch)pr.catch(function(e){m._yourTurnError=e});
+      }catch(e){}
+    };
+    m.onended=function(){
+      if(replays>0)replay();
+      else{try{m.pause()}catch(e){}}};
+    replay();
+  }
   M.timer=setTimeout(function(){
+    M.restoreYourTurnVolume();
     if(M.playing&&mySeg===M.seg)M.advance();
   },pauses*len*1000/speed);
 }

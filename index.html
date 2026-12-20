@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=40">
+<link rel="stylesheet" href="styles.css?v=41">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -162,6 +162,12 @@
         <span class="radio"></span><span class="mode-name">Repeat twice</span>
       </button>
     </div>
+    <div class="speed-head">
+      <div class="settings-label" style="margin-bottom:0">Your turn volume</div>
+      <div class="speed-value"><span id="yourTurnVolumeValue">0</span><small>%</small></div>
+    </div>
+    <input type="range" id="yourTurnVolume" min="0" max="100" step="5" value="0" aria-label="Your turn volume">
+    <div class="speed-ends"><span>Muted</span><span>Same</span></div>
     <button class="done-btn" id="settingsDone" type="button">Done</button>
   </section>
 
@@ -195,19 +201,19 @@
 </div>
 
 </div><p class="build-stamp" data-build-stamp></p></div></main>
-<script src="config.js?v=40"></script>
-<script src="assets/mirabai.js?v=40"></script>
-<script src="assets/bundled-lesson.js?v=40"></script>
-<script src="js/shared/helpers.js?v=40"></script>
-<script src="js/shared/youtube.js?v=40"></script>
-<script src="js/shared/full-song.js?v=40"></script>
-<script src="js/student/state.js?v=40"></script>
-<script src="js/student/lessons-drive.js?v=40"></script>
-<script src="js/student/waveform-controls.js?v=40"></script>
-<script src="js/student/lesson-lines.js?v=40"></script>
-<script src="js/student/playback.js?v=40"></script>
-<script src="js/student/controls-settings.js?v=40"></script>
-<script src="js/student/connect-settings.js?v=40"></script>
-<script src="js/student/youtube-playback.js?v=40"></script>
+<script src="config.js?v=41"></script>
+<script src="assets/mirabai.js?v=41"></script>
+<script src="assets/bundled-lesson.js?v=41"></script>
+<script src="js/shared/helpers.js?v=41"></script>
+<script src="js/shared/youtube.js?v=41"></script>
+<script src="js/shared/full-song.js?v=41"></script>
+<script src="js/student/state.js?v=41"></script>
+<script src="js/student/lessons-drive.js?v=41"></script>
+<script src="js/student/waveform-controls.js?v=41"></script>
+<script src="js/student/lesson-lines.js?v=41"></script>
+<script src="js/student/playback.js?v=41"></script>
+<script src="js/student/controls-settings.js?v=41"></script>
+<script src="js/student/connect-settings.js?v=41"></script>
+<script src="js/student/youtube-playback.js?v=41"></script>
 </body>
 </html>

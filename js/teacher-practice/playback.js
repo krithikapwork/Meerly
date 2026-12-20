@@ -23,7 +23,12 @@ M.clearPlaying=function clearPlaying(){
     if(cap){cap.classList.remove("cap-live");cap.style.transform=""}
   });
 }
+M.restoreYourTurnVolume=function restoreYourTurnVolume(){
+  if(M._yourTurnMedia){
+    try{M._yourTurnMedia.muted=false;M._yourTurnMedia.volume=1}catch(e){}
+    M._yourTurnMedia=null}};
 M.stop=function stop(keepResume){
+  M.restoreYourTurnVolume();
   if(keepResume!==true)M.resumeLine=null;
   M.playing=false;M.nowLine=null;M.playGen++;M.segActive=false;M.segStarted=false;
   clearTimeout(M.timer);cancelAnimationFrame(M.raf);clearInterval(M.tickInt);
@@ -49,6 +54,7 @@ M.nextSelected=function nextSelected(line){
   return sel[0];
 }
 M.skipLine=function skipLine(){
+  M.restoreYourTurnVolume();
   clearTimeout(M.timer);cancelAnimationFrame(M.raf);clearInterval(M.tickInt);
   M.pauseAllMedia(null);
   var nxt=M.nowLine?M.nextSelected(M.nowLine):null;
@@ -319,8 +325,24 @@ M.finish=function finish(line,len,again){
       if(p<1)M.raf=requestAnimationFrame(sweep);
     };
     sweep();
+    /* Your-turn volume: 0% (default) is the silent pause as
+       before; above 0 the same portion replays quietly while
+       she repeats. Normal volume restored before the next
+       line / the again round (playLine also sets volume 1). */
+    var ytVol=window.MeerlyYourTurnVolume?window.MeerlyYourTurnVolume():0;
+    if(ytVol>0){
+      var m=M.mediaFor(line),FS=window.MeerlyFullSong;
+      var startT=FS&&FS.isSegment(line)?FS.segStart(line)
+        :(line.start||0)*(m.duration||line.dur||0);
+      M._yourTurnMedia=m;
+      try{m.currentTime=startT;m.muted=false;
+        m.volume=ytVol/100;m.playbackRate=speed;
+        var pr=m.play();if(pr&&pr.catch)pr.catch(function(e){m._yourTurnError=e});
+      }catch(e){}
+    }
     if(!(md==="twice"&&!again))M.prepareLine(M.nextSelected(line));
     M.timer=setTimeout(function(){
+      M.restoreYourTurnVolume();
       if(!M.playing||gen!==M.playGen)return;
       if(md==="twice"&&!again){M.playLine(line,true);return}
       var nxt=M.nextSelected(line);

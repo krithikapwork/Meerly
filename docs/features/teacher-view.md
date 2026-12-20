@@ -90,7 +90,7 @@ would — on the same practice page, not a separate preview.
   absolute stacking). The row reserves its strip, so headers,
   gear, back, titles, and Mirabai never sit under it. The
   standalone student page has no label or switch at all.
-- **Build stamp**: tiny "Meerly v40 · Dec 19, 6:24 PM" pinned in
+- **Build stamp**: tiny "Meerly v41 · Dec 20, 9:36 AM" pinned in
   the gold bottom border on every screen (student + teacher),
   visible without scrolling; a strip is reserved above it so
   pinned transport/controls never sit under it. Updated on every
