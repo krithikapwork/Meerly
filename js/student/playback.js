@@ -285,7 +285,7 @@ M.playLine=function playLine(idx,fromTimer){
     cap.classList.add("cap-live");
     capShift=cap.scrollWidth-cap.parentElement.clientWidth;
   }
-  var bars=line.cv.querySelectorAll("i"),head=line.cv.querySelector(".playhead");
+  var bars=line.cv?line.cv.querySelectorAll("i"):[],head=line.cv?line.cv.querySelector(".playhead"):null;
   cancelAnimationFrame(M.raf);
   var tick=function(){
     if(!M.playing||mySeg!==M.seg||endHandled)return;
@@ -306,7 +306,7 @@ M.playLine=function playLine(idx,fromTimer){
         m.muted=false;m.volume=1;tryPlay();
       }else{M.failStop(idx,{reason:"playback stalled"},m);return}}
     if(dur){
-      head.style.left=((seg?FS.segFrac(line,ct):ct/dur)*100)+"%";
+      if(head)head.style.left=((seg?FS.segFrac(line,ct):ct/dur)*100)+"%";
       /* Only the selected portion fills as it plays: bars before
          the trim start (and after its end) never turn yellow,
          even though the playhead is past them. Trim bounds are
@@ -359,7 +359,7 @@ M.finish=function finish(line,len,speed,mySeg){
   if(!pauses||!(len>0)){M.advance();return}
   line.el.classList.remove("playing-now");
   line.el.classList.add("waiting");
-  line.badge.textContent="Your turn";
+  if(line.badge)line.badge.textContent="Your turn";
   /* Your-turn volume: 0% (default) is the silent pause as
      before; above 0 the same portion replays quietly while
      she repeats, once per pause window, then normal volume

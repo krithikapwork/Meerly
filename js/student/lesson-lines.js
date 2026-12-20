@@ -2,16 +2,21 @@
 (function(M){
 M.openLesson=function openLesson(i){
   M.stop();M._openGen=(M._openGen||0)+1;M._srcLoads={};M._loadChain=Promise.resolve();window.MeerlyPlayError.clear(M);
-  M.current=M.lessons[i];M.$("lessonTitle").textContent=M.current.name;M.show("practiceScreen");
+  M.current=M.lessons[i];M.captionMode=window.MeerlyCaptionMode(M.current.name);
+  M.$("lessonTitle").textContent=M.current.name;M.show("practiceScreen");
   var box=M.$("lines");box.innerHTML="";box.classList.remove("has-playing");
   M.current.lines.forEach(function(line,idx){
     Object.assign(line,{sel:true,start:0,end:1,peaks:[],
       dur:line.ytEnd!=null?line.ytEnd-line.ytStart:
         (line.fsEnd!=null?line.fsEnd-line.fsStart:4),
       durKnown:line.ytEnd!=null||line.fsEnd!=null,error:false});
-    var d=document.createElement("div");d.className="line selected";
+    var d=document.createElement("div");d.className="line selected"+(M.captionMode?" caption-line":"");
     d.setAttribute("role","button");d.setAttribute("aria-pressed","true");d.tabIndex=0;
-    d.innerHTML='<span class="row1">'+TICK+
+    d.innerHTML=M.captionMode?
+      '<span class="caption-num">'+(idx+1)+'</span>'+
+      (line.caption?'<span class="caption-text">'+esc(line.caption)+'</span>':'')+
+      '<span class="now-badge" aria-hidden="true">Playing</span>':
+      '<span class="row1">'+TICK+
       '<span class="label-block"><span class="label">Line '+(idx+1)+'</span>'+
       (line.caption?'<span class="transcript"><span class="transcript-text">'+esc(line.caption)+'</span></span>':'')+
       '</span><span class="now-badge" aria-hidden="true">Playing</span>'+
@@ -41,10 +46,10 @@ M.openLesson=function openLesson(i){
     line.mediaEl=mel;
     line.hStart=d.querySelector(".h-start");line.hEnd=d.querySelector(".h-end");
     line.badge=d.querySelector(".now-badge");line.durEl=d.querySelector(".dur");
-    if(isYt||line.fsEnd!=null)line.durEl.textContent=fmtDur(line.dur);
+    if(line.durEl&&(isYt||line.fsEnd!=null))line.durEl.textContent=fmtDur(line.dur);
     box.appendChild(d);M.paintWave(line);
     d.onclick=function(e){
-      if(line.cv.contains(e.target)||line.error)return;
+      if((line.cv&&line.cv.contains(e.target))||line.error)return;
       if(line._suppressUntil&&Date.now()<line._suppressUntil)return;
       M.setSel(line,!line.sel);
     };
@@ -103,13 +108,13 @@ M.openLesson=function openLesson(i){
     var drag=null,downX=0,downPos=0,moved=false;
     function pos(e){var r=line.cv.getBoundingClientRect();
       return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))}
-    line.cv.addEventListener("pointerdown",function(e){
+    if(line.cv)line.cv.addEventListener("pointerdown",function(e){
       if(line.error)return;
       try{line.cv.setPointerCapture(e.pointerId)}catch(err){}
       downX=e.clientX;downPos=pos(e);moved=false;
       drag=e.target===line.hStart?"start":e.target===line.hEnd?"end":"new";
     });
-    line.cv.addEventListener("pointermove",function(e){
+    if(line.cv)line.cv.addEventListener("pointermove",function(e){
       if(!drag)return;
       if(!moved&&Math.abs(e.clientX-downX)<7)return;
       moved=true;
@@ -130,8 +135,8 @@ M.openLesson=function openLesson(i){
       if(line.end-line.start<.03){line.start=0;line.end=1}
       M.paintWave(line);
     }
-    line.cv.addEventListener("pointerup",function(){endDrag(false)});
-    line.cv.addEventListener("pointercancel",function(){endDrag(true)});
+    if(line.cv)line.cv.addEventListener("pointerup",function(){endDrag(false)});
+    if(line.cv)line.cv.addEventListener("pointercancel",function(){endDrag(true)});
     if(!isYt)M.loadLine(line,idx)
   });
   M.updateCount();
@@ -151,22 +156,22 @@ M.loadLine=function loadLine(line,idx){
         return r.p[Math.min(r.p.length-1,
           Math.floor((a+(b-a)*i/BARS)*r.p.length))]});
       line.dur=line.fsEnd-line.fsStart;line.durKnown=true;
-      line.durEl.textContent=fmtDur(line.dur);
-      line.cv.querySelectorAll("i").forEach(function(bar,i){
+      if(line.durEl)line.durEl.textContent=fmtDur(line.dur);
+      if(line.cv)line.cv.querySelectorAll("i").forEach(function(bar,i){
         bar.style.height=Math.max(14,Math.round(line.peaks[i]*100))+"%"});
       return;
     }
     line.peaks=r.p;line.dur=r.dur;line.durKnown=true;
-    line.durEl.textContent=fmtDur(r.dur);
-    line.cv.querySelectorAll("i").forEach(function(bar,i){
+    if(line.durEl)line.durEl.textContent=fmtDur(r.dur);
+    if(line.cv)line.cv.querySelectorAll("i").forEach(function(bar,i){
       bar.style.height=Math.max(14,Math.round(r.p[i]*100))+"%"});
   },function(e){
     /* E3 · this line couldn't load — with the reason, not silent */
     line.error=true;line.sel=false;
-    line.el.className="line line-error";
+    line.el.className="line line-error"+(M.captionMode?" caption-line":"");
     line.el.setAttribute("aria-disabled","true");line.el.tabIndex=-1;
     line.el.innerHTML='<span class="row1"><span class="label-block">'+
-      '<span class="label">Line '+(idx+1)+'</span>'+
+      (M.captionMode?'<span class="caption-num">'+(idx+1)+'</span>':'<span class="label">Line '+(idx+1)+'</span>')+
       '<span class="err-line-msg">This line couldn\'t load ('+
       window.MeerlyPlayError.reason(e,line.mediaEl)+')</span></span>'+
       '<button class="line-retry-btn" type="button">Retry</button></span>';

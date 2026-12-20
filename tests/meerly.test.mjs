@@ -488,7 +488,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v42/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v43/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -598,7 +598,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v42/);
+  assert.match(sw, /meerly-v43/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -613,8 +613,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=42/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=31/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=43/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=32/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -1292,8 +1292,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=31/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v42/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=32/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v43/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -2141,8 +2141,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=42$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=42/, "student css versioned");
+    assert.match(m[1], /\?v=43$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=43/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -2638,7 +2638,7 @@ test("playback failures surface on every path, no silent skip", () => {
       f + " no extra cache download per line");
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
-  assert.match(read("sw.js"), /meerly-v42/);
+  assert.match(read("sw.js"), /meerly-v43/);
 });
 
 test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
@@ -2688,7 +2688,7 @@ test("line delete is immediate with Undo, no inline confirm", () => {
 });
 
 test("build stamp pinned visible every screen, student + teacher", () => {
-  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v42 /,
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v43 /,
     "stamp updated with SW/script version each PR");
   for (const f of ["index.html", TEACHER_HTML]) {
     const html = read(f);
@@ -2773,7 +2773,7 @@ test("youtube marker named after lesson; rename+migration on Push", async () => 
   const load = read("js/teacher/sign-in-drive.js");
   assert.match(load, /markerCandidates\(fs,folders\[i\]\.name\)/);
   assert.match(load, /ytFileName:ytFile\.name/, "teacher remembers marker name");
-  assert.match(read("sw.js"), /meerly-v42/);
+  assert.match(read("sw.js"), /meerly-v43/);
 });
 
 test("view row on every teacher-link screen; standalone student clean", () => {
@@ -2801,4 +2801,37 @@ test("view row on every teacher-link screen; standalone student clean", () => {
   assert.doesNotMatch(read("index.html"),
     /view-row|Student view|Switch to (student|teacher) view/,
     "standalone student page has no view label or switch");
+});
+
+test("Dhyana caption mode: student only, numbered captions, no waveform", () => {
+  const helpers = read("js/shared/helpers.js");
+  const m = helpers.match(/MeerlyCaptionMode=function\(name\)\{\s*return (\/.+?\/i)\.test/);
+  assert.ok(m, "pilot name matcher present");
+  const pilot = new Function("name", "return " + m[1] + ".test(String(name||''))");
+  for (const n of ["Dhyana Slokam", "dhyana sloka", " DHYANA SHLOKAM "])
+    assert.ok(pilot(n), n + " pilots");
+  for (const n of ["Gajendra", "Dhyana", "Dhyana Slokam Pg 20", "Hare Rama", ""])
+    assert.ok(!pilot(n), JSON.stringify(n) + " unchanged");
+  for (const rel of ["js/student/lesson-lines.js", "js/teacher-practice/lesson-lines.js"]) {
+    const src = read(rel);
+    assert.match(src, /caption-line/, rel + " caption rendering");
+    assert.match(src, /caption-num[^]*caption-text/, rel + " number + caption");
+    assert.match(src, /class="wave"/, rel + " other lessons keep waveform");
+  }
+  assert.match(read("js/teacher-practice/lesson-lines.js"),
+    /captionMode=!M\.teacherMode&&window\.MeerlyCaptionMode/,
+    "teacher own page unchanged; teacher-link student view pilots");
+  for (const rel of ["js/student/waveform-controls.js", "js/teacher-practice/waveform-controls.js"])
+    assert.match(read(rel), /clearPortions"\)\.classList\.toggle\("hidden",!!M\.captionMode\)/,
+      rel + " Clear portions hidden for pilot");
+  for (const rel of ["styles.css", "css/teacher.css"]) {
+    const css = read(rel);
+    assert.match(css, /\.line\.caption-line\{[^}]*background:transparent;border:none/,
+      rel + " no line box");
+    assert.match(css, /\.caption-text\{[^}]*white-space:normal/,
+      rel + " long caption wraps");
+    assert.match(css, /\.line\.caption-line\.playing-now/,
+      rel + " playing highlight");
+  }
+  assert.match(read("docs/features/student-view.md"), /Dhyana caption pilot/);
 });
