@@ -17,6 +17,7 @@ M.peaks=async function peaks(src){
   return{p:p,dur:buf.duration};
 }
 M.paintWave=function paintWave(line){
+  if(!line.cv){M.refreshButtons();return}
   var bars=line.cv.querySelectorAll("i"),trimmed=line.start>0.001||line.end<0.999;
   line.cv.classList.toggle("trim",trimmed);
   bars.forEach(function(bar,i){var mid=(i+.5)/BARS;
@@ -62,7 +63,8 @@ M.refreshButtons=function refreshButtons(){
   M.$("stopBtn").disabled=!M.playing;
   M.$("selectAll").disabled=!M.current||selable===0||sel>=selable;
   M.$("clearAll").disabled=!M.current||sel===0;
-  M.$("clearPortions").disabled=!M.current||portions===0;
+  M.$("clearPortions").classList.toggle("hidden",!!M.captionMode);
+  M.$("clearPortions").disabled=!M.current||portions===0||!!M.captionMode;
   M.$("connectBtn").disabled=M.connecting||!M.$("folder").value.trim();
   M.$("pasteBtn").disabled=M.connecting;
   M.$("folder").disabled=M.connecting;

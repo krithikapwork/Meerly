@@ -17,6 +17,7 @@ M.peaks=async function peaks(src){
   return{p:p,dur:buf.duration};
 }
 M.paintWave=function paintWave(line){
+  if(!line.cv){M.paintTransport();return}
   var bars=line.cv.querySelectorAll("i"),trimmed=line.start>0.001||line.end<0.999;
   line.cv.classList.toggle("trim",trimmed);
   bars.forEach(function(bar,i){var mid=(i+.5)/BARS;
@@ -44,7 +45,8 @@ M.paintTransport=function paintTransport(){
   M.$("clearAll").disabled=!M.current||sel===0;
   var portions=M.current?M.current.lines.some(function(l){
     return !l.error&&(l.start>0.001||l.end<0.999)}):false;
-  M.$("clearPortions").disabled=!portions;
+  M.$("clearPortions").classList.toggle("hidden",!!M.captionMode);
+  M.$("clearPortions").disabled=!portions||!!M.captionMode;
 }
 M.updateCount=function updateCount(){
   if(!M.current){M.paintTransport();return}

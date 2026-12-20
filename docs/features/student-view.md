@@ -71,6 +71,22 @@ controls — and none of that code is even shipped on this page.
 - Line order and captions come from file names: `001 - caption.wav`
   is Line 1 with caption "caption" shown under the line, read-only.
   Unnumbered media sorts last.
+- **Dhyana caption pilot (Dec 20, 2026).** Student practice only
+  (standalone student page and student view inside the teacher link;
+  the teacher's own lesson page is unchanged), and only for a lesson
+  named Dhyana Sloka / Dhyana Slokam / Dhyana Shlokam
+  (case-insensitive). Each line shows just a small number and its
+  caption — no line box, no waveform, no "Line N", no duration.
+  A long caption wraps onto the next visual line and the next
+  numbered caption follows; an empty caption shows just its number
+  (a filename-only number like `002` counts as empty, never shown
+  as caption text).
+  Tap toggles selection, long-press plays from there, and the
+  playing / Your-turn numbered caption highlights. Play / Stop /
+  Settings, select count, Select all / Clear all, modes, speed,
+  auto-advance and looping are unchanged; Clear portions is hidden
+  for this lesson (no portion UI). Every other lesson keeps the
+  line box, waveform and portions exactly as before.
 - Speed, play mode and Your turn volume persist across reload
   (`localStorage.meerlySpeed`, `localStorage.meerlyMode`,
   `localStorage.meerlyYourTurnVolume`).
