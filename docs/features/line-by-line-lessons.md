@@ -43,7 +43,7 @@ without touching the rest are core.
   and appends it as the next line (or replaces the edited line).
   Caption comes from the Words input.
 - When signed in to Drive, the file uploads to the lesson folder as
-  `001 - caption.wav` (number = position, caption optional), the
+  `001.wav` (plain number = position; caption in captions.txt), the
   line gains its Drive id (✓ icon), and an edited line's old Drive
   file is deleted. When not signed in, the line stays on the phone
   (orange ●) in IndexedDB as an audio blob.
@@ -58,7 +58,32 @@ without touching the rest are core.
 
 ## Data
 
-- Drive: `Meerly Lessons/<Lesson>/001 - caption.wav`, `002 - …`
+- Drive: `Meerly Lessons/<Lesson>/001.wav`, `002.wav`, … plus
+  `captions.txt` — one caption per line in order, a blank line
+  means that line has no caption, a long caption is one long
+  file line (it wraps only on screen). Sample:
+
+  ```
+  Dhyana slokam/
+    001.wav
+    002.wav
+    captions.txt      Janmadhyasya yathonvayadh
+                      (blank line = Line 2, no caption)
+  ```
+
+  Captions are never stored in file names. Legacy
+  `001 - caption.wav` names are read as fallback and migrate on
+  the next Push: captions.txt is written first, then audio files
+  are renamed plain; if the captions.txt write fails, filenames
+  are left untouched so no caption is lost.
+- **Captions page** (teacher lesson, quiet **Captions** button):
+  paste the whole sloka at once (one caption per line, assigned
+  in order) or edit individual captions; both stay in sync. A
+  count mismatch shows plainly ("12 captions, 10 lines") and
+  extra captions are kept, never dropped. Save is local-first
+  (orange ●); Push to Drive writes/updates captions.txt.
+  Reorder/delete/insert + Push rewrites captions.txt in the new
+  order. YouTube/full-song captions stay in their marker files.
 - Phone: IndexedDB `meerly-teacher`, key `lessons` (see
   [storage and offline](storage-and-offline.md)).
 

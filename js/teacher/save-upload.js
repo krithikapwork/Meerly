@@ -90,6 +90,11 @@ M.lessonNeedsDrive=function lessonNeedsDrive(l){
   if(l.type==="full")return !!(l.lines.length&&
     (!l.fullId||l.fullDirty||!l.linesFileId||
      l.lines.some(function(x){return !x.fsDrive})));
+  if(l.captionsDirty)return true;
+  /* legacy filename captions / no captions.txt yet: next Push migrates */
+  if(l.id&&l.lines.length&&!l.captionsFileId&&
+     (l.lines.some(function(x){return window.MeerlyCaptionText(x,(x.num||1)-1)})||
+      (l.extraCaptions&&l.extraCaptions.length)))return true;
   return !l.id||l.lines.some(function(x){return !x.bundled&&!x.id});
 };
 M.savingToDrive=false;
@@ -106,6 +111,25 @@ M.flushPendingLessonDeletes=async function flushPendingLessonDeletes(exceptId){
     catch(e){keep.push(pending[k])}
   }
   M.setPendingLessonDeletes(keep);
+};
+/* captions.txt write: create or update in place. Called before
+   plain renaming, so a failed write keeps legacy filenames —
+   and their captions — exactly as they were. */
+M.writeCaptionsFile=async function writeCaptionsFile(l){
+  await M.ensureLessonFolder(l);
+  var text=window.MeerlyCaptions.serialize(
+    window.MeerlyCaptions.ofLesson(l));
+  var blob=new Blob([text],{type:"text/plain"});
+  if(l.captionsFileId){
+    var r=await fetch("https://www.googleapis.com/upload/drive/v3/files/"+
+      l.captionsFileId+"?uploadType=media&fields=id,size",
+      {method:"PATCH",headers:{Authorization:"Bearer "+M.token,
+        "Content-Type":"text/plain"},body:blob});
+    if(!r.ok)throw new Error("captions");
+    return await r.json();
+  }
+  var up=await M.uploadFile(l,blob,"captions.txt","text/plain");
+  l.captionsFileId=up.id;return up;
 };
 M.saveLessonToDrive=async function saveLessonToDrive(l){
   if(!l||M.savingToDrive)return false;
@@ -143,10 +167,14 @@ M.saveLessonToDrive=async function saveLessonToDrive(l){
         var x=l.lines[i];x.num=i+1;
         if(x.bundled||x.id)continue;
         if(!x.blob)throw new Error("missing audio");
-        var name=String(i+1).padStart(3,"0")+(x.caption?" - "+x.caption:"")+".wav";
+        var name=String(i+1).padStart(3,"0")+".wav";
         var up=await M.uploadLine(l,x.blob,name);
         x.id=up.id;x.name=name;if(up.size)x.size=+up.size;x.unsaved=false;
       }
+      /* captions first, plain rename second: failure keeps names */
+      if(l.lines.length||(l.extraCaptions&&l.extraCaptions.length))
+        await M.writeCaptionsFile(l);
+      l.captionsDirty=false;
       if(M.renumberFiles)await M.renumberFiles(l);
     }
     if(l.id)l.driveName=l.name;
@@ -166,8 +194,11 @@ M.$("saveBtn").onclick=async function(){
   M.paintRecordButtons();
   try{
     var t=await M.trimmedFile(),caption=M.$("reviewLabel").value.trim();
+    if(!caption&&M.editIdx==null&&M.current.extraCaptions&&
+       M.current.extraCaptions.length)
+      caption=M.current.extraCaptions.shift();
     var num=(M.editIdx==null?M.current.lines.length:M.editIdx)+1;
-    var name=String(num).padStart(3,"0")+(caption?" - "+caption:"")+".wav";
+    var name=String(num).padStart(3,"0")+".wav";
     var old=M.editIdx==null?null:M.current.lines[M.editIdx];
     var line={caption:caption,size:t.file.size,dur:t.dur,name:name,
       mimeType:"audio/wav",src:URL.createObjectURL(t.file),blob:t.file,peaks:null};

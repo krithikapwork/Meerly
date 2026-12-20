@@ -81,7 +81,20 @@ M.loadDriveLessons=async function loadDriveLessons(){
           size:+f.size||0,src:null};
       }).sort(function(a,b){return a.num-b.num||
         String(a.name||"").localeCompare(String(b.name||""))});
-    loaded.push({id:folders[i].id,name:folders[i].name,driveName:folders[i].name,lines:lines});
+    var capFile=fs.filter(function(f){
+      return window.MeerlyCaptions&&window.MeerlyCaptions.isFile(f)})[0],
+      capId=null,extraCaps=[];
+    if(capFile){
+      try{
+        var rc=await fetch("https://www.googleapis.com/drive/v3/files/"+capFile.id+"?alt=media",
+          {headers:{Authorization:"Bearer "+M.token}});
+        if(rc.ok){capId=capFile.id;
+          extraCaps=window.MeerlyCaptions.apply(lines,
+            window.MeerlyCaptions.parse(await rc.text()));}
+      }catch(e){}
+    }
+    loaded.push({id:folders[i].id,name:folders[i].name,driveName:folders[i].name,
+      captionsFileId:capId,extraCaptions:extraCaps,lines:lines});
    }catch(e){/* one unreadable lesson must not break the others */}
   }
   if(!loaded.some(function(l){return l.name.toLowerCase()===window.MEERLY_BUNDLED.name.toLowerCase()}))

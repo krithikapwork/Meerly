@@ -86,6 +86,15 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
   }
   var media={name:name,lines:files.filter(function(f){
     return M.isMedia(f)&&!FS.isFullFile(f)}).map(M.parseLine).sort(M.byNum)};
+  var capFile=files.filter(function(f){
+    return window.MeerlyCaptions&&window.MeerlyCaptions.isFile(f)})[0];
+  if(capFile&&media.lines.length){
+    try{
+      var caps=window.MeerlyCaptions.parse(await M.markerText(capFile.id));
+      media.captionsFileId=capFile.id;
+      media.extraCaptions=window.MeerlyCaptions.apply(media.lines,caps);
+    }catch(e){markerFailed=markerFailed||e}
+  }
   /* Nothing usable AND a marker download failed: that is a
      load failure (Retry), not an empty folder. A marker that
      downloaded but did not parse stays tolerant/no-lessons. */

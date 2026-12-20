@@ -69,6 +69,7 @@ M.openTeacherLesson=async function openTeacherLesson(i){
     M.current.type==="full"?"Edit lines":"Record Line "+(M.current.lines.length+1);
   if(window.__studentPractice)window.__studentPractice(M.current);
   M.paintSaveOrder();
+  if(M.paintCaptionsBtn)M.paintCaptionsBtn();
   M.paintStorage();
   }finally{
     M.openingLesson=false;M.$("newLessonBtn").disabled=false;
@@ -86,13 +87,13 @@ window.__teacherEditLine=function(idx){
   if(M.current&&M.current.type==="youtube"){M.openYouTubeEditor(M.current);return}
   if(M.current&&M.current.type==="full"){M.openFullEditor(M.current);return}
   M.toTeacherView();M.editLine(idx)};
-/* a line's file name carries its number: 001, 002, … with its words
-   and extension kept. Push to Drive renames the files to match the
-   order in the app. */
+/* A line's file name is its plain number: 001.wav, 002.wav.
+   Captions live in captions.txt, never in file names. Push
+   renames files plain after captions.txt is safely written. */
 M.lineFileName=function lineFileName(line,i){
   var m=(line.name||"").match(/(\.[^.]+)$/);
   var ext=m?m[1]:(/video/.test(line.mimeType||"")?".mp4":".wav");
-  return String(i+1).padStart(3,"0")+(line.caption?" - "+line.caption:"")+ext;
+  return String(i+1).padStart(3,"0")+ext;
 }
 M.renumberFiles=async function renumberFiles(lesson){
   lesson.lines.forEach(function(l,i){l.num=i+1});

@@ -896,3 +896,12 @@ section.screen{padding-top:6px}
   box-shadow:0 0 0 2px rgba(217,164,65,.75)}
 .line.caption-line.waiting{box-shadow:0 0 0 2px rgba(156,43,46,.55)}
 .line.caption-line::after{left:10px;right:10px;bottom:2px}
+
+/* Captions page */
+.captions-paste{width:100%;box-sizing:border-box;margin-top:12px;padding:12px;border-radius:14px;
+  border:1.5px solid #e0c096;background:#fffdf6;color:var(--ink);font:inherit;font-size:16px;line-height:1.5}
+.captions-count{min-height:20px;margin:8px 2px;color:#8a6d3b;font-size:13px}
+.captions-list{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
+.captions-row{display:flex;align-items:center;gap:10px}
+.captions-row .yt-caption{margin-top:0;flex:1}
+#captionsBtn{margin-top:4px}

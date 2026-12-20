@@ -488,7 +488,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v43/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v44/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -503,7 +503,7 @@ test("storage value formats MB for starter, GB only when large", () => {
 
 test("explicit Teacher view top bar on teacher screens, student switch kept", () => {
   const html = read(TEACHER_HTML);
-  assert.equal((html.match(/class="teacher-view-bar[^"]*"[^>]*>Teacher view</g) || []).length, 6,
+  assert.equal((html.match(/class="teacher-view-bar[^"]*"[^>]*>Teacher view</g) || []).length, 7,
     "sign-in, Your lessons, record, teacher lesson practice, YouTube editor");
   assert.doesNotMatch(html, /teacher-pill/, "old pill replaced by top bar");
   assert.match(html, /id="studentViewBtn"[^>]*>Switch to student view</, "switch is an action");
@@ -598,7 +598,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v43/);
+  assert.match(sw, /meerly-v44/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -613,8 +613,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=43/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=32/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=44/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=33/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -648,7 +648,7 @@ test("view row: label left, switch right, one straight line; drive/storage below
     "switch in the top view row, above the lesson list");
   assert.ok(html.indexOf('id="gearBtn"') < html.indexOf('id="lessonList"'), "gear stays in header");
   // teacher: quiet info top, action bottom on lessons/sign-in/practice
-  assert.equal((html.match(/>Switch to student view</g) || []).length, 6, "switch on every teacher screen incl editors");
+  assert.equal((html.match(/>Switch to student view</g) || []).length, 7, "switch on every teacher screen incl editors");
   for (const id of ["studentViewBtn", "tSigninStudentBtn", "practiceStudentBtn"])
     assert.match(read("js/teacher/view-switch.js"), new RegExp(id + '"\\)\\.onclick=M\\.toStudent'));
   // below lessons to bottom: list < drive status < legend < storage < switch
@@ -1292,8 +1292,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=32/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v43/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=33/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v44/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1803,7 +1803,12 @@ test("local-first: Save never writes Drive; Push syncs pending changes", async (
     Audio: class {}, console,
     document: { getElementById: (id) => (els[id] ||= {}) },
     window: { MEERLY_BUNDLED: { name: "Hare Rama", lines: [] },
-              MEERLY_CONFIG: {} },
+              MEERLY_CONFIG: {},
+              MeerlyCaptionText: (l) => l.caption || "",
+              MeerlyCaptions: {
+                serialize: (c) => c.join("\n") + "\n",
+                ofLesson: (l) => l.lines.map((x) => x.caption || "")
+                  .concat(l.extraCaptions || []) } },
     URL, Blob, FormData,
     fetch: async () => ({ ok: true,
       json: async () => ({ id: "drive-line-1", size: 10 }) }),
@@ -1867,7 +1872,12 @@ test("rename lesson: local-first, orange until Push renames Drive folder", async
     Audio: class {}, console,
     document: { getElementById: (id) => (els[id] ||= {}) },
     window: { MEERLY_BUNDLED: { name: "Hare Rama", lines: [] },
-              MEERLY_CONFIG: {} },
+              MEERLY_CONFIG: {},
+              MeerlyCaptionText: (l) => l.caption || "",
+              MeerlyCaptions: {
+                serialize: (c) => c.join("\n") + "\n",
+                ofLesson: (l) => l.lines.map((x) => x.caption || "")
+                  .concat(l.extraCaptions || []) } },
     URL, Blob, FormData,
     fetch: async () => ({ ok: true, json: async () => ({}) }),
   };
@@ -2141,8 +2151,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=43$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=43/, "student css versioned");
+    assert.match(m[1], /\?v=44$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=44/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -2473,6 +2483,10 @@ test("duplicate names: Create blocked; offline conflict never overwrites Drive",
     window: { MEERLY_BUNDLED: { name: "Hare Rama", lines: [] },
               MEERLY_CONFIG: { GOOGLE_CLIENT_ID: "x" },
               MeerlyYouTube: { parseMarkers: () => null },
+              MeerlyCaptionText: (l) => l.caption || "",
+              MeerlyCaptions: { isFile: () => false,
+                serialize: (c) => c.join("\n") + "\n",
+                ofLesson: (l) => l.lines.map((x) => x.caption || "") },
               MeerlyFullSong: { isFullFile: () => false,
                                 isLinesFile: () => false,
                                 parseMarkers: () => null } },
@@ -2638,7 +2652,7 @@ test("playback failures surface on every path, no silent skip", () => {
       f + " no extra cache download per line");
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
-  assert.match(read("sw.js"), /meerly-v43/);
+  assert.match(read("sw.js"), /meerly-v44/);
 });
 
 test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
@@ -2688,7 +2702,7 @@ test("line delete is immediate with Undo, no inline confirm", () => {
 });
 
 test("build stamp pinned visible every screen, student + teacher", () => {
-  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v43 /,
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v44 /,
     "stamp updated with SW/script version each PR");
   for (const f of ["index.html", TEACHER_HTML]) {
     const html = read(f);
@@ -2773,13 +2787,13 @@ test("youtube marker named after lesson; rename+migration on Push", async () => 
   const load = read("js/teacher/sign-in-drive.js");
   assert.match(load, /markerCandidates\(fs,folders\[i\]\.name\)/);
   assert.match(load, /ytFileName:ytFile\.name/, "teacher remembers marker name");
-  assert.match(read("sw.js"), /meerly-v43/);
+  assert.match(read("sw.js"), /meerly-v44/);
 });
 
 test("view row on every teacher-link screen; standalone student clean", () => {
   const html = read(TEACHER_HTML), css = read("css/teacher.css");
   const rows = html.split('class="view-row"').slice(1);
-  assert.equal(rows.length, 8,
+  assert.equal(rows.length, 9,
     "first, lessons, practice, sign-in, Your lessons, record, YouTube, full-song");
   for (const row of rows) {
     const seg = row.slice(0, 420);
@@ -2791,7 +2805,7 @@ test("view row on every teacher-link screen; standalone student clean", () => {
   }
   assert.equal((html.match(/>Student view<\/div>/g) || []).length, 2,
     "Student view label on first launch + lessons inside the teacher link");
-  assert.equal((html.match(/class="teacher-view-bar[^"]*"[^>]*>Teacher view/g) || []).length, 6,
+  assert.equal((html.match(/class="teacher-view-bar[^"]*"[^>]*>Teacher view/g) || []).length, 7,
     "Teacher view label on practice, sign-in, Your lessons, record, YouTube, full-song");
   // 390px phone: label (~95px at 10px/.14em) + gap 12 + switch
   // (~166px at 12px nowrap) fits the ~350px content width, and
@@ -2803,27 +2817,24 @@ test("view row on every teacher-link screen; standalone student clean", () => {
     "standalone student page has no view label or switch");
 });
 
-test("Dhyana caption mode: student only, numbered captions, no waveform", () => {
+test("captions-only student default: every lesson, teacher unchanged", () => {
   const helpers = read("js/shared/helpers.js");
-  const m = helpers.match(/MeerlyCaptionMode=function\(name\)\{\s*return (\/.+?\/i)\.test/);
-  assert.ok(m, "pilot name matcher present");
-  const pilot = new Function("name", "return " + m[1] + ".test(String(name||''))");
-  for (const n of ["Dhyana Slokam", "dhyana sloka", " DHYANA SHLOKAM "])
-    assert.ok(pilot(n), n + " pilots");
-  for (const n of ["Gajendra", "Dhyana", "Dhyana Slokam Pg 20", "Hare Rama", ""])
-    assert.ok(!pilot(n), JSON.stringify(n) + " unchanged");
+  assert.match(helpers, /MeerlyCaptionMode=function\(\)\{return true\}/,
+    "no Dhyana pilot gate: caption mode always on for student");
+  assert.doesNotMatch(helpers, /dhyana/i, "pilot name matcher removed");
   for (const rel of ["js/student/lesson-lines.js", "js/teacher-practice/lesson-lines.js"]) {
     const src = read(rel);
     assert.match(src, /caption-line/, rel + " caption rendering");
     assert.match(src, /caption-num[^]*caption-text/, rel + " number + caption");
-    assert.match(src, /class="wave"/, rel + " other lessons keep waveform");
   }
   assert.match(read("js/teacher-practice/lesson-lines.js"),
     /captionMode=!M\.teacherMode&&window\.MeerlyCaptionMode/,
-    "teacher own page unchanged; teacher-link student view pilots");
+    "teacher own page keeps waveform; student view captions-only");
+  assert.match(read("js/teacher-practice/lesson-lines.js"), /class="wave"/,
+    "teacher waveform branch kept");
   for (const rel of ["js/student/waveform-controls.js", "js/teacher-practice/waveform-controls.js"])
     assert.match(read(rel), /clearPortions"\)\.classList\.toggle\("hidden",!!M\.captionMode\)/,
-      rel + " Clear portions hidden for pilot");
+      rel + " Clear portions hidden in student caption view");
   for (const rel of ["styles.css", "css/teacher.css"]) {
     const css = read(rel);
     assert.match(css, /\.line\.caption-line\{[^}]*background:transparent;border:none/,
@@ -2831,17 +2842,71 @@ test("Dhyana caption mode: student only, numbered captions, no waveform", () => 
     assert.match(css, /\.caption-text\{[^}]*white-space:normal/,
       rel + " long caption wraps");
     assert.match(css, /\.line\.caption-line\.playing-now/,
-      rel + " playing highlight");
+      rel + " playing highlight covers block");
   }
-  // Filename-only number is not a caption: "002.wav" -> just "2".
   const tm = helpers.match(/MeerlyCaptionText=function\(line,idx\)\{([\s\S]*?)\n\};/);
   assert.ok(tm, "caption-text helper present");
   const capText = new Function("line", "idx", tm[1]);
   assert.equal(capText({ caption: "002", num: 2 }, 1), "", "002 not shown");
   assert.equal(capText({ caption: "", num: 2 }, 1), "", "empty = number only");
   assert.equal(capText({ caption: "om namah", num: 1 }, 0), "om namah");
-  assert.equal(capText({ caption: "108 names", num: 3 }, 2), "108 names");
-  for (const rel of ["js/student/lesson-lines.js", "js/teacher-practice/lesson-lines.js"])
-    assert.match(read(rel), /MeerlyCaptionText\(line,idx\)/, rel + " uses caption-text helper");
-  assert.match(read("docs/features/student-view.md"), /Dhyana caption pilot/);
+  assert.match(read("docs/features/student-view.md"), /[Cc]aptions-only.*default/);
+});
+
+test("captions.txt: parse, priority, paste, push migration", () => {
+  const helpers = read("js/shared/helpers.js");
+  const cm = helpers.match(/window\.MeerlyCaptions=(\{[\s\S]*?\n\});/);
+  assert.ok(cm, "captions helper present");
+  const capTextFn = new Function("line", "idx",
+    helpers.match(/MeerlyCaptionText=function\(line,idx\)\{([\s\S]*?)\n\};/)[1]);
+  const C = new Function("window", "return " + cm[1])(
+    { MeerlyCaptionText: capTextFn });
+  assert.deepEqual(C.parse("one\n\nthree long caption wraps on screen\n"),
+    ["one", "", "three long caption wraps on screen"], "blank preserved");
+  assert.deepEqual(C.parse(""), [], "empty file");
+  assert.equal(C.serialize(["one", "", "three"]), "one\n\nthree\n");
+  const lines = [{ caption: "legacy", num: 1 }, { caption: "002", num: 2 }];
+  assert.deepEqual(C.apply(lines, ["from file"]), [],
+    "extra/missing: missing is blank, none dropped silently");
+  assert.equal(lines[0].caption, "from file", "captions.txt wins over filename");
+  assert.equal(lines[1].caption, "", "missing caption blank, not 002");
+  assert.deepEqual(C.apply([{ caption: "x" }], ["a", "b", "c"]), ["b", "c"],
+    "extra captions kept");
+  assert.ok(C.isFile({ name: "captions.txt" }));
+  assert.ok(!C.isFile({ name: "Gajendra.txt" }));
+  // reading: student + teacher-link student + teacher Drive load
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js",
+                     "js/teacher/sign-in-drive.js"])
+    assert.match(read(rel), /MeerlyCaptions\.apply/, rel + " reads captions.txt");
+  assert.match(read("js/shared/youtube.js"), /captions\\\.txt/,
+    "captions.txt never a YouTube marker/line");
+  // teacher Captions page: paste-all, count, individual edit, save local
+  const cap = read("js/teacher/captions.js");
+  assert.match(cap, /captionsPaste/, "paste-all textarea");
+  assert.match(cap, /captions, "\+n\+" lines/, "plain mismatch count");
+  assert.match(cap, /Caption "\+\(i\+1\)/, "individual caption inputs");
+  assert.match(cap, /captionsDirty=true/, "save marks unsynced");
+  assert.match(cap, /markUnsynced/, "save local-first orange");
+  assert.match(read("teacher-596998.html"), /id="captionsBtn"[^>]*>Captions</,
+    "quiet Captions entry in teacher lesson");
+  assert.doesNotMatch(read("index.html"), /captionsBtn|tCaptionsScreen|js\/teacher\/captions/,
+    "standalone student has no captions editor");
+  // push: captions.txt first, plain rename second, failure keeps names
+  const save = read("js/teacher/save-upload.js");
+  assert.match(save, /writeCaptionsFile/, "push writes captions.txt");
+  assert.ok(save.indexOf("await M.writeCaptionsFile(l)") <
+            save.indexOf("await M.renumberFiles(l)"),
+    "captions written before plain renaming");
+  assert.match(save, /uploadFile\(l,blob,"captions\.txt","text\/plain"\)/,
+    "creates captions.txt");
+  assert.match(save, /uploadType=media/, "updates captions.txt in place");
+  assert.match(read("js/teacher/lesson-edit.js"),
+    /return String\(i\+1\)\.padStart\(3,"0"\)\+ext;/,
+    "plain numbered filenames, no caption in name");
+  assert.doesNotMatch(save, /" - " \+ x\.caption|" - "\+caption/,
+    "new lines saved plain-numbered");
+  assert.match(read("js/teacher/local-store.js"), /extraCaptions/,
+    "extra captions survive reload on phone");
+  assert.match(read("docs/features/line-by-line-lessons.md"), /captions\.txt/);
 });
