@@ -79,6 +79,18 @@ M.$("yourTurnVolume").oninput=function(){
       M._yourTurnMedia.volume=v/100}catch(e){}}
   if(M.ytSetYourTurnVolume)M.ytSetYourTurnVolume(v);
 };
+/* iOS ignores programmatic media/YouTube volume (only
+   mute/unMute work; hardware buttons own volume), so an
+   intermediate Your-turn level would silently play at
+   same volume on iPhone. Snap the slider to the two
+   levels that really work there: 0 Muted / 100 Same.
+   Other platforms keep the full 0-100 range. */
+try{
+  var _ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||
+    (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  if(_ios){var _yt=M.$("yourTurnVolume");_yt.step=100;
+    if(+_yt.value>0)_yt.value=100;}
+}catch(e){}
 M.paintYourTurnVolume();
 /* first launch */
 M.paintConnect=function paintConnect(){
