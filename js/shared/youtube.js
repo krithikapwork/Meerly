@@ -328,16 +328,42 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     var player = null, playerFor = null, ready = false, pendingIdx = null, pendingPhase = null;
     var timer = null, tickInt = null, curIdx = -1, segEnd = 0, segLen = 0, segStart = 0, gen = 0;
     var savedVol = null, savedMuted = false; /* user's own volume, restored after a quiet Your-turn */
+    var quietTarget = null; /* absolute player volume for Your turn */
     function applyYourTurnVolume(v) {
       if (!player) return;
       /* v is a percent OF the line volume: 0 muted, low
-         quiet, 100 the same volume as the line. */
+         quiet, 100 the same volume as the line. NOTE iOS:
+         the YouTube player ignores setVolume there (only
+         mute/unMute work, hardware buttons own volume), so
+         on iPhone any v>0 is same volume — the settings
+         slider therefore snaps to 0/100 on iOS. Elsewhere,
+         order matters: unMute can restore the pre-mute
+         volume over a setVolume, and seek/play can reset
+         it, so set before AND after unMute, and the tick
+         re-asserts while Your turn plays. */
       var target = savedVol != null ?
         Math.round(savedVol * v / 100) : v;
+      quietTarget = (v <= 0 || target <= 0) ? 0 : target;
       try {
-        if (v <= 0 || target <= 0) { if (player.mute) player.mute(); }
-        else { if (player.unMute) player.unMute();
+        if (quietTarget <= 0) { if (player.mute) player.mute(); }
+        else { if (player.setVolume) player.setVolume(target);
+          if (player.unMute) player.unMute();
           if (player.setVolume) player.setVolume(target); }
+      } catch (e) {}
+    }
+    function reassertQuietVolume() {
+      if (!player || quietTarget == null) return;
+      try {
+        if (quietTarget <= 0) {
+          if (player.isMuted && !player.isMuted() && player.mute)
+            player.mute();
+        } else if ((player.isMuted && player.isMuted()) ||
+            (player.getVolume &&
+             Math.abs(player.getVolume() - quietTarget) > 2)) {
+          if (player.setVolume) player.setVolume(quietTarget);
+          if (player.unMute) player.unMute();
+          if (player.setVolume) player.setVolume(quietTarget);
+        }
       } catch (e) {}
     }
     function muteForYourTurn() {
@@ -358,8 +384,10 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (!player || savedVol == null) return;
       try { if (player.setVolume) player.setVolume(savedVol || 100);
         if (savedMuted && savedVol) { if (player.mute) player.mute(); }
-        else if (player.unMute) player.unMute(); } catch (e) {}
-      savedVol = null;
+        else { if (player.unMute) player.unMute();
+          if (player.setVolume) player.setVolume(savedVol || 100); }
+      } catch (e) {}
+      savedVol = null; quietTarget = null;
     }
     M.ytRestoreVolume = restoreVolume;
     M.ytBlocked = false;
@@ -522,6 +550,10 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
            no mode can sit stopped while the app says Playing. */
         player.seekTo(a, true);
         player.playVideo();
+        if (phase && phase.quiet) {
+          reassertQuietVolume();
+          setTimeout(reassertQuietVolume, 350);
+        }
       } catch (e) {
         var fi2 = idx; M.ytStop();
         if (window.MeerlyPlayError)
@@ -531,6 +563,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       clearInterval(tickInt);
       var myGen = gen, startedAt = Date.now(), reseeks = 0, lastReseek = 0, lastPlayTry = Date.now();
       var lastT = -1, lastProgress = Date.now(), stallRetried = false;
+      var lastVolCheck = 0;
       tickInt = setInterval(function () {
         if (!M.playing || myGen !== gen || !player) return;
         var t = 0;
@@ -552,6 +585,10 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
            player must be playing (state 1) or buffering (3).
            Paused/cued/ended here means a seek or mode change
            left it stopped — restart it. */
+        if (phase && phase.quiet &&
+            Date.now() - lastVolCheck > 400) {
+          lastVolCheck = Date.now(); reassertQuietVolume();
+        }
         var st = null;
         try { st = player.getPlayerState && player.getPlayerState() } catch (e) {}
         if (st != null && st !== 1 && st !== 3 &&

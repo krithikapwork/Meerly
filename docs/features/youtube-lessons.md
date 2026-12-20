@@ -87,7 +87,7 @@ lines/captions preserved; fresh lessons open in Setup. View row:
 - The same practice page, with the player large above the lines and
   **⛶ Expand**. Select/deselect, portions (trim within a marked
   line), Play all selected in order, auto-advance, loop, Stop,
-  modes (Practice along plays through; Repeat after teacher: line full volume, same segment replays at the Your turn volume (Settings slider 0-100%, default 0% muted video only, badge "Your turn"; low = quiet, 100% = same volume), then next selected line full volume; Repeat twice: two such rounds per line), speed, long-press play-from-here, caption
+  modes (Practice along plays through; Repeat after teacher: line full volume, same segment replays at the Your turn volume (Settings slider 0-100%, default 0% muted video only, badge "Your turn"; low = quiet, 100% = same volume; on iOS the player ignores setVolume, so the slider snaps to 0/100 there), then next selected line full volume; Repeat twice: two such rounds per line), speed, long-press play-from-here, caption
   under the line, now-playing highlight — all as in
   [playback](playback.md).
 - While the app says Playing, a watchdog restarts the player if a seek or mode change left it paused, so no mode sits stopped.
@@ -159,5 +159,5 @@ and a controllable player — no dead end.
   1→2→loop, Stop, deselect, long-press Line 2; leave while
   playing → silence; reopen → Review, controllable player.
 - Player fully visible in editor and practice; expand/smaller;
-  editor speed starts at 1×; stamp v41 in the bottom border.
+  editor speed starts at 1×; stamp v42 in the bottom border.
 - iPhone embed audibility/advance needs the device check.
