@@ -60,10 +60,16 @@ loop, at a chosen speed, with time to repeat after the teacher.
   during a Your turn applies live. Normal volume restored
   before the next line / again round, and on Stop,
   skip/deselect and mode switch. No pause slider. Looping in
-  every mode. Note: iOS Safari ignores `media.volume` for
-  audio elements (hardware volume only), so intermediate
-  audio levels may not take effect on iPhone -- 0% always
-  does; YouTube volume goes through the player API.
+  every mode. **iOS limitation (confirmed on device Dec 20,
+  2026): iOS ignores programmatic volume for audio elements
+  AND the YouTube player's `setVolume` -- only mute/unMute
+  work, hardware buttons own volume -- so intermediate
+  levels silently played at same volume on iPhone. The
+  slider therefore snaps to step 100 (0 Muted / 100 Same)
+  on iOS; other platforms keep the full range. YouTube
+  volume is set before and after `unMute` and re-asserted
+  after seek/play and during Your turn, since unMute/seek
+  can restore the pre-mute volume elsewhere.
 - **Speed:** slider 0.25×–2×, step 0.05, default 1×, applies live
   and persists across reload. YouTube snaps to the player's own
   rates (0.25/0.5/0.75/1/1.25/1.5/1.75/2).
