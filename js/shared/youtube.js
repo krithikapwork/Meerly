@@ -327,13 +327,33 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
   YT.attach = function (M, hooks) {
     var player = null, playerFor = null, ready = false, pendingIdx = null, pendingPhase = null;
     var timer = null, tickInt = null, curIdx = -1, segEnd = 0, segLen = 0, segStart = 0, gen = 0;
-    var savedVol = null, savedMuted = false; /* user's own volume, restored after a muted Your-turn */
+    var savedVol = null, savedMuted = false; /* user's own volume, restored after a quiet Your-turn */
+    function applyYourTurnVolume(v) {
+      if (!player) return;
+      /* v is a percent OF the line volume: 0 muted, low
+         quiet, 100 the same volume as the line. */
+      var target = savedVol != null ?
+        Math.round(savedVol * v / 100) : v;
+      try {
+        if (v <= 0 || target <= 0) { if (player.mute) player.mute(); }
+        else { if (player.unMute) player.unMute();
+          if (player.setVolume) player.setVolume(target); }
+      } catch (e) {}
+    }
     function muteForYourTurn() {
       if (!player || savedVol != null) return;
       try { savedVol = player.getVolume ? player.getVolume() : 100;
         savedMuted = !!(player.isMuted && player.isMuted());
-        if (player.mute) player.mute(); } catch (e) {}
+      } catch (e) { savedVol = 100; }
+      /* Your-turn volume slider: 0% (default) is muted video
+         only, exactly as before; above 0 the segment replays
+         at that volume while she repeats. */
+      applyYourTurnVolume(window.MeerlyYourTurnVolume ?
+        window.MeerlyYourTurnVolume() : 0);
     }
+    M.ytSetYourTurnVolume = function (v) {
+      if (savedVol != null) applyYourTurnVolume(v);
+    };
     function restoreVolume() {
       if (!player || savedVol == null) return;
       try { if (player.setVolume) player.setVolume(savedVol || 100);
@@ -439,11 +459,12 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     function finish(phase) {
       clearInterval(tickInt); tickInt = null;
       var myGen = gen, md = mode();
-      /* Your turn (Krithika, Dec 19): the same segment replays
-         MUTED — video only, no audio — so she repeats against
-         the picture. Repeat mode: full volume, muted same
-         segment, next selected. Repeat twice: two such rounds.
-         Practice along: straight on. */
+      /* Your turn (Krithika, Dec 19; volume Dec 20): the same
+         segment replays at the Your-turn volume — 0% muted,
+         video only, as before; above 0 quietly audible so she
+         repeats against it. Repeat mode: full volume, quiet
+         same segment, next selected. Repeat twice: two such
+         rounds. Practice along: straight on. */
       if (md === "along" || !(segLen > 0)) { advance(); return }
       if (!phase || !phase.quiet) { playIdx(curIdx, { quiet: true, round: phase ? phase.round : 0 }); return }
       if (md === "twice" && phase.round < 1) { playIdx(curIdx, { quiet: false, round: 1 }); return }

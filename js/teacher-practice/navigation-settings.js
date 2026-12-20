@@ -40,7 +40,8 @@ M.$("modeList").addEventListener("click",function(e){
   document.querySelectorAll("#modeList .mode").forEach(function(m){
     m.setAttribute("aria-checked",String(m===b))});
   try{localStorage.meerlyMode=b.dataset.mode}catch(e){}
-  if(M.ytRestoreVolume)M.ytRestoreVolume(); /* mode switch ends a muted Your-turn */
+  if(M.ytRestoreVolume)M.ytRestoreVolume(); /* mode switch ends a quiet Your-turn */
+  if(M.restoreYourTurnVolume)M.restoreYourTurnVolume();
 });
 try{
   var savedMode=localStorage.meerlyMode,savedSpeed=parseFloat(localStorage.meerlySpeed);
@@ -58,6 +59,27 @@ M.$("speed").oninput=function(){M.paintSpeed();try{localStorage.meerlySpeed=M.$(
   if(M.current)M.current.lines.forEach(function(l){
     if(l.media)l.media.playbackRate=v})};
 M.paintSpeed();
+M.paintYourTurnVolume=function paintYourTurnVolume(){
+  var v=+M.$("yourTurnVolume").value;
+  M.$("yourTurnVolumeValue").textContent=String(Math.round(v));
+  M.$("yourTurnVolume").style.setProperty("--fill",v+"%");
+};
+try{
+  var savedYtVol=parseFloat(localStorage.meerlyYourTurnVolume);
+  if(savedYtVol>=0&&savedYtVol<=100)
+    M.$("yourTurnVolume").value=savedYtVol;
+}catch(e){}
+M.$("yourTurnVolume").oninput=function(){
+  M.paintYourTurnVolume();
+  try{localStorage.meerlyYourTurnVolume=M.$("yourTurnVolume").value}catch(e){}
+  /* live: a Your turn already playing follows the slider */
+  var v=window.MeerlyYourTurnVolume?window.MeerlyYourTurnVolume():0;
+  if(M._yourTurnMedia){
+    try{M._yourTurnMedia.muted=v<=0;
+      M._yourTurnMedia.volume=v/100}catch(e){}}
+  if(M.ytSetYourTurnVolume)M.ytSetYourTurnVolume(v);
+};
+M.paintYourTurnVolume();
 /* first launch */
 M.paintConnect=function paintConnect(){
   var empty=!M.$("folder").value.trim();

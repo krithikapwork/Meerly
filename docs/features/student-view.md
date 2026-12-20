@@ -26,7 +26,8 @@ controls — and none of that code is even shipped on this page.
 4. **Playback settings** — "Playback settings", **Speed** slider
    0.25×–2× (default 1×, ends labelled "0.25× slow" / "2× fast"),
    **Play mode**: "Practice along", "Repeat after teacher",
-   "Repeat twice", **Done**. Back returns to the lesson; playback
+   "Repeat twice", **Your turn volume** slider 0-100%
+   (default 0% muted, ends "Muted" / "Same"), **Done**. Back returns to the lesson; playback
    keeps going while settings change.
 5. **Drive folder** (gear) — "Drive folder", the connected
    folder name with a "Connected" pill only after the folder was
@@ -70,14 +71,16 @@ controls — and none of that code is even shipped on this page.
 - Line order and captions come from file names: `001 - caption.wav`
   is Line 1 with caption "caption" shown under the line, read-only.
   Unnumbered media sorts last.
-- Speed and play mode persist across reload
-  (`localStorage.meerlySpeed`, `localStorage.meerlyMode`).
+- Speed, play mode and Your turn volume persist across reload
+  (`localStorage.meerlySpeed`, `localStorage.meerlyMode`,
+  `localStorage.meerlyYourTurnVolume`).
 - Back goes one step back (practice → Lessons, settings → lesson,
   app settings → where you came from). No dead ends.
 
 ## Data
 
-- `localStorage`: `meerlyFolder`, `meerlySpeed`, `meerlyMode` only.
+- `localStorage`: `meerlyFolder`, `meerlySpeed`, `meerlyMode`,
+  `meerlyYourTurnVolume` only.
 - Drive audio is cached for offline practice (see
   [storage and offline](storage-and-offline.md)); phone audio never is.
 

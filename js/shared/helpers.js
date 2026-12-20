@@ -101,6 +101,19 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
   },function(e){bad(e);return false});
 };
 
+/* Your-turn volume (Dec 20, 2026): Settings slider 0-100%,
+   default 0 = muted/silent exactly as before. Above 0, the
+   Your-turn replay (audio, full-song, YouTube) plays at that
+   volume so she can repeat against a quiet line. Persists
+   in localStorage; normal volume is always restored after. */
+window.MeerlyYourTurnVolume=function(){
+  var v=null,el=document.getElementById("yourTurnVolume");
+  if(el&&el.value!=="")v=parseFloat(el.value);
+  if(v==null||isNaN(v)){
+    try{v=parseFloat(localStorage.meerlyYourTurnVolume)}catch(e){}}
+  if(v==null||isNaN(v))return 0;
+  return Math.max(0,Math.min(100,v))};
+
 /* No network call may hang the UI: Drive reads time out in 10s
    and surface as the plain couldn't-connect state with Retry. */
 window.MeerlyFetchTimeout=function(url,opts,ms){

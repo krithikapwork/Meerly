@@ -47,12 +47,23 @@ loop, at a chosen speed, with time to repeat after the teacher.
   If iOS refuses the timer-fired start, the release (a fresh
   gesture) starts it.
 - **Modes:** "Practice along" (no pause), "Repeat after teacher"
-  (badge "Your turn"), "Repeat twice" (two rounds). Audio and
-  full-song lessons: Your turn is a silent line-length pause.
-  YouTube lessons: Your turn replays the same segment **muted**
-  (video only, no audio), then the next line plays at full volume;
-  volume is restored on the next line, Stop, and mode switch.
-  No pause slider. Looping applies in every mode.
+  (badge "Your turn"), "Repeat twice" (two rounds).
+  **Your turn volume** slider in Playback settings (Dec 20,
+  2026): 0-100%, step 5, ends "Muted" / "Same", default **0%**
+  -- exactly the previous behaviour (audio/full-song: silent
+  line-length pause; YouTube: same segment replayed muted,
+  video only). Above 0 the same portion/segment replays at
+  that percent of the line volume while she repeats -- low
+  (e.g. 20%) against a quiet teacher, 100% the same volume.
+  Audio, full-song and YouTube, student and teacher practice;
+  persists (`localStorage.meerlyYourTurnVolume`); changing it
+  during a Your turn applies live. Normal volume restored
+  before the next line / again round, and on Stop,
+  skip/deselect and mode switch. No pause slider. Looping in
+  every mode. Note: iOS Safari ignores `media.volume` for
+  audio elements (hardware volume only), so intermediate
+  audio levels may not take effect on iPhone -- 0% always
+  does; YouTube volume goes through the player API.
 - **Speed:** slider 0.25×–2×, step 0.05, default 1×, applies live
   and persists across reload. YouTube snaps to the player's own
   rates (0.25/0.5/0.75/1/1.25/1.5/1.75/2).

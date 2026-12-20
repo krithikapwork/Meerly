@@ -2308,7 +2308,136 @@ test("youtube modes actually play: along, muted your-turn, twice", async () => {
   await waitFor(() => player.muted, "muted your-turn before stop");
   M.ytStop();
   assert.ok(!player.muted && player.vol === 80, "stop restores volume");
+  // Your-turn volume slider: low (25% of teacher 80 = 20),
+  // then same volume (100% = 80). Default above was 0 muted.
+  s.window.MeerlyYourTurnVolume = () => 25;
+  curMode = "repeat"; seeks.length = 0;
+  M.ytPlayFrom(-1);
+  await endLine(0.99);
+  await waitFor(() => player.state === 1 && !player.muted &&
+    player.vol === 20, "your turn at low volume 25% of teacher");
+  await endLine(0.99);
+  await waitFor(() => seeks.at(-1) === 1 && !player.muted &&
+    player.vol === 80, "next line teacher volume restored");
   M.ytStop();
+  s.window.MeerlyYourTurnVolume = () => 100;
+  seeks.length = 0;
+  M.ytPlayFrom(-1);
+  await endLine(0.99);
+  await waitFor(() => seeks.filter((x) => x === 0).length === 2 &&
+    player.state === 1 && !player.muted && player.vol === 80,
+    "your turn at same volume as teacher");
+  M.ytStop();
+  assert.ok(!player.muted && player.vol === 80,
+    "stop after same-volume your turn restores");
+});
+
+
+test("your-turn volume slider: 0 muted default, low, same; audio+full replay, persists", async () => {
+  // Settings UI on both pages, default 0 (muted as before)
+  for (const rel of ["index.html", TEACHER_HTML]) {
+    const html = read(rel);
+    assert.match(html, /Your turn volume/, rel);
+    assert.match(html,
+      /id="yourTurnVolume" min="0" max="100" step="5" value="0"/, rel);
+    assert.match(html, /<span>Muted<\/span><span>Same<\/span>/, rel);
+  }
+  for (const rel of ["js/student/controls-settings.js",
+                     "js/teacher-practice/navigation-settings.js"]) {
+    const js = read(rel);
+    assert.match(js, /localStorage\.meerlyYourTurnVolume=/, rel + " persists");
+    assert.match(js, /savedYtVol>=0&&savedYtVol<=100/, rel + " restores");
+    assert.match(js, /ytSetYourTurnVolume/, rel + " live YouTube");
+    assert.match(js, /restoreYourTurnVolume/, rel + " mode switch restores");
+  }
+  // helper: default 0, clamp 0..100
+  const hs = { console, location: { hash: "", pathname: "/", search: "" },
+    history: { replaceState() {} }, navigator: {},
+    document: { querySelectorAll: () => [],
+      getElementById: () => null },
+    localStorage: {} };
+  hs.window = hs;
+  vm.runInNewContext(read("js/shared/helpers.js"), hs);
+  assert.equal(hs.window.MeerlyYourTurnVolume(), 0, "default muted");
+  hs.localStorage.meerlyYourTurnVolume = "20";
+  assert.equal(hs.window.MeerlyYourTurnVolume(), 20, "low");
+  hs.localStorage.meerlyYourTurnVolume = "250";
+  assert.equal(hs.window.MeerlyYourTurnVolume(), 100, "same, clamped");
+  // student audio/full-song: Your turn replays portion quietly,
+  // normal volume restored before advance; 0 stays silent.
+  async function studentFinish(vol) {
+    const els = {};
+    const M = { playing: true, seg: 1, cur: 0,
+      $: (id) => els[id] || (els[id] = {}),
+      mode: () => "repeat", advanced: false,
+      advance() { this.advanced = true; } };
+    const media = { duration: 2, currentTime: 2, volume: 1,
+      muted: false, plays: 0,
+      play() { this.plays++; return Promise.resolve(); },
+      pause() {} };
+    const line = { start: 0.25, end: 0.75, dur: 2, mediaEl: media,
+      badge: {}, el: { classList: { add() {}, remove() {} } } };
+    M.current = { lines: [line] };
+    const sb = { window: { MeerlyStudent: M,
+        MeerlyYourTurnVolume: () => vol },
+      console, setTimeout, clearTimeout,
+      cancelAnimationFrame() {}, requestAnimationFrame() {},
+      document: { querySelectorAll: () => [],
+        querySelector: () => ({ dataset: { mode: "repeat" } }) } };
+    vm.runInNewContext(read("js/student/playback.js"), sb);
+    M.advance = function () { this.advanced = true; };
+    M.finish(line, 0.05, 1, 1);
+    const during = { volume: media.volume, plays: media.plays,
+      at: media.currentTime };
+    await new Promise((r) => setTimeout(r, 90));
+    return { M, media, during };
+  }
+  let r = await studentFinish(20);
+  assert.equal(r.during.plays, 1, "student your-turn replays");
+  assert.equal(r.during.volume, 0.2, "student your-turn low volume");
+  assert.equal(r.during.at, 0.5, "replay from portion start");
+  assert.ok(r.M.advanced, "advance after your turn");
+  assert.equal(r.media.volume, 1, "normal volume restored");
+  r = await studentFinish(0);
+  assert.equal(r.during.plays, 0, "0% silent pause as before");
+  // teacher audio/full-song: same, restore before next line
+  async function teacherFinish(vol) {
+    const els = { speed: { value: "1" }, playLabel: {} };
+    const M = { playing: true, playGen: 1,
+      $: (id) => els[id] || (els[id] = {}),
+      mode: () => "repeat", next: null,
+      prepareLine() {}, nextSelected: () => null,
+      playLine() {}, stop() { this.stopped = true; } };
+    const media = { duration: 2, currentTime: 2, volume: 1,
+      muted: false, plays: 0,
+      play() { this.plays++; return Promise.resolve(); },
+      pause() {} };
+    const head = { style: {} };
+    const line = { start: 0, end: 1, dur: 2, media, badge: {},
+      el: { classList: { add() {}, remove() {} } },
+      cv: { querySelectorAll: () => [], querySelector: () => head } };
+    M.current = { lines: [line] }; M.nowLine = line;
+    const sb = { window: { MeerlyTeacherPractice: M,
+        MeerlyYourTurnVolume: () => vol },
+      console, setTimeout, clearTimeout, setInterval, clearInterval,
+      cancelAnimationFrame() {},
+      requestAnimationFrame: () => 0,
+      document: { querySelectorAll: () => [],
+        querySelector: () => ({ dataset: { mode: "repeat" } }) } };
+    vm.runInNewContext(read("js/teacher-practice/playback.js"), sb);
+    M.prepareLine = () => {}; M.nextSelected = () => null;
+    M.playLine = () => {}; M.stop = function () { this.stopped = true; };
+    M.finish(line, 0.05, false);
+    const during = { volume: media.volume, plays: media.plays };
+    await new Promise((res) => setTimeout(res, 260));
+    return { M, media, during };
+  }
+  r = await teacherFinish(20);
+  assert.equal(r.during.plays, 1, "teacher your-turn replays");
+  assert.equal(r.during.volume, 0.2, "teacher your-turn low volume");
+  assert.equal(r.media.volume, 1, "teacher volume restored");
+  r = await teacherFinish(0);
+  assert.equal(r.during.plays, 0, "teacher 0% silent as before");
 });
 
 test("duplicate names: Create blocked; offline conflict never overwrites Drive", async () => {
