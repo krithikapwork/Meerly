@@ -11,7 +11,10 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
   M.$("audioBox").innerHTML="";M.$("videoBox").innerHTML="";
   M._openGen=(M._openGen||0)+1;M._srcLoads={};M._loadChain=Promise.resolve();
   if(window.MeerlyPlayError)window.MeerlyPlayError.clear(M);
-  M.current=lesson||M.lessons[i];M.$("lessonTitle").textContent=M.current.name;M.show("practiceScreen");
+  M.current=lesson||M.lessons[i];
+  /* caption mode is student-view only */
+  M.captionMode=!M.teacherMode&&window.MeerlyCaptionMode(M.current.name);
+  M.$("lessonTitle").textContent=M.current.name;M.show("practiceScreen");
   var backLabel=M.teacherMode?"Back — Your lessons":"Back — Lessons";
   M.$("practiceBack").setAttribute("aria-label",backLabel);
   M.$("practiceBack").title=backLabel;
@@ -21,9 +24,13 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
       dur:line.ytEnd!=null?line.ytEnd-line.ytStart:
         (line.fsEnd!=null?line.fsEnd-line.fsStart:(line.dur||4)),
       error:false});
-    var d=document.createElement("div");d.className="line selected";
+    var d=document.createElement("div");d.className="line selected"+(M.captionMode?" caption-line":"");
     d.setAttribute("role","button");d.setAttribute("aria-pressed","true");
-    d.innerHTML='<span class="row1">'+TICK+
+    d.innerHTML=M.captionMode?
+      '<span class="caption-num">'+(idx+1)+'</span>'+
+      (line.caption?'<span class="caption-text">'+esc(line.caption)+'</span>':'')+
+      '<span class="now-badge" aria-hidden="true">Playing</span>':
+      '<span class="row1">'+TICK+
       '<span class="label-block"><span class="label">Line '+(idx+1)+
       (M.teacherMode&&window.MeerlyTeacher?window.MeerlyTeacher.stateIcon(window.MeerlyTeacher.lineState(line)):'')+'</span>'+
       (line.caption?'<span class="transcript"><span class="transcript-text">'+esc(line.caption)+'</span></span>':'')+
@@ -58,14 +65,14 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
     line.el=d;line.cv=d.querySelector(".wave");
     line.hStart=d.querySelector(".h-start");line.hEnd=d.querySelector(".h-end");
     line.badge=d.querySelector(".now-badge");line.durEl=d.querySelector(".dur");
-    if(line.dur)line.durEl.textContent=fmtDur(line.dur);
+    if(line.dur&&line.durEl)line.durEl.textContent=fmtDur(line.dur);
     box.appendChild(d);M.paintWave(line);
     d.title="Long-press to play from here";
     d.setAttribute("aria-label","Line "+(idx+1)+" — long-press to play from here");
     var suppressClickUntil=0;
     d.onclick=function(e){
       if(Date.now()<suppressClickUntil)return
-      if(line.cv.contains(e.target)||line.error)return;
+      if((line.cv&&line.cv.contains(e.target))||line.error)return;
       if(e.target.closest(".edit-btn,.trash-btn,.delete-inline,.drag-handle"))return;
       line.sel=!line.sel;d.classList.toggle("selected",line.sel);
       d.setAttribute("aria-pressed",String(line.sel));M.updateCount();
@@ -187,7 +194,7 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
         preDrag=null}
       drag=null;M.paintWave(line);
     };
-    line.cv.addEventListener("pointerdown",function(e){
+    if(line.cv)line.cv.addEventListener("pointerdown",function(e){
       try{line.cv.setPointerCapture(e.pointerId)}catch(err){}
       preDrag={start:line.start,end:line.end,sel:line.sel};
       if(e.target===line.hStart)drag="start";
@@ -196,14 +203,14 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
         line.sel=true;d.classList.add("selected");M.updateCount()}
       M.paintWave(line);
     });
-    line.cv.addEventListener("pointermove",function(e){
+    if(line.cv)line.cv.addEventListener("pointermove",function(e){
       if(!drag)return;
       if(drag==="start")line.start=Math.min(pos(e),line.end-.03);
       else if(drag==="end")line.end=Math.max(pos(e),line.start+.03);
       else line.end=pos(e);
       M.paintWave(line);
     });
-    line.cv.addEventListener("pointerup",function(){
+    if(line.cv)line.cv.addEventListener("pointerup",function(){
       if(!drag)return; /* long-press already restored the trim */
       if(line.end<line.start){var t=line.start;line.start=line.end;line.end=t}
       if(line.end-line.start<.03){line.start=0;line.end=1}
@@ -225,21 +232,21 @@ M.loadLine=function loadLine(line,idx){
         return r.p[Math.min(r.p.length-1,
           Math.floor((a+(b-a)*i/BARS)*r.p.length))]});
       line.dur=line.fsEnd-line.fsStart;
-      line.durEl.textContent=fmtDur(line.dur);
-      line.cv.querySelectorAll("i").forEach(function(bar,i){
+      if(line.durEl)line.durEl.textContent=fmtDur(line.dur);
+      if(line.cv)line.cv.querySelectorAll("i").forEach(function(bar,i){
         bar.style.height=Math.max(12,Math.round(line.peaks[i]*100))+"%"});
       return;
     }
     line.peaks=r.p;line.dur=r.dur;
-    line.durEl.textContent=fmtDur(r.dur);
-    line.cv.querySelectorAll("i").forEach(function(bar,i){
+    if(line.durEl)line.durEl.textContent=fmtDur(r.dur);
+    if(line.cv)line.cv.querySelectorAll("i").forEach(function(bar,i){
       bar.style.height=Math.max(12,Math.round(r.p[i]*100))+"%"});
   },function(e){
     /* E3 · this line couldn't load — with the reason, not silent */
     line.error=true;line.sel=false;
-    line.el.className="line line-error";
+    line.el.className="line line-error"+(M.captionMode?" caption-line":"");
     line.el.innerHTML='<span class="row1"><span class="label-block">'+
-      '<span class="label">Line '+(idx+1)+'</span>'+
+      (M.captionMode?'<span class="caption-num">'+(idx+1)+'</span>':'<span class="label">Line '+(idx+1)+'</span>')+
       '<span class="err-line-msg">This line couldn\'t load ('+
       window.MeerlyPlayError.reason(e,line.media)+')</span></span>'+
       '<button class="line-retry-btn" type="button">Retry</button>'+

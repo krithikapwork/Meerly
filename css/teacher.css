@@ -877,3 +877,22 @@ section.screen{padding-top:6px}
   color:inherit;cursor:pointer;padding:4px 0;text-align:left}
 .yt-line-delete{flex:none;border:none;background:transparent;font-size:12px;
   opacity:.55;cursor:pointer;padding:12px 10px;margin:-8px -6px -8px 0}
+/* Dhyana caption mode: number + caption only, no line box.
+   Long captions wrap; the next number follows. Selection and
+   playing/waiting highlight the whole numbered caption. */
+#practiceScreen .line.caption-line{display:flex;align-items:baseline;gap:10px;
+  background:transparent;border:none;border-radius:14px;box-shadow:none;
+  padding:9px 10px;min-height:44px}
+#practiceScreen .line.caption-line.selected{background:rgba(246,231,195,.65)}
+#practiceScreen .line.caption-line:not(.selected){opacity:.55}
+.caption-num{flex:none;font-size:13px;font-weight:700;color:var(--ink-dim);
+  font-variant-numeric:tabular-nums;min-width:18px;text-align:right}
+.caption-text{font-family:"Newsreader",Georgia,serif;font-size:20px;line-height:1.55;
+  overflow-wrap:anywhere;white-space:normal;flex:1;min-width:0}
+.line.caption-line .now-badge{margin-left:auto;align-self:center}
+.line.caption-line.playing-now,.line.caption-line.waiting,.line.caption-line.holding,
+.line.caption-line.long-pressing,.line.caption-line.pressing{opacity:1;transform:none;
+  background:linear-gradient(150deg,#f7dfba 0%,#f7ecd0 100%);
+  box-shadow:0 0 0 2px rgba(217,164,65,.75)}
+.line.caption-line.waiting{box-shadow:0 0 0 2px rgba(156,43,46,.55)}
+.line.caption-line::after{left:10px;right:10px;bottom:2px}

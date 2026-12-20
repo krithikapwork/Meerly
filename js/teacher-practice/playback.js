@@ -175,7 +175,7 @@ M.playLine=function playLine(line,again){
     cap.classList.add("cap-live");
     capShift=cap.scrollWidth-cap.parentElement.clientWidth;
   }
-  var bars=line.cv.querySelectorAll("i"),head=line.cv.querySelector(".playhead");
+  var bars=line.cv?line.cv.querySelectorAll("i"):[],head=line.cv?line.cv.querySelector(".playhead"):null;
   var retries=0;
   function endSegment(){
     if(gen!==M.playGen||!M.segActive)return;
@@ -276,7 +276,7 @@ M.playLine=function playLine(line,again){
     var paintT=M.segStarted?t:start;
     var prog=seg?FS.segFrac(line,paintT):
       (dur?Math.min(1,Math.max(0,paintT/dur)):0);
-    head.style.left=(prog*100)+"%";
+    if(head)head.style.left=(prog*100)+"%";
     /* only the selected portion turns yellow as it plays — bars
        before the trim start (and past its end) stay as they were */
     bars.forEach(function(bar,i){var mid=(i+.5)/BARS;
@@ -310,16 +310,16 @@ M.finish=function finish(line,len,again){
     /* your turn: pause for the length of the portion, playhead sweeping */
     line.el.classList.remove("playing-now");
     line.el.classList.add("waiting");
-    if(line.badge)line.badge.textContent="Your turn";
+    if(line.badge)if(line.badge)line.badge.textContent="Your turn";
     M.$("playLabel").textContent="Your turn";
-    var bars=line.cv.querySelectorAll("i"),head=line.cv.querySelector(".playhead");
+    var bars=line.cv?line.cv.querySelectorAll("i"):[],head=line.cv?line.cv.querySelector(".playhead"):null;
     bars.forEach(function(b){b.classList.remove("played")});
     var waitMs=Math.max(200,len*1000/speed),t0=Date.now();
     var sweep=function(){
       if(!M.playing||gen!==M.playGen||M.nowLine!==line)return;
       var p=Math.min(1,(Date.now()-t0)/waitMs);
       var pos=line.start+(line.end-line.start)*p;
-      head.style.left=(pos*100)+"%";
+      if(head)head.style.left=(pos*100)+"%";
       bars.forEach(function(bar,i){
         bar.classList.toggle("played",(i+.5)/BARS>=line.start&&(i+.5)/BARS<=pos)});
       if(p<1)M.raf=requestAnimationFrame(sweep);

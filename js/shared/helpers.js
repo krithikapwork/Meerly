@@ -9,6 +9,12 @@ function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){
 var CHEV='<span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>';
 var TICK='<span class="tick"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg></span>';
 var BARS=34;
+/* Dhyana caption mode (Dec 20, 2026): student practice only, this
+   lesson name only. Every other lesson keeps the
+   line box + waveform exactly as before. */
+window.MeerlyCaptionMode=function(name){
+  return /^\s*dhyana\s+(?:sloka|slokam|shlokam)\s*$/i.test(String(name||""));
+};
 function waveBars(peaks){
   var h="";
   for(var i=0;i<BARS;i++){
