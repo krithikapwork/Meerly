@@ -159,5 +159,5 @@ and a controllable player — no dead end.
   1→2→loop, Stop, deselect, long-press Line 2; leave while
   playing → silence; reopen → Review, controllable player.
 - Player fully visible in editor and practice; expand/smaller;
-  editor speed starts at 1×; stamp v40 in the bottom border.
+  editor speed starts at 1×; stamp v41 in the bottom border.
 - iPhone embed audibility/advance needs the device check.

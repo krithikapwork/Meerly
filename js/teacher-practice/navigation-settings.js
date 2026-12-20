@@ -109,6 +109,7 @@ M.$("changeFolderBtn").onclick=function(){
 M.disconnectDrive=function disconnectDrive(){
   try{localStorage.removeItem("meerlyFolder");
     localStorage.removeItem("meerlyFolderInfo")}catch(e){}
+  M._connectGen=(M._connectGen||0)+1;M.connecting=false;
   M.lastLink="";M.driveConnected=false;M.driveMsg="";M.offline=false;
   M.driveState="";M.driveFolderName="";M.driveLessonCount=null;
   if(M.paintFolderCard)M.paintFolderCard();

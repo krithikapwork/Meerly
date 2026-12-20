@@ -89,7 +89,10 @@ Meerly Lessons/
   `000 - lines.txt` falls back to the folder's other media (a lone
   `000 - full` file alone is not a line). One unreadable
   lesson folder never breaks the others; a plain empty/unreadable
-  state shows only when nothing usable is found.
+  state shows only when nothing usable is found. Marker downloads
+  retry once, and a persistent marker-download failure is a
+  connect/read failure with Retry, never "No lessons in this
+  folder"; partial loads say "Some lessons couldn't load".
 
 ## Configuration and security
 
