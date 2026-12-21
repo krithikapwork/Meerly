@@ -13,10 +13,18 @@ var BARS=34;
    lesson (Dec 20, 2026). The other practice page keeps
    waveform/portions: callers gate on mode. */
 window.MeerlyCaptionMode=function(){return true};
-/* captions.txt: one caption per line, in order. A blank line is
-   a line with no caption; a long caption is one long file line. */
+/* captions.txt: words only, one caption per line, in order, for
+   every lesson type. A blank line is a line with no caption; a
+   long caption is one long file line. The optional
+   captions-devanagari.txt is the same shape in Devanagari, same
+   order. Times live only in lines.txt, never here. */
 window.MeerlyCaptions={
   isFile:function(f){return /^captions\.txt$/i.test((f&&f.name)||"")},
+  isDevanagariFile:function(f){
+    return /^captions-devanagari\.txt$/i.test((f&&f.name)||"")},
+  isAnyFile:function(f){
+    return window.MeerlyCaptions.isFile(f)||
+      window.MeerlyCaptions.isDevanagariFile(f)},
   parse:function(text){
     var t=String(text==null?"":text).replace(/\r\n?/g,"\n");
     if(!t)return[];
@@ -40,6 +48,27 @@ window.MeerlyCaptions={
     return (lesson.lines||[]).map(function(l){
       return window.MeerlyCaptionText(l,(l.num||1)-1)||""})
       .concat(lesson.extraCaptions||[]);
+  },
+  /* Devanagari captions ride on the same line objects
+     (captionDevanagari), so reorder/delete move the pair
+     together and editing English can never misalign them. */
+  applyDevanagari:function(lines,caps){
+    lines=Array.isArray(lines)?lines:[];caps=Array.isArray(caps)?caps:[];
+    lines.forEach(function(l,i){
+      l.captionDevanagari=i<caps.length?caps[i]:""});
+    return caps.slice(lines.length);
+  },
+  ofLessonDevanagari:function(lesson){
+    return (lesson.lines||[]).map(function(l){
+      return l.captionDevanagari||""})
+      .concat(lesson.extraCaptionsDevanagari||[]);
+  },
+  hasDevanagari:function(lesson){
+    if(!lesson)return false;
+    return (lesson.lines||[]).some(function(l){
+        return String(l.captionDevanagari||"").trim()})||
+      (lesson.extraCaptionsDevanagari||[]).some(function(c){
+        return String(c||"").trim()});
   }
 };
 /* Caption text for caption mode: a filename-only number is not a
@@ -50,6 +79,98 @@ window.MeerlyCaptionText=function(line,idx){
   if(!c)return "";
   if(/^\d+$/.test(c)&&+c===((line&&+line.num)||idx+1))return "";
   return line.caption;
+};
+/* lines.txt manifest times: hundredths, tight, gaps between
+   lines allowed ("0:03.24-0:07.81"). Legacy whole-second and
+   tenth-second times still parse. Manifests carry times only;
+   caption words live in captions.txt. */
+window.MeerlyTime={
+  fmt:function(s){
+    s=Math.max(0,Math.round((+s||0)*100)/100);
+    var m=Math.floor(s/60),r=s-m*60;
+    return m+":"+(r<10?"0":"")+r.toFixed(2);
+  },
+  parse:function(t){
+    t=String(t||"").trim();
+    if(/^\d+(\.\d+)?$/.test(t))return parseFloat(t);
+    var p=t.split(":").map(Number);
+    if(p.some(isNaN)||p.length>3)return NaN;
+    return p.reduce(function(a,x){return a*60+x},0);
+  },
+  /* One manifest row: "0:03.24-0:07.81" plus, in legacy files
+     only, caption words after the times. Returns null for
+     headers, source names, links and junk rows. */
+  parseRow:function(row){
+    var m=String(row||"").trim()
+      .match(/^([\d:.]+)\s*[-–]\s*([\d:.]+)\s*(.*)$/);
+    if(!m)return null;
+    var a=window.MeerlyTime.parse(m[1]),
+        b=window.MeerlyTime.parse(m[2]);
+    if(!isFinite(a)||!isFinite(b)||!(b>a))return null;
+    return{start:a,end:b,caption:(m[3]||"").trim()};
+  }
+};
+/* English / Devanagari caption toggle. Quiet pill under the
+   lesson title, only when the lesson has Devanagari captions.
+   Default English; the choice is remembered on this phone. A
+   missing/blank Devanagari line falls back to the English
+   caption if there is one, else the number alone. */
+window.MeerlyScript={
+  get:function(){
+    try{return localStorage.meerlyCaptionScript==="devanagari"?
+      "devanagari":"english"}catch(e){return "english"}
+  },
+  set:function(v){
+    try{localStorage.meerlyCaptionScript=
+      v==="devanagari"?"devanagari":"english"}catch(e){}
+  },
+  text:function(line,idx,script){
+    if(script==="devanagari"){
+      var d=String((line&&line.captionDevanagari)||"").trim();
+      if(d)return line.captionDevanagari;
+    }
+    return window.MeerlyCaptionText(line,idx);
+  },
+  /* Paint the toggle for the open lesson and swap caption text
+     in place, so selection, highlight and long-press (same line
+     elements) keep working in both scripts. show=false hides
+     it (the waveform practice page stays English). */
+  paint:function(M,show){
+    var box=M.$&&M.$("scriptToggle");if(!box)return;
+    var has=!!(show&&M.current&&
+      window.MeerlyCaptions.hasDevanagari(M.current));
+    box.classList.toggle("hidden",!has);
+    var script=has?window.MeerlyScript.get():"english";
+    M.captionScript=script;
+    [["scriptEnglish","english"],["scriptDevanagari","devanagari"]]
+    .forEach(function(pair){
+      var b=M.$(pair[0]);if(!b)return;
+      var on=script===pair[1];
+      b.classList.toggle("is-picked",on);
+      b.setAttribute("aria-pressed",String(on));
+      b.onclick=function(){
+        window.MeerlyScript.set(pair[1]);
+        window.MeerlyScript.paint(M,show);
+      };
+    });
+    if(!M.current)return;
+    (M.current.lines||[]).forEach(function(line,idx){
+      if(!line.el)return;
+      var text=window.MeerlyScript.text(line,idx,script);
+      var span=line.el.querySelector(".caption-text");
+      if(span){
+        if(text)span.textContent=text;
+        else span.remove();
+        return;
+      }
+      if(!text)return;
+      span=document.createElement("span");
+      span.className="caption-text";span.textContent=text;
+      var badge=line.el.querySelector(".now-badge");
+      if(badge)line.el.insertBefore(span,badge);
+      else line.el.appendChild(span);
+    });
+  }
 };
 function waveBars(peaks){
   var h="";

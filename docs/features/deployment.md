@@ -51,8 +51,11 @@ serves the repo as-is. No build step, no server.
   mobile header wrapping; Teacher view bar; view switching ×5;
   saved-state icons/legend; student always-latest; safe-area inset;
   built-in lines protected; bottom switches; student-view guard
-  (Drive + built-in only); YouTube markers/editor/practice/expand/
-  stop-on-exit/delete; new-lesson form layout; teacher test mode
+  (Drive + built-in only); YouTube lines.txt/editor/practice/expand/
+  stop-on-exit/delete; captions separate for all types, lines.txt
+  hundredths + legacy migration, Prahlada precedence, Devanagari
+  toggle, caption-count tight-trim split, line wav encode/merge;
+  new-lesson form layout; teacher test mode
   (default off, on includes phone lessons, off/reload excludes,
   student bundle clean).
 - Behavioural tests run the real guard/merge/marker code in a VM;

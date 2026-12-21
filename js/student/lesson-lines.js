@@ -139,6 +139,7 @@ M.openLesson=function openLesson(i){
     if(line.cv)line.cv.addEventListener("pointercancel",function(){endDrag(true)});
     if(!isYt)M.loadLine(line,idx)
   });
+  if(window.MeerlyScript)window.MeerlyScript.paint(M,true);
   M.updateCount();
   if(M.current.type==="youtube"){if(M.ytOpen)M.ytOpen(M.current)}
   else if(M.ytClose)M.ytClose();
@@ -150,7 +151,7 @@ M.loadLine=function loadLine(line,idx){
   window.MeerlyQueueLine(M,line,line.mediaEl,function(r){
     line.error=false;
     if(!r)return; /* waveform only — the line still plays */
-    if(line.fsEnd!=null&&r.dur){
+    if(window.MeerlyFullSong&&window.MeerlyFullSong.isSegment(line)&&r.dur){
       var a=line.fsStart/r.dur,b=line.fsEnd/r.dur;
       line.peaks=r.p.map(function(_,i){
         return r.p[Math.min(r.p.length-1,

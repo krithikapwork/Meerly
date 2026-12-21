@@ -20,6 +20,10 @@ loop, at a chosen speed, with time to repeat after the teacher.
   and trim handles, and a badge that reads "Playing", "Again", or
   "Your turn". The playing line glows and scrolls into view; other
   lines dim; only the playing line's long caption scrolls.
+  Student practice is captions-only (number + caption) with the
+  English | देवनागरी toggle under the title when Devanagari
+  captions exist; full-song lines play their tight line wavs
+  (legacy folders play segments of the original).
 - Bottom bar: **Play** (reads "Playing" while playing), **Stop**,
   **Settings**. Play is disabled while playing or when nothing is
   selected; Stop is disabled when idle.

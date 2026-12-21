@@ -1,7 +1,12 @@
-/* YouTube lessons: one video + line markers (start/end seconds
-   and a caption under each line). No clips are stored. The same
-   practice page plays the selected portions from the embedded
-   player, in order, looping, with the usual modes and speed. */
+/* YouTube lessons: one video + lines.txt (link + line times
+   only, hundredths) + captions.txt (words only, one per line;
+   optional captions-devanagari.txt, same order). No clips are
+   stored. Legacy markers (<Lesson>.txt, 000 - youtube.txt,
+   whole seconds, captions embedded) still read and migrate to
+   lines.txt + captions.txt on Push. The same practice page
+   plays the selected portions from the embedded player, in
+   order, looping, with the usual modes and speed; the player
+   jumps the pauses between lines. */
 window.MeerlyYouTube = window.MeerlyYouTube || {};
 (function (YT) {
   YT.parseId = function (s) {
@@ -21,6 +26,13 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     s = Math.max(0, Math.round(s || 0));
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   };
+  /* Manifest format: hundredths ("0:15.00"), like full-song. */
+  YT.fmtManifest = function (s) {
+    if (window.MeerlyTime) return window.MeerlyTime.fmt(s);
+    s = Math.max(0, Math.round((+s || 0) * 100) / 100);
+    var m = Math.floor(s / 60), r = s - m * 60;
+    return m + ":" + (r < 10 ? "0" : "") + r.toFixed(2);
+  };
   /* Marker file named after the lesson (Sudhamayee.txt) in the
      lesson folder; older 000 - youtube.txt still reads:
        Meerly YouTube lesson
@@ -34,35 +46,50 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       .slice(0, 100).trim().replace(/[. ]+$/g, "");
     return (clean || "Lesson") + ".txt";
   };
-  /* Candidate markers, best first: the lesson-named file, the
-     old 000 - youtube.txt, then any other .txt (its content must
-     still parse as a YouTube lesson). Full-song 000 - lines.txt
-     is never a YouTube marker, and neither is captions.txt. */
+  /* Candidate manifests, best first: lines.txt, the legacy
+     lesson-named file, the old 000 - youtube.txt, then any
+     other .txt (its content must still parse as a YouTube
+     lesson). captions.txt, captions-devanagari.txt and the
+     legacy full-song 000 - lines.txt are never YouTube
+     manifests; a full-song lines.txt is told apart by content
+     (no YouTube link), never by guessing. */
   YT.markerCandidates = function (files, lessonName) {
     var want = YT.markerName(lessonName).toLowerCase();
     var txt = (files || []).filter(function (f) {
       return f && f.id && /\.txt$/i.test(f.name || "") &&
         !/^000\s*-\s*lines\.txt$/i.test(f.name || "") &&
-        !/^captions\.txt$/i.test(f.name || "");
+        !/^captions(-devanagari)?\.txt$/i.test(f.name || "");
     });
     function rank(f) {
       var n = String(f.name || "").toLowerCase();
-      return n === want ? 0 : /^000\s*-\s*youtube\.txt$/.test(n) ? 1 : 2;
+      return n === "lines.txt" ? 0 : n === want ? 1 :
+        /^000\s*-\s*youtube\.txt$/.test(n) ? 2 : 3;
     }
     return txt.sort(function (a, b) {
       return rank(a) - rank(b) ||
         String(a.name).localeCompare(String(b.name));
     });
   };
+  /* lines.txt — link + times only, hundredths, gaps allowed:
+       Meerly YouTube lesson
+       https://www.youtube.com/watch?v=VIDEOID
+       0:15.00-0:29.00
+     Caption words live in captions.txt, never here. Line
+     order in the file is lesson order. */
   YT.serialize = function (lesson) {
     var out = ["Meerly YouTube lesson",
       "https://www.youtube.com/watch?v=" + lesson.youtubeId];
     (lesson.lines || []).forEach(function (l) {
-      out.push(YT.fmt(l.ytStart) + "-" + YT.fmt(l.ytEnd) +
-        (l.caption ? " " + String(l.caption).replace(/\s+/g, " ").trim() : ""));
+      out.push(YT.fmtManifest(l.ytStart) + "-" +
+        YT.fmtManifest(l.ytEnd));
     });
     return out.join("\n") + "\n";
   };
+  /* Parse lines.txt or a legacy marker. Legacy rows may carry
+     embedded caption words after the times (whole seconds or
+     tenths); they are a fallback only — captions.txt wins.
+     File order is lesson order, never re-sorted, so a
+     reorder round-trips. */
   YT.parseMarkers = function (text) {
     var id = YT.parseId(text), lines = [];
     String(text || "").split(/\r?\n/).forEach(function (row) {
@@ -72,7 +99,6 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (isFinite(a) && isFinite(b) && b > a)
         lines.push({ ytStart: a, ytEnd: b, caption: (m[3] || "").trim(), dur: b - a });
     });
-    lines.sort(function (a, b) { return a.ytStart - b.ytStart });
     return id && lines.length ? { youtubeId: id, lines: lines } : null;
   };
   /* The embedded player only offers these rates; snap the
@@ -143,7 +169,8 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (Math.abs(now - lines[k].ytStart) <= 1 || Math.abs(now - lines[k].ytEnd) <= 1)
         return { ok: false, reason: "duplicate", message: "Already a split there.", lines: lines };
     function mk(a, b, caption) {
-      return { caption: caption || "", ytStart: a, ytEnd: b, dur: b - a, size: 0 };
+      return { caption: caption || "", captionDevanagari: "",
+               ytStart: a, ytEnd: b, dur: b - a, size: 0 };
     }
     for (var i = 0; i < lines.length; i++) {
       var l = lines[i];
@@ -196,7 +223,9 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     var merged = Object.assign({}, a, {
       ytStart: Math.min(a.ytStart, b.ytStart),
       ytEnd: Math.max(a.ytEnd, b.ytEnd),
-      caption: [a.caption, b.caption].filter(Boolean).join(" ") });
+      caption: [a.caption, b.caption].filter(Boolean).join(" "),
+      captionDevanagari: [a.captionDevanagari, b.captionDevanagari]
+        .filter(Boolean).join(" ") });
     merged.dur = merged.ytEnd - merged.ytStart;
     lines.splice(Math.min(i, j), 2, merged);
     return lines;

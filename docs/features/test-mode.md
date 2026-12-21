@@ -27,9 +27,10 @@ previewing.
 
 - **On:** switching to student view (inside the teacher link) shows
   Drive + built-in lessons **plus** every lesson on this phone, all
-  types (line-by-line recordings, YouTube lessons), practised
-  exactly as a student would: select/portions, Play/Stop, modes,
-  speed, long-press, captions.
+  types (line-by-line recordings, YouTube, full-song line wavs),
+  practised exactly as a student would: select/portions,
+  Play/Stop, modes, speed, long-press, captions in both scripts
+  with the toggle.
 - A phone lesson with the same name as a Drive/built-in lesson
   replaces that entry in the preview — so a line just recorded into
   Hare Rama appears as Line 3. Preview uses copies; practising never

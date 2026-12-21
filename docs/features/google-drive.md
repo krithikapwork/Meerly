@@ -30,11 +30,16 @@ use Meerly with their own Drive folder.
   line / YouTube lesson / full-song lesson, editing, reordering
   and deleting all save **locally only** — never auto-push, even
   signed in. Play/cut/edit on the phone (orange ●), then explicit
-  **Push to Drive** creates the folder, uploads `001.wav` + `captions.txt`
-  / `<Lesson name>.txt` YouTube marker (legacy
-  `000 - youtube.txt` migrates on Push) / full-song
-  original+markers, renames on
-  reorder, and applies pending line/lesson deletes. Icons become
+  **Push to Drive** creates the folder and uploads, per type:
+  line-by-line `001.wav`… + `captions.txt`; YouTube `lines.txt`
+  + `captions.txt`; full-song original + `lines.txt` +
+  `captions.txt` + tight line wavs — plus
+  `captions-devanagari.txt` whenever Devanagari captions exist.
+  Legacy manifests (`000 - lines.txt`, `<Lesson>.txt`,
+  `000 - youtube.txt`, filename captions) migrate on Push and
+  the old file goes to Trash only after the new files are
+  written. Push renames on reorder and applies pending
+  line/lesson deletes. Icons become
   ✓ after push; any later edit/reorder/delete returns to orange
   until the next push. Unsynced local lessons win over the Drive
   copy on reload/sign-in, and locally deleted lessons stay deleted
@@ -63,35 +68,42 @@ use Meerly with their own Drive folder.
 
 ```
 Meerly Lessons/
-  Hare Rama/            (example lesson folder)
+  Hare Rama/            (line-by-line)
     001.wav
+    002.wav
     captions.txt
-    002 - hare rama.wav
-  Video Lesson/
-    <Lesson name>.txt  (YouTube link + markers/captions; no clips)
+    captions-devanagari.txt   (optional)
+  Video Lesson/         (YouTube; no clips)
+    lines.txt           (link + times only, hundredths)
+    captions.txt        (words only)
   Full Song/
-    000 - full.m4a
-    000 - lines.txt
+    000 - full.m4a      (original, untouched)
+    lines.txt           (times only, hundredths, gaps)
+    captions.txt
+    captions-devanagari.txt   (optional)
+    001.wav  002.wav    (tight line clips)
 ```
 
-- Folder = lesson; file number = line order; text after `NNN - ` is
-  the caption. Stray files are ignored. Media = audio/video MIME
-  types (or known audio extension). Lists page at 1000 files,
-  ordered by name. Full-song folders hold `000 - full.<ext>` +
-  `000 - lines.txt` markers only — no per-line clips; see
-  [full-song-lessons](full-song-lessons.md).
+- Folder = lesson; file number = line order; captions live in
+  `captions.txt`, never in file names (legacy `NNN - caption`
+  names are fallback only). Stray files are ignored. Media =
+  audio/video MIME types (or known audio extension). Lists
+  page at 1000 files, ordered by name. Reading precedence for
+  mid-migration folders (Prahlada line wavs over old segments)
+  is in [full-song-lessons](full-song-lessons.md). Files
+  produced offline by the teacher's aligner tool read
+  unchanged; no model is bundled in the app.
 - **Reading is tolerant** (student and teacher): stray files,
   unexpected subfolders, unnumbered audio (caption = file name,
   sorted after numbered lines), missing/extra files and malformed
-  marker lines are skipped silently and whatever is usable is
-  shown. A malformed/unreadable YouTube marker (lesson-named,
-  legacy `000 - youtube.txt`, or any `.txt` whose content
-  parses as one) or
-  `000 - lines.txt` falls back to the folder's other media (a lone
-  `000 - full` file alone is not a line). One unreadable
+  manifest rows are skipped silently and whatever is usable is
+  shown. A malformed/unreadable manifest (`lines.txt`, legacy
+  lesson-named / `000 - youtube.txt` / `000 - lines.txt`, or any
+  `.txt` whose content parses as one) falls back to the folder's
+  other media (a lone `000 - full` file alone is not a line). One unreadable
   lesson folder never breaks the others; a plain empty/unreadable
-  state shows only when nothing usable is found. Marker downloads
-  retry once, and a persistent marker-download failure is a
+  state shows only when nothing usable is found. Manifest/caption
+  downloads retry once, and a persistent download failure is a
   connect/read failure with Retry, never "No lessons in this
   folder"; partial loads say "Some lessons couldn't load".
 

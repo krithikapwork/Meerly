@@ -42,11 +42,12 @@ without touching the rest are core.
 - Save trims to the selected portion, encodes a mono 16-bit WAV,
   and appends it as the next line (or replaces the edited line).
   Caption comes from the Words input.
-- When signed in to Drive, the file uploads to the lesson folder as
-  `001.wav` (plain number = position; caption in captions.txt), the
-  line gains its Drive id (✓ icon), and an edited line's old Drive
-  file is deleted. When not signed in, the line stays on the phone
-  (orange ●) in IndexedDB as an audio blob.
+- Save is local-first even signed in: the line stays on the
+  phone (orange ●) in IndexedDB as an audio blob until explicit
+  **Push to Drive** uploads it as `001.wav` (plain number =
+  position; caption in captions.txt), the line gains its Drive
+  id (✓ icon), and an edited line's old Drive file goes to
+  Trash on Push.
 - After saving, she lands back on the lesson practice page and can
   immediately Play through the new line (1→2→3→loop).
 - Entering Record stops practice playback. Leaving via back discards
@@ -69,6 +70,7 @@ without touching the rest are core.
     002.wav
     captions.txt      Janmadhyasya yathonvayadh
                       (blank line = Line 2, no caption)
+    captions-devanagari.txt   optional, same order
   ```
 
   Captions are never stored in file names. Legacy
@@ -76,14 +78,18 @@ without touching the rest are core.
   the next Push: captions.txt is written first, then audio files
   are renamed plain; if the captions.txt write fails, filenames
   are left untouched so no caption is lost.
-- **Captions page** (teacher lesson, quiet **Captions** button):
-  paste the whole sloka at once (one caption per line, assigned
-  in order) or edit individual captions; both stay in sync. A
-  count mismatch shows plainly ("12 captions, 10 lines") and
-  extra captions are kept, never dropped. Save is local-first
-  (orange ●); Push to Drive writes/updates captions.txt.
-  Reorder/delete/insert + Push rewrites captions.txt in the new
-  order. YouTube/full-song captions stay in their marker files.
+- **Captions page** (teacher lesson, quiet **Captions** button,
+  every lesson type): paste the whole sloka at once (one
+  caption per line, assigned in order) or edit individual
+  captions; both stay in sync. English and Devanagari are
+  edited side by side in the same order — editing one never
+  destroys the other's alignment, and reorder/delete move the
+  caption pair with the line. A count mismatch shows plainly
+  ("12 captions, 10 lines") and extra captions of both scripts
+  are kept, never dropped. Save is local-first (orange ●);
+  Push to Drive writes/updates `captions.txt` and, when
+  present, `captions-devanagari.txt`. Reorder/delete/insert +
+  Push rewrites both in the new order.
 - Phone: IndexedDB `meerly-teacher`, key `lessons` (see
   [storage and offline](storage-and-offline.md)).
 

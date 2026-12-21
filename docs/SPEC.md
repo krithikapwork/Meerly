@@ -18,9 +18,23 @@ whether it is **Implemented** or Built Dec 19, 2026.
   at all; the teacher page contains both the student pages and the
   teacher pages.
 - **Lessons are lines.** A lesson is an ordered list of lines. Each line
-  is a short piece of audio (recorded line by line), or a marked portion
-  of a YouTube video. One type per lesson, chosen when the lesson is
-  created; types never mix inside a lesson.
+  is a short piece of audio (recorded line by line, or a tight line wav
+  cut from one full recording), or a marked portion of a YouTube video.
+  One type per lesson, chosen when the lesson is created; types never
+  mix inside a lesson.
+- **Captions are separate, for every type.** `captions.txt` holds words
+  only, one caption per line (blank = no caption); optional
+  `captions-devanagari.txt` is the same order in Devanagari, with a
+  quiet English | देवनागरी toggle for students when it exists.
+  `lines.txt` holds times only (hundredths, gaps allowed) for full-song
+  and YouTube lessons. Legacy manifests/filename captions still read
+  and migrate on Push; the old file is trashed only after the new
+  files are written.
+- **No aligner model in the app.** On-phone full-song splitting is
+  pause detection + caption count. A forced-alignment model
+  (vedic-aligner, ~122MB ONNX) stays an offline teacher-side tool that
+  produces the same `lines.txt` / captions / line wavs for upload to
+  Drive; those files read in the app unchanged. No model download.
 - **Practice is looping.** Everything is selected by default. Play plays
   every selected line (or selected portion of a line) in order, skips
   deselected lines, and loops. Modes add a one- or two-line-length pause
@@ -53,7 +67,7 @@ whether it is **Implemented** or Built Dec 19, 2026.
 | [Line-by-line lessons](features/line-by-line-lessons.md) | Implemented |
 | [Playback](features/playback.md) | Implemented |
 | [YouTube lessons](features/youtube-lessons.md) | Implemented |
-| [Full-song lessons](features/full-song-lessons.md) | **Designed, not built** |
+| [Full-song lessons](features/full-song-lessons.md) | Implemented (full recording + tight line wavs, v45) |
 | [Google Drive](features/google-drive.md) | Implemented; keys merged (PR #14), teacher sign-in + save verified on iPhone Dec 19, 2026; student read needs Meerly Lessons shared Anyone-with-link Viewer |
 | [Teacher test mode](features/test-mode.md) | Implemented in this PR; iPhone check pending |
 | [Storage and offline](features/storage-and-offline.md) | Implemented |
@@ -82,10 +96,14 @@ keep that order when adding a file.
   `apple-touch-icon*.png`, wired via `manifest.webmanifest` (Meerly)
   and `manifest-teacher.webmanifest` (Meerly Teacher)
 - `js/shared/helpers.js` — escaping, icons, waveform bars (34 bars),
-  durations, Mirabai painting, service-worker registration, URL
-  fragment removal
-- `js/shared/youtube.js` — YouTube link/marker parsing, embedded
-  player creation, expand/fullscreen, practice playback engine
+  durations, captions.txt / captions-devanagari.txt parsing,
+  English/Devanagari toggle, lines.txt time format, Mirabai painting,
+  service-worker registration, URL fragment removal
+- `js/shared/youtube.js` — YouTube link/lines.txt parsing (legacy
+  markers too), embedded player creation, expand/fullscreen,
+  practice playback engine
+- `js/shared/full-song.js` — full-song lines.txt parsing, pause /
+  caption-count splitting with tight trim, merge/split line helpers
 - `js/student/` — student features (`window.MeerlyStudent`): `state`,
   `lessons-drive`, `waveform-controls`, `lesson-lines`, `playback`,
   `controls-settings`, `connect-settings`, `youtube-playback`
@@ -97,7 +115,8 @@ keep that order when adding a file.
 - `js/teacher/` — teacher features (`window.MeerlyTeacher`): `config`,
   `state`, `local-store`, `view-switch`, `test-mode`, `sign-in-drive`,
   `lessons`, `lesson-edit`, `record`, `record-trim-playback`,
-  `save-upload`, `youtube-lesson`
+  `save-upload` (WAV encode, Push/migration), `captions` (both
+  scripts, all types), `youtube-lesson`, `full-song` (editor)
 - `sw.js` — service worker (offline shell; see
   [storage and offline](features/storage-and-offline.md))
 - `tests/meerly.test.mjs` — regression checks, plain Node

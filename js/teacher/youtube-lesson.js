@@ -9,8 +9,10 @@
      3 Review — tap a line to preview + Extend −10/−2/+2/+10,
                 Merge ↑/↓, small 🗑 next to each line, captions,
                 Save (local) / Push to Drive stays separate.
-   Only the link + markers are saved — on this phone (IndexedDB)
-   and, when Drive is connected, as <Lesson name>.txt. */
+   Only the link + times + captions are saved — on this phone
+   (IndexedDB) and, on Push, as lines.txt + captions.txt
+   (+ captions-devanagari.txt when present). Legacy markers
+   (<Lesson>.txt / 000 - youtube.txt) migrate on Push. */
 (function (M) {
   var YT = window.MeerlyYouTube;
   var lesson = null, player = null, ready = false;
@@ -318,7 +320,11 @@
     var dur = duration();
     if (!lesson || !dur) { paint(); return }
     var keep = lesson.lines.map(function (l) { return l.caption });
+    var keepDev = lesson.lines.map(function (l) {
+      return l.captionDevanagari || "" });
     lesson.lines = YT.splitEvery(dur, +M.$("ytEverySel").value || 60, keep, skipIntro());
+    lesson.lines.forEach(function (l, i) {
+      l.captionDevanagari = keepDev[i] || "" });
     splitStack = []; expanded = -1;
     M.$("ytSplitConfirm").hidden = true;
     msg("");
@@ -396,35 +402,22 @@
     M.stopYouTubeEditor();
     M.renderTeacherLessons();
   };
-  /* Drive: <Lesson name>.txt; existing marker renamed in place. */
+  /* Drive: lines.txt (link + times only) + captions.txt
+     (words only) + captions-devanagari.txt when present.
+     A legacy marker (<Lesson>.txt / 000 - youtube.txt) is
+     trashed only after the new files are safely written, so
+     a failed Push keeps the lesson students read. */
   M.saveYouTubeToDrive = async function (l) {
     if (!M.token) return false;
     await M.ensureLessonFolder(l);
-    var text = YT.serialize(l), marker = YT.markerName(l.name);
+    l.linesFileId = await M.writeTextFile(l, l.linesFileId,
+      "lines.txt", YT.serialize(l));
+    await M.writeCaptionsFile(l);
+    await M.writeCaptionsDevanagariFile(l);
+    l.captionsDirty = false;
     if (l.ytFileId) {
-      if (l.ytFileName !== marker)
-        await M.api("files/" + l.ytFileId, { method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: marker }) });
-      l.ytFileName = marker;
-      var r = await fetch("https://www.googleapis.com/upload/drive/v3/files/" +
-        l.ytFileId + "?uploadType=media",
-        { method: "PATCH",
-          headers: { Authorization: "Bearer " + M.token,
-                     "Content-Type": "text/plain" },
-          body: text });
-      if (!r.ok) throw new Error("upload");
-    } else {
-      var form = new FormData();
-      form.append("metadata", new Blob([JSON.stringify(
-        { name: marker, mimeType: "text/plain", parents: [l.id] })],
-        { type: "application/json" }));
-      form.append("file", new Blob([text], { type: "text/plain" }));
-      var r2 = await fetch(
-        "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
-        { method: "POST", headers: { Authorization: "Bearer " + M.token }, body: form });
-      if (!r2.ok) throw new Error("upload");
-      l.ytFileId = (await r2.json()).id; l.ytFileName = marker;
+      M.queueTrashAfterPush(l, l.ytFileId);
+      l.ytFileId = null; l.ytFileName = null;
     }
     l.lines.forEach(function (x) { x.ytDrive = true });
     return true;
@@ -435,7 +428,7 @@
     try {
       lesson.type = "youtube";
       lesson.lines.forEach(function (x, i) { x.num = i + 1 });
-      /* local only, even signed in; Push to Drive syncs markers */
+      /* local only, even signed in; Push syncs lines.txt + captions */
       lesson.lines.forEach(function (x) { x.ytDrive = false; x.unsynced = true });
       if (M.markUnsynced) M.markUnsynced(lesson);
       await M.saveLocal();

@@ -171,13 +171,17 @@ window.__studentHome=M.goLessons;window.__studentRefresh=function(){M.stop();M.t
 window.__studentPractice=function(teacherLesson){
   M.stop();
   var copy=teacherLesson.lines.map(function(l,i){
-    return{num:i+1,caption:l.caption||"",src:l.src||null,
+    return{num:i+1,caption:l.caption||"",
+      captionDevanagari:l.captionDevanagari||"",src:l.src||null,
       mimeType:l.mimeType||"",dur:l.dur||0,bundled:!!l.bundled,
       id:l.id||null,name:l.name||"",size:l.size||0,
       ytStart:l.ytStart,ytEnd:l.ytEnd,ytDrive:!!l.ytDrive,
-      fsStart:l.fsStart,fsEnd:l.fsEnd,fsDrive:!!l.fsDrive}});
+      fsStart:l.fsStart,fsEnd:l.fsEnd,fsDrive:!!l.fsDrive,
+      segment:l.segment}});
   M.openLesson(-1,true,{name:teacherLesson.name,type:teacherLesson.type||null,
-    youtubeId:teacherLesson.youtubeId||null,lines:copy,fromTeacher:true});
+    youtubeId:teacherLesson.youtubeId||null,lines:copy,fromTeacher:true,
+    extraCaptions:teacherLesson.extraCaptions||[],
+    extraCaptionsDevanagari:teacherLesson.extraCaptionsDevanagari||[]});
 };
 document.querySelectorAll("[data-to-teacher]").forEach(function(b){
   b.onclick=function(){if(window.__toTeacher)window.__toTeacher()}});

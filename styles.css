@@ -480,3 +480,15 @@ body{overflow-x:hidden}
   box-shadow:0 0 0 2px rgba(217,164,65,.75)}
 .line.caption-line.waiting{box-shadow:0 0 0 2px rgba(156,43,46,.55)}
 .line.caption-line::after{left:10px;right:10px;bottom:2px}
+
+/* English | Devanagari caption toggle: quiet pill under the
+   lesson title, only when Devanagari captions exist. */
+.script-toggle{display:flex;gap:2px;width:fit-content;margin:2px auto 6px;
+  padding:2px;border:1.5px solid var(--line,#d9b98a);border-radius:999px;
+  background:rgba(255,253,246,.7)}
+.script-toggle.hidden{display:none}
+.script-toggle button{border:none;background:transparent;color:var(--ink-dim);
+  font:inherit;font-size:13px;font-weight:600;padding:5px 14px;
+  border-radius:999px;cursor:pointer;min-height:32px}
+.script-toggle button.is-picked{background:var(--marigold-soft,#f6e7c3);
+  color:var(--ink)}

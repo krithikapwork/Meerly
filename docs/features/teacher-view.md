@@ -63,10 +63,16 @@ would — on the same practice page, not a separate preview.
   paused"; YouTube lessons exempt). Used bytes count bundled + local
   + Drive line sizes.
 - **Reorder**: drag a line's grip (or arrow keys on it); lines
-  renumber in the app immediately. Nothing is written to Drive on
-  the move; **Push to Drive** then renames files to `001, 002, …`
-  (or rewrites the YouTube marker file). Saving without sign-in
-  prompts sign-in ("Sign in to push to Drive.").
+  renumber in the app immediately, caption pair (English +
+  Devanagari) moving with the line. Nothing is written to
+  Drive on the move; **Push to Drive** then renames files to
+  `001, 002, …` and rewrites `lines.txt` + captions in the new
+  order. Saving without sign-in prompts sign-in ("Sign in to
+  push to Drive.").
+- **Captions** (quiet button in every teacher lesson): paste-all
+  + per-line editing in English and Devanagari, plain mismatch
+  count, Save local-first; Push writes `captions.txt` (+
+  `captions-devanagari.txt` when present).
 - **Delete lesson**: trash in the list or **Delete lesson** in an
   editor deletes immediately — no Delete/Keep confirmation —
   built-in never deletable. A "Deleted <name>" **Undo** bar shows
@@ -90,7 +96,7 @@ would — on the same practice page, not a separate preview.
   absolute stacking). The row reserves its strip, so headers,
   gear, back, titles, and Mirabai never sit under it. The
   standalone student page has no label or switch at all.
-- **Build stamp**: tiny "Meerly v42 · Dec 20, 9:52 AM" pinned in
+- **Build stamp**: tiny "Meerly v45 · Dec 21, 12:05 AM" pinned in
   the gold bottom border on every screen (student + teacher),
   visible without scrolling; a strip is reserved above it so
   pinned transport/controls never sit under it. Updated on every

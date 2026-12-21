@@ -218,6 +218,9 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
     });
     if(!isYt)M.loadLine(line,idx)
   });
+  /* toggle is student-view only; the teacher waveform page
+     keeps the English transcript */
+  if(window.MeerlyScript)window.MeerlyScript.paint(M,!M.teacherMode);
   M.updateCount();
   if(M.current.type==="youtube"){if(M.ytOpen)M.ytOpen(M.current)}
   else if(M.ytClose)M.ytClose();
@@ -226,7 +229,7 @@ M.loadLine=function loadLine(line,idx){
   window.MeerlyQueueLine(M,line,line.media,function(r){
     line.error=false;line.warmed=true;
     if(!r)return; /* waveform only — the line still plays */
-    if(line.fsEnd!=null&&r.dur){
+    if(window.MeerlyFullSong&&window.MeerlyFullSong.isSegment(line)&&r.dur){
       var a=line.fsStart/r.dur,b=line.fsEnd/r.dur;
       line.peaks=r.p.map(function(_,i){
         return r.p[Math.min(r.p.length-1,
