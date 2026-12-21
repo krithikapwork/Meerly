@@ -2176,6 +2176,113 @@ test("drive reading tolerant: messy folders, bad markers, one broken lesson", as
   assert.match(lessons, /\/folder\/\.test\(f\.mimeType\|\|""\)/);
 });
 
+test("connect never hangs: real root shape + hanging marker -> Retry", async () => {
+  // Exact Dec 21 Drive shape: assignment.txt at root, Prahlada
+  // with full + old/new manifests + both captions + line wavs.
+  const F = (id, name) => ({ id, name,
+    mimeType: "application/vnd.google-apps.folder" });
+  const A = (id, name, mimeType = "audio/wav") => ({ id, name, mimeType });
+  const T = (id, name) => ({ id, name, mimeType: "text/plain" });
+  const prahlada = [A("full", "000 - full.m4a", "audio/mp4"),
+    T("old", "000 - lines.txt"), T("lines", "lines.txt"),
+    T("caps", "captions.txt"), T("capsd", "captions-devanagari.txt")];
+  for (let i = 1; i <= 20; i++)
+    prahlada.push(A("w" + i, String(i).padStart(3, "0") + ".wav"));
+  const tree = {
+    root: [T("asg", "assignment.txt"), F("dhy", "Dhyana Slokam"),
+      F("gaj", "Gajendra"), F("kun", "Kunti Stuti"),
+      F("pra", "Prahlada"), F("sud", "Sudhamayee")],
+    dhy: [A("d1", "001.wav"), A("d2", "002.wav")],
+    gaj: [T("g1", "Gajendra.txt")],
+    kun: [A("k1", "000 - full.m4a", "audio/mp4"),
+          T("k2", "000 - lines.txt")],
+    pra: prahlada,
+    sud: [T("s1", "000 - youtube.txt")],
+  };
+  const bodies = {
+    asg: "Prahlada\n1-10\n",
+    lines: "Meerly full-song lesson\n000 - full.m4a\n" +
+      Array.from({ length: 20 }, (_, i) =>
+        "0:" + String(i * 6).padStart(2, "0") + ".00-0:" +
+        String(i * 6 + 5).padStart(2, "0") + ".00").join("\n") + "\n",
+    old: "Meerly full-song lesson\n0:00.0-0:29.3\n0:29.3-0:56.0\n",
+    caps: Array.from({ length: 20 }, (_, i) => "Caption " + (i + 1)).join("\n"),
+    capsd: Array.from({ length: 20 }, (_, i) => "पंक्ति " + (i + 1)).join("\n"),
+    g1: "https://www.youtube.com/watch?v=abcdefghijk\n0:15-0:29\n",
+    k2: "Meerly full-song lesson\n0:00.0-0:10.0\n0:10.0-0:20.0\n",
+    s1: "https://www.youtube.com/watch?v=SoeO0lfM2sk\n0:07-0:14\n",
+  };
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [], $: () => null };
+    const sandbox = { console, setTimeout, clearTimeout,
+      navigator: { onLine: true }, localStorage: {},
+      document: { querySelector: () => null, addEventListener() {} },
+      fetch: async (u) => {
+        const id = String(u).match(/files\/([^?]+)/)[1];
+        return { ok: true, text: async () => bodies[id] || "" };
+      } };
+    sandbox.window = { MeerlyStudent: M, MeerlyTeacherPractice: M,
+      addEventListener() {} };
+    vm.runInNewContext(read("js/shared/youtube.js"), sandbox);
+    vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
+    vm.runInNewContext(read(rel), sandbox);
+    M.driveList = async (id) => tree[id] || [];
+    const state = { failed: false };
+    const found = await M.collectLessons(tree.root, 0, state);
+    assert.equal(JSON.stringify(found.map((l) => [l.name, l.lines.length])),
+      JSON.stringify([["Dhyana Slokam", 2], ["Gajendra", 1],
+        ["Kunti Stuti", 2], ["Prahlada", 20], ["Sudhamayee", 1]]),
+      rel + ": real root shape collects, assignment.txt not a lesson");
+    assert.equal(state.failed, false, rel + ": no failure on real shape");
+  }
+  // Hanging marker body: FetchTimeout deadline covers r.text(),
+  // and connect's overall deadline ends Connecting with Retry.
+  const helpers = read("js/shared/helpers.js");
+  assert.ok(!/clearTimeout\(t\)/.test(helpers),
+    "fetch deadline stays armed through the body read");
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    const src = read(rel);
+    assert.match(src, /connectDeadlineMs==null\?25000/,
+      rel + ": overall connect deadline");
+    assert.match(src, /Promise\.all\(folders\.map/,
+      rel + ": folders read in parallel");
+  }
+  // Behavioural: a driveList that never resolves still ends
+  // Connecting within the deadline, with Retry state.
+  const els = {};
+  const mkEl = () => ({ textContent: "", disabled: false, style: {},
+    classList: { _s: new Set(["hidden"]),
+      toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); },
+      contains(c) { return this._s.has(c); } } });
+  for (const id of ["connectDriveBtn","driveMsg","driveActions",
+                    "lessonsScreen","connectBtn","changeFolderBtn",
+                    "folderRetryBtn","driveRetryBtn","folderNameText",
+                    "folderDetail","connectedPill"]) els[id] = mkEl();
+  els.lessonsScreen.classList._s.delete("hidden");
+  const M2 = { CFG: { DRIVE_API_KEY: "k" }, lessons: [],
+    DEFAULT_LESSON: { name: "Hare Rama", lines: [{ bundled: true }] },
+    $: (id) => els[id] || null, refreshButtons() {}, show() {},
+    connectDeadlineMs: 60, minConnectMs: 0,
+    renderLessons() { this.paintDriveHome(); } };
+  const sb = { window: { MeerlyStudent: M2 }, console, setTimeout,
+    clearTimeout, localStorage: {}, navigator: { onLine: true },
+    document: { querySelector: () => null } };
+  vm.runInNewContext(read("js/shared/full-song.js"), sb);
+  vm.runInNewContext(read("js/student/lessons-drive.js"), sb);
+  M2.renderLessons = function () { this.paintDriveHome(); };
+  M2.driveMeta = async () => ({ name: "Meerly Lessons" });
+  M2.driveList = () => new Promise(() => {}); // hangs forever
+  await M2.connect(
+    "https://drive.google.com/drive/folders/Abcdefghijklmnopqrstuv",
+    "lessonsScreen");
+  assert.equal(M2.connecting, false, "Connecting ends, never infinite");
+  assert.equal(M2.driveMsg, "Couldn't connect to Drive",
+    "plain failure line for Retry");
+  assert.equal(els.driveRetryBtn.disabled, false, "Retry usable");
+});
+
 test("youtube end-to-end: save local orange, push marker, student reads it", async () => {
   // teacher side: unsynced until pushed, Push visible in the list
   const lessons = read("js/teacher/lessons.js");

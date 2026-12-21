@@ -429,12 +429,18 @@ window.MeerlyYourTurnVolume=function(){
 /* No network call may hang the UI: Drive reads time out in 10s
    and surface as the plain couldn't-connect state with Retry. */
 window.MeerlyFetchTimeout=function(url,opts,ms){
-  opts=opts||{};
+  opts=opts||{};ms=ms||10000;
+  /* The deadline covers the BODY too: clearing the timer when
+     headers arrive left r.text()/r.json() able to hang forever
+     on iOS — "Connecting to Drive…" with only Hare Rama
+     (Dec 21 screenshot). Keep the abort armed until it fires;
+     aborting an already-read response is harmless. */
   if(window.AbortController){
     var c=new AbortController();opts.signal=c.signal;
-    var t=setTimeout(function(){c.abort()},ms||10000);
-    return fetch(url,opts).then(function(r){clearTimeout(t);return r},
-      function(e){clearTimeout(t);throw e});
+    setTimeout(function(){c.abort()},ms);
+    return fetch(url,opts);
   }
-  return fetch(url,opts);
+  return Promise.race([fetch(url,opts),
+    new Promise(function(_,rej){
+      setTimeout(function(){rej(new Error("timeout"))},ms)})]);
 };

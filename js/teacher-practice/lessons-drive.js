@@ -87,10 +87,14 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
     try{return await M.markerText(file.id)}
     catch(e){markerFailed=markerFailed||e;return null}
   }
-  var linesText=await textOf(linesFile),
-      legacyText=await textOf(legacyLinesFile),
-      capsText=await textOf(capFile),
-      capsDevText=await textOf(capDevFile);
+  /* Parallel: sequential marker downloads made connect time
+     the SUM of every file (15+ tiny downloads, each able to
+     stall) — home sat on "Connecting to Drive…". */
+  var texts=await Promise.all([textOf(linesFile),
+      textOf(legacyLinesFile),textOf(capFile),
+      textOf(capDevFile)]),
+      linesText=texts[0],legacyText=texts[1],
+      capsText=texts[2],capsDevText=texts[3];
   var caps=capsText==null?null:CAP.parse(capsText),
       capsDev=capsDevText==null?null:CAP.parse(capsDevText);
   function applyCaps(lesson){
@@ -300,14 +304,21 @@ M.collectLessons=async function collectLessons(files,depth,state){
   if(lesson.lines.length)found.push(lesson);
   if(depth>=2)return found;
   var folders=(Array.isArray(files)?files:[]).filter(function(f){return f&&f.id&&/folder/.test(f.mimeType||"")});
-  for(var i=0;i<folders.length;i++){
+  /* Folders in parallel (order preserved): one slow/broken
+     lesson folder must not block every other lesson. */
+  var perFolder=await Promise.all(folders.map(async function(folder){
     try{
-      var sub=await M.driveList(folders[i].id),
+      var sub=await M.driveList(folder.id),
           got=await M.collectLessons(sub,depth+1,state);
       got.forEach(function(l){
-        if(l.name==="Lessons")l.name=folders[i].name;found.push(l)});
-    }catch(e){state.failed=true;if(e&&e.status&&!state.failedStatus)state.failedStatus=e.status}
-  }
+        if(l.name==="Lessons")l.name=folder.name});
+      return got;
+    }catch(e){state.failed=true;
+      if(e&&e.status&&!state.failedStatus)state.failedStatus=e.status;
+      return[]}
+  }));
+  perFolder.forEach(function(got){
+    got.forEach(function(l){found.push(l)})});
   return found;
 };
 M.driveConnected=false;M.driveMsg="";M.driveState="";
@@ -383,18 +394,32 @@ M.connect=async function connect(link,origin){
     if(!M.lessons.length)M.lessons=[M.DEFAULT_LESSON];
     M.renderLessons();}
   try{
-    var fid=M.folderId(link),
-        meta=await M.driveMeta(fid).catch(function(e){
-          if(e&&e.status)throw e;return null}),
-        top=await M.driveList(fid),state={failed:false},
-        assignmentP=M.readAssignment(top),
-        found=await M.collectLessons(top,0,state);
+    var fid=M.folderId(link);
+    /* Overall deadline: whatever stalls underneath (a marker
+       body, a folder list, the assignment read), Connecting
+       ends in the plain couldn't-connect + Retry state —
+       never an infinite spinner (Dec 21 screenshot). */
+    var work=(async function(){
+      var meta=await M.driveMeta(fid).catch(function(e){
+            if(e&&e.status)throw e;return null}),
+          top=await M.driveList(fid),state={failed:false},
+          assignmentP=M.readAssignment(top),
+          found=await M.collectLessons(top,0,state),
+          assignment=await assignmentP;
+      return{meta:meta,top:top,state:state,found:found,
+        assignment:assignment};
+    })();
+    var got=await Promise.race([work,
+      new Promise(function(_,rej){setTimeout(function(){
+        rej(new Error("timeout"))},
+        M.connectDeadlineMs==null?25000:M.connectDeadlineMs)})]);
+    var meta=got.meta,top=got.top,state=got.state,found=got.found;
     if(gen!==M._connectGen)return; /* disconnected meanwhile */
     if(meta&&meta.name)M.driveFolderName=meta.name;
     if(!found.length&&state.failed){
       var fe=new Error("folder");
       if(state.failedStatus)fe.status=state.failedStatus;throw fe}
-    M.setAssignments(await assignmentP);M.assignmentFolderId=fid;
+    M.setAssignments(got.assignment);M.assignmentFolderId=fid;
     try{localStorage.meerlyFolder=link}catch(e){}
     M.driveConnected=true;M.driveLessonCount=found.length;
     M.driveState=found.length?"connected":(top.length?"no-lessons":"empty");
