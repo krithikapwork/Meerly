@@ -29,7 +29,7 @@ try {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=55">
+<link rel="stylesheet" href="styles.css?v=56">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -130,7 +130,7 @@ try {
     <div id="views" class="hidden">
       <button id="listView" aria-pressed="false">List</button>
       <button id="focusView" aria-pressed="false">Focus</button>
-      <button id="chooseLines" aria-pressed="false">Select</button>
+      <button id="chooseLines" aria-pressed="false">Select &amp; trim</button>
     </div>
     <div class="select-row">
       <span class="count" id="selectCount"></span>
@@ -147,7 +147,7 @@ try {
       <p class="yt-error hidden" id="ytError" role="status"></p>
     </div>
     <div id="phase" role="status"></div>
-    <div id="focusPanel" class="hidden"><div id="lineNo"></div><div id="verse"></div></div>
+    <div id="focusPanel" class="hidden"><div id="lineNo"></div><button id="focusCheck" hidden></button><div id="verse"></div><div id="focusTrim"></div></div>
     <div class="lines" id="lines"></div>
     <p class="yt-error hidden" id="playError" role="status"></p>
     <div class="bottom-bar">
@@ -238,18 +238,6 @@ try {
 </div>
 
 </div><p class="build-stamp" data-build-stamp></p></div></main>
-<dialog id="portion" aria-labelledby="portionTitle">
-  <header><h2 id="portionTitle"></h2><button id="portionCancel">Cancel</button></header>
-  <p id="portionText"></p>
-  <div class="portionTimes"><label for="fromTime">Start <output id="fromLabel"></output></label><label for="toTime">End <output id="toLabel"></output></label></div>
-  <div id="trimTrack">
-    <input type="range" id="fromTime" min="0" max="1000" step="1" aria-label="Start time">
-    <div id="trimWave"><canvas width="760" height="144" aria-hidden="true"></canvas><div id="trimRegion"></div></div>
-    <input type="range" id="toTime" min="0" max="1000" step="1" aria-label="End time">
-  </div>
-  <span id="trimNote" role="status"></span>
-  <footer><button id="portionReset">Reset</button><button id="portionPreview">Preview</button><button id="portionApply">Apply</button></footer>
-</dialog>
 <dialog id="downloads" aria-labelledby="storageTitle">
   <h2 id="storageTitle">Storage &amp; downloads</h2>
   <p id="storageStatus" role="status"></p>
@@ -260,22 +248,22 @@ try {
   <button type="button" id="resetStudent">Reset app</button>
   <form method="dialog"><button>Close</button></form>
 </dialog>
-<script src="config.js?v=55"></script>
-<script src="assets/mirabai.js?v=55"></script>
-<script src="assets/bundled-lesson.js?v=55"></script>
-<script src="js/shared/helpers.js?v=55"></script>
-<script src="js/shared/youtube.js?v=55"></script>
-<script src="js/shared/full-song.js?v=55"></script>
-<script src="js/student/state.js?v=55"></script>
-<script src="js/student/downloads.js?v=55"></script>
-<script src="js/student/lessons-drive.js?v=55"></script>
-<script src="js/student/waveform-controls.js?v=55"></script>
-<script src="js/student/lesson-lines.js?v=55"></script>
-<script src="js/student/playback.js?v=55"></script>
-<script src="js/student/controls-settings.js?v=55"></script>
-<script src="js/student/views.js?v=55"></script>
-<script src="js/student/portions.js?v=55"></script>
-<script src="js/student/connect-settings.js?v=55"></script>
-<script src="js/student/youtube-playback.js?v=55"></script>
+<script src="config.js?v=56"></script>
+<script src="assets/mirabai.js?v=56"></script>
+<script src="assets/bundled-lesson.js?v=56"></script>
+<script src="js/shared/helpers.js?v=56"></script>
+<script src="js/shared/youtube.js?v=56"></script>
+<script src="js/shared/full-song.js?v=56"></script>
+<script src="js/student/state.js?v=56"></script>
+<script src="js/student/downloads.js?v=56"></script>
+<script src="js/student/lessons-drive.js?v=56"></script>
+<script src="js/student/waveform-controls.js?v=56"></script>
+<script src="js/student/lesson-lines.js?v=56"></script>
+<script src="js/student/playback.js?v=56"></script>
+<script src="js/student/controls-settings.js?v=56"></script>
+<script src="js/student/views.js?v=56"></script>
+<script src="js/student/portions.js?v=56"></script>
+<script src="js/student/connect-settings.js?v=56"></script>
+<script src="js/student/youtube-playback.js?v=56"></script>
 </body>
 </html>

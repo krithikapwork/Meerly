@@ -139,24 +139,34 @@ with sync_playwright() as pw:
         tap('#clearAll')
         assert t.is_disabled('#playBtn')
         tap('#selectAll')
+        def drag_range(sel,at,delta):
+            rail=t.locator(sel+' .rail').first
+            rail.scroll_into_view_if_needed()
+            box=rail.bounding_box()
+            x,y=box['x']+at*box['width'],box['y']+2
+            t.mouse.move(x,y)
+            t.mouse.down()
+            t.mouse.move(x+delta*box['width'],y,steps=5)
+            t.mouse.up()
+        assert t.is_disabled('#clearPortions')
+        assert t.is_visible('#focusTrim .rail')
+        drag_range('#focusTrim',0,.15)
+        drag_range('#focusTrim',1,-.25)
+        assert t.locator('.trimmed').count()==1
+        tap('#listView')
+        assert t.locator('#lines .portionBar:visible').count()==9
+        drag_range('#lines',.5,.1)
+        assert t.evaluate('()=>{const l=MeerlyStudent.current.lines[3];return Math.abs(l.start-.25)<.02 && Math.abs(l.end-l.start-.6)<.02}')
+        snap('portion')
+        t.locator('.line').nth(1).tap()
+        tap('#clearPortions')
+        assert t.locator('.trimmed').count()==0 and t.locator('.line.selected').count()==8
+        assert t.is_disabled('#clearPortions')
+        tap('#selectAll')
+        tap('#focusView')
         if w==390:
-            tap('.trimLine')
-            t.wait_for_selector('#trimWave.drawn')
-            t.fill('#fromTime','200')
-            t.fill('#toTime','800')
-            tap('#portionPreview')
-            t.wait_for_function("portionPreview.innerText==='Stop'")
-            snap('portion')
-            tap('#portionApply')
-            assert t.locator('.trimmed').count()==1
-            tap('.trimLine')
-            tap('#portionReset')
-            tap('#portionCancel')
-            assert t.evaluate('MeerlyStudent.current.lines[3].start')==.2
+            drag_range('#focusTrim',0,.25)
             t.select_option('#rate','2')
-        tap('#chooseLines')
-        if w==390:
-            assert '✂' in t.inner_text('#lineNo')
         tap('#playBtn')
         t.wait_for_function('document.querySelector("audio").currentTime>0.05')
         if w==390:
@@ -165,6 +175,11 @@ with sync_playwright() as pw:
             assert t.evaluate('MeerlyStudent.curMedia.currentTime>=0.59')
         tap('#listView')
         assert t.is_visible('#lines') and t.is_visible('#stopBtn')
+        assert t.is_visible('#lines .rail')
+        drag_range('#lines',1,-.1)
+        assert t.is_visible('#stopBtn')
+        tap('#chooseLines')
+        assert not t.is_visible('#lines .rail')
         t.select_option('#rate','0.75')
         tap('#focusView')
         assert t.is_visible('#focusPanel')
@@ -185,10 +200,7 @@ with sync_playwright() as pw:
             t.wait_for_selector('.lesson-retry' if lesson == 'Broken' else '.line')
             if w==390 and lesson in ('Full','Video'):
                 tap('#chooseLines')
-                tap('.trimLine')
-                t.wait_for_selector('#portionApply:enabled')
-                t.fill('#toTime','700')
-                tap('#portionApply')
+                drag_range('#lines',1,-.3)
                 assert t.locator('.trimmed').count()==1
                 tap('#chooseLines')
             if lesson == 'Full':

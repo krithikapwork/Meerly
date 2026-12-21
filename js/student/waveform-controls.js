@@ -61,7 +61,7 @@ M.refreshButtons=function refreshButtons(){
     /* A portion counts even on a deselected line — it is still
        there to clear — but not on a line that failed to load,
        whose waveform (and portion) is no longer on screen. */
-    if(!l.error&&(l.start>0.001||l.end<0.999))portions++});
+    if(!l.error&&(l.start>0||l.end<1))portions++});
   var loading=false;
   if(M.audioStore&&!M.playing&&M.current&&M.current.type!=="youtube"){
     var first=M.current.lines[M.playStartIndex()];
@@ -72,8 +72,8 @@ M.refreshButtons=function refreshButtons(){
   M.$("stopBtn").disabled=!M.playing;
   M.$("selectAll").disabled=!M.current||selable===0||sel>=selable;
   M.$("clearAll").disabled=!M.current||sel===0;
-  M.$("clearPortions").classList.toggle("hidden",!!M.captionMode);
-  M.$("clearPortions").disabled=!M.current||portions===0||!!M.captionMode;
+  if(!M.addTrims)M.$("clearPortions").classList.toggle("hidden",!!M.captionMode);
+  M.$("clearPortions").disabled=!M.current||portions===0||(!M.addTrims&&!!M.captionMode);
   M.$("connectBtn").disabled=M.connecting||!M.$("folder").value.trim();
   M.$("pasteBtn").disabled=M.connecting;
   M.$("folder").disabled=M.connecting;

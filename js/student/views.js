@@ -119,31 +119,34 @@
   };
 
   let focus=false,selecting=false,active=-1;
-  function view(next,edit=false){
+  function view(next,edit=selecting){
     focus=next;selecting=edit;
-    const single=focus&&!edit;
-    screen.classList.toggle("single",single);
+    screen.classList.toggle("single",focus);
     screen.classList.toggle("editing",edit);
-    $("focusPanel").classList.toggle("hidden",!single);
+    $("focusPanel").classList.toggle("hidden",!focus);
     $("listView").setAttribute("aria-pressed",String(!focus));
     $("focusView").setAttribute("aria-pressed",String(focus));
-    $("chooseLines").textContent=edit?"Done":"Select";
+
     $("chooseLines").setAttribute("aria-pressed",String(edit));
     M.paintView();
-    if(!single)M.current.lines[active]?.el?.scrollIntoView({block:"nearest"});
+    if(!focus)M.current.lines[active]?.el?.scrollIntoView({block:"nearest"});
   }
-  M.openView=range=>{active=-1;M.addTrims?.();view(!!range)};
+  M.openView=range=>{active=-1;M.addTrims?.();view(!!range,false)};
   $("focusView").onclick=()=>view(true);
   $("listView").onclick=()=>view(false);
   $("chooseLines").onclick=()=>view(focus,!selecting);
   M.paintProgress=fraction=>{
-    if(focus&&!selecting)$("verse").style.setProperty("--read",Math.min(100,Math.max(0,fraction*100))+"%");
+    if(focus)$("verse").style.setProperty("--read",Math.min(100,Math.max(0,fraction*100))+"%");
   };
   M.paintView=function(){
     if(!M.current?.lines||screen.classList.contains("loading-lesson"))return;
     const lines=M.current.lines;
     const marked=M.playing&&lines.findIndex(l=>l.el?.matches(".playing-now,.waiting"));
-    const i=M.playing&&marked>=0?marked:M.playStartIndex();
+    let i=M.playing&&marked>=0?marked:M.playStartIndex();
+    const browsing=focus&&selecting&&!M.playing;
+    if(browsing&&lines[active]?.el&&!lines[active].error)i=active;
+    if(browsing&&i<0)i=lines.findIndex(l=>l.el&&!l.error);
+    if(focus&&selecting)M.showTrim(lines[i],i);
     const line=lines[i],quiet=M.playing&&line?.el?.classList.contains("waiting");
     screen.classList.toggle("running",!!M.playing);
     screen.classList.toggle("quiet",!!quiet);
@@ -152,17 +155,18 @@
     const text=line?window.MeerlyScript.text(line,i,M.captionScript)||"Line "+(i+1):"Select lines to practise";
     if($("verse").textContent!==text)$("verse").textContent=text;
     if(active!==i||!M.playing)M.paintProgress(0);
+    if(i!==active&&line&&M.playing&&selecting&&!focus)M.revealPortion(line);
     active=i;
-    $("previous").disabled=$("next").disabled=lines.filter(l=>l.sel&&!l.error).length<2;
-    $("chooseLines").disabled=selecting&&!line;
+    $("previous").disabled=$("next").disabled=lines.filter(l=>(browsing||l.sel)&&l.el&&!l.error).length<2;
+
   };
   for(const [id,step] of [["previous",-1],["next",1]]){
     $(id).onclick=()=>{
-      const indices=M.current.lines.map((l,i)=>l.sel&&!l.error&&l.inScope!==false?i:-1).filter(i=>i>=0);
+      const indices=M.current.lines.map((l,i)=>(l.sel||(focus&&selecting&&!M.playing))&&!l.error&&l.inScope!==false?i:-1).filter(i=>i>=0);
       if(!indices.length)return;
       const index=indices[(indices.indexOf(active)+step+indices.length)%indices.length];
       if(M.playing)M.startFromLine(index,false);
-      else{M.resumeIdx=index;M.refreshButtons()}
+      else{active=index;M.resumeIdx=index;M.refreshButtons()}
     };
   }
   const refresh=M.refreshButtons;

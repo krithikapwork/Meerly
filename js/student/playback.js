@@ -166,8 +166,8 @@ M.playLine=function playLine(idx,fromTimer,turn){
   if(M.setGuide)M.setGuide(m,turn);
   try{m.preservesPitch=true}catch(e){}
   m.playbackRate=(+M.$("speed").value>0?+M.$("speed").value:1);
-  if(line.end-line.start<0.03){line.start=0;line.end=1}
-  var startFrac=line.start;
+  if(line.end-line.start<0.02999){line.start=0;line.end=1}
+  var startFrac=line.start,previousEnd=line.end;
   var FS=window.MeerlyFullSong,seg=FS&&FS.isSegment(line);
   function segStartT(){return seg?FS.segStart(line):startFrac*dur}
   function segEndT(d){return seg?FS.segEnd(line):
@@ -302,6 +302,7 @@ M.playLine=function playLine(idx,fromTimer,turn){
   var tick=function(){
     if(!M.playing||mySeg!==M.seg||endHandled)return;
     var d=knownDur();
+    startFrac=line.start;
     if(d){dur=d;startT=segStartT();
       if(!seg){line.dur=d;line.durKnown=true}}
     /* Full line: play to the real end (never a guessed duration),
@@ -310,6 +311,12 @@ M.playLine=function playLine(idx,fromTimer,turn){
     var endT=seg?FS.segEnd(line):
       (dur?(line.end<0.999?line.end*dur:dur):Infinity);
     var ct=m.currentTime;
+    // When a handle moves past the playhead, stay on this line.
+    const shortened=line.end<previousEnd;
+    previousEnd=line.end;
+    if(M.addTrims&&dur&&!seekPending&&(ct<startT-.025||(shortened&&ct>=endT))){
+      armed=false;seekToStart();
+    }
     if(M.paintProgress&&endT>startT)M.paintProgress((ct-startT)/(endT-startT));
     if(Math.abs(ct-lastCt)>0.01){lastCt=ct;lastProgress=Date.now()}
     else if(Date.now()-lastProgress>3000&&!endHandled){
