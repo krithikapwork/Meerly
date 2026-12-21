@@ -43,3 +43,19 @@ M.setBackLabel=function setBackLabel(id,origin){var b=M.$(id),name=M.SCREEN_NAME
   b.setAttribute("aria-label",name?"Back — "+name:"Back");
   b.title=name?"Back — "+name:"Back"}
 })(window.MeerlyStudent);
+
+// GitHub Pages fills branch.txt at build time. Keep the normal release
+// stamp for main, local static servers and unavailable metadata.
+(function(){
+  const stamp=document.querySelector("[data-build-stamp]");
+  if(!stamp||!window.fetch)return;
+  window.fetch("branch.txt",{cache:"no-store"})
+    .then(response=>response.ok?response.text():"")
+    .then(text=>{
+      const branch=text.trim().replace(/^refs\/heads\//,"");
+      if(!branch||branch==="main"||/[\s<>]/.test(branch))return;
+      const version=stamp.textContent.split(" · ")[0];
+      stamp.textContent=version+" · "+branch;
+      stamp.title=stamp.textContent;
+    }).catch(()=>{});
+})();

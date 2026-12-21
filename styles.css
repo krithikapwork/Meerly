@@ -556,3 +556,4 @@ body{overflow-x:hidden}
   border:1px solid #d9b98a;background:#fff7e6;color:var(--maroon);border-radius:15px;
   font:inherit;font-weight:600}
 #downloads form button{color:white;background:var(--maroon)}
+.build-stamp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

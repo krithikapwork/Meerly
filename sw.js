@@ -50,6 +50,7 @@ self.addEventListener("fetch",function(e){
   if(req.method!=="GET")return;
   var url=new URL(req.url);
   if(url.origin!==self.location.origin)return; /* Drive/Google: network */
+  if(url.pathname.endsWith("/branch.txt"))return; /* Live deployment metadata */
   /* Dynamic install manifest: ?folder= must survive Add to Home
      Screen (static start_url drops it; home-screen storage is
      separate from Safari). Names/icons match the static files. */
