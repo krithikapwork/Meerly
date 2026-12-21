@@ -17,16 +17,19 @@ M.$("firstHome").onclick=M.goLessons;
 M.$("errHome").onclick=M.goLessons;
 M.$("emptyHome").onclick=M.goLessons;
 M.$("selectAll").onclick=function(){M.current.lines.forEach(function(l){
-  if(!l.error){l.sel=true;l.el.classList.add("selected");
+  if(!l.error&&l.inScope!==false&&l.el){l.sel=true;
+    l.el.classList.add("selected");
     l.el.setAttribute("aria-pressed","true")}});M.updateCount()};
 M.$("clearAll").onclick=function(){M.stop();M.current.lines.forEach(function(l){
+  if(l.inScope===false||!l.el)return;
   l.sel=false;l.el.classList.remove("selected");
   l.el.setAttribute("aria-pressed","false")});M.updateCount()};
 /* clear every line's portion back to the whole line; which lines
    are selected is left as it is, and playback carries on into
    the rest of the line (trim edits apply live) */
 M.$("clearPortions").onclick=function(){if(!M.current)return;
-  M.current.lines.forEach(function(l){l.start=0;l.end=1;
+  M.current.lines.forEach(function(l){
+    if(l.inScope===false)return;l.start=0;l.end=1;
     if(l.cv&&!l.error)M.paintWave(l)});
   M.paintTransport()};
 M.$("settingsBtn").onclick=function(){
@@ -147,7 +150,7 @@ M.disconnectDrive=function disconnectDrive(){
   M.lastLink="";M.driveConnected=false;M.driveMsg="";M.offline=false;
   M.driveState="";M.driveFolderName="";M.driveLessonCount=null;
   if(M.paintFolderCard)M.paintFolderCard();
-  M.assignment=null;M.assignmentFolderId=null;
+  if(M.setAssignments)M.setAssignments([]);else{M.assignments=[];M.assignment=null}M.assignmentFolderId=null;
   M.lessons=[M.DEFAULT_LESSON];M.picked=0;
   M.$("folder2").value="";if(M.$("folder"))M.$("folder").value="";
   M.renderLessons();

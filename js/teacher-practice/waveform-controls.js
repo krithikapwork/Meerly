@@ -40,18 +40,22 @@ M.paintTransport=function paintTransport(){
     (M.resumeLine&&M.current.lines.indexOf(M.resumeLine)>=0&&!M.resumeLine.error));
   M.$("playBtn").disabled=M.playing||!canPlay||!!M.ytBlocked;
   M.$("stopBtn").disabled=!M.playing;
-  var selectable=M.current?M.current.lines.filter(function(l){return !l.error}).length:0;
+  var selectable=M.current?M.current.lines.filter(function(l){
+    return !l.error&&l.inScope!==false}).length:0;
   M.$("selectAll").disabled=!M.current||sel>=selectable;
   M.$("clearAll").disabled=!M.current||sel===0;
   var portions=M.current?M.current.lines.some(function(l){
-    return !l.error&&(l.start>0.001||l.end<0.999)}):false;
+    return !l.error&&l.inScope!==false&&
+      (l.start>0.001||l.end<0.999)}):false;
   M.$("clearPortions").classList.toggle("hidden",!!M.captionMode);
   M.$("clearPortions").disabled=!portions||!!M.captionMode;
 }
 M.updateCount=function updateCount(){
   if(!M.current){M.paintTransport();return}
-  var sel=M.current.lines.filter(function(l){return l.sel}).length;
-  M.$("selectCount").textContent=sel+" of "+M.current.lines.length+" lines";
+  var scoped=M.current.lines.filter(function(l){
+    return l.inScope!==false});
+  var sel=scoped.filter(function(l){return l.sel}).length;
+  M.$("selectCount").textContent=sel+" of "+scoped.length+" lines";
   M.paintTransport();
 }
 /* after a reorder every line takes its new number — label, buttons,

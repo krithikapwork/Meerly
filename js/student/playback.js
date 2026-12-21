@@ -28,12 +28,13 @@ M.primeEl=function primeEl(m,line){
 M.primeSelected=function primeSelected(extra){
   if(!M.current)return;
   M.current.lines.forEach(function(l,i){
-    if(l.error)return;
+    if(l.error||l.inScope===false)return;
     if(M.playing&&i===M.cur)return;
     if(l.sel||l===extra)M.primeEl(l.mediaEl,l);
   });
 }
 M.setSel=function setSel(line,val){
+  if(line.inScope===false)val=false; /* scoped out: never joins */
   line.sel=val;
   if(line.el){line.el.classList.toggle("selected",val);
     line.el.setAttribute("aria-pressed",String(val))}
@@ -50,7 +51,7 @@ M.nextSelected=function nextSelected(from){
   var n=M.current.lines.length;
   for(var k=0;k<n;k++){
     var i=from<0?k:(from+1+k)%n,l=M.current.lines[i];
-    if(l.sel&&!l.error)return i;
+    if(l.sel&&!l.error&&l.inScope!==false)return i;
   }
   return -1;
 }
@@ -59,7 +60,7 @@ M.clearPlaying=function clearPlaying(){
     e.classList.remove("playing-now","waiting")});
   M.$("lines").classList.remove("has-playing");
   if(M.current)M.current.lines.forEach(function(l){
-    if(l.badge)l.badge.textContent="Playing";
+    if(window.MeerlyNowBadge)window.MeerlyNowBadge.set(l.badge,"playing");
     if(l.cv){l.cv.querySelectorAll("i.played").forEach(function(b){b.classList.remove("played")});
       var head=l.cv.querySelector(".playhead");
       if(head)head.style.left=(l.start*100)+"%"}
@@ -114,7 +115,7 @@ M.startPlayback=function startPlayback(idx,fromTimer){
 M.startFromLine=function startFromLine(idx,fromTimer){
   if(!M.current)return;
   var line=M.current.lines[idx];
-  if(!line||line.error)return;
+  if(!line||line.error||line.inScope===false)return;
   if(!line.sel)M.setSel(line,true);
   M.startPlayback(idx,fromTimer);
 }
@@ -359,7 +360,7 @@ M.finish=function finish(line,len,speed,mySeg){
   if(!pauses||!(len>0)){M.advance();return}
   line.el.classList.remove("playing-now");
   line.el.classList.add("waiting");
-  if(line.badge)line.badge.textContent="Your turn";
+  if(window.MeerlyNowBadge)window.MeerlyNowBadge.set(line.badge,"yourturn");
   /* Your-turn volume: 0% (default) is the silent pause as
      before; above 0 the same portion replays quietly while
      she repeats, once per pause window, then normal volume

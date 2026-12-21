@@ -455,7 +455,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       });
       var box = el("lines"); if (box) box.classList.remove("has-playing");
       if (M.current) M.current.lines.forEach(function (l) {
-        if (l.badge) l.badge.textContent = "Playing";
+        if (l.badge && window.MeerlyNowBadge) window.MeerlyNowBadge.set(l.badge, "playing");
         if (l.cv) l.cv.querySelectorAll("i.played").forEach(function (x) { x.classList.remove("played") });
       });
     }
@@ -511,7 +511,8 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       var lines = M.current.lines, n = lines.length;
       for (var k = 0; k < n; k++) {
         var i = from < 0 ? k : (from + 1 + k) % n;
-        if (lines[i].sel && !lines[i].error) return i;
+        if (lines[i].sel && !lines[i].error &&
+            lines[i].inScope !== false) return i;
       }
       return -1;
     }
@@ -548,7 +549,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       var box = el("lines"); if (box) box.classList.add("has-playing");
       if (line.el) {
         line.el.classList.add(phase && phase.quiet ? "waiting" : "playing-now");
-        if (phase && phase.quiet && line.badge) line.badge.textContent = "Your turn";
+        if (phase && phase.quiet && line.badge && window.MeerlyNowBadge) window.MeerlyNowBadge.set(line.badge, "yourturn");
         var _r = line.el.getBoundingClientRect ? line.el.getBoundingClientRect() : null,
             _bd = line.el.parentElement;
         if (!_r || !_bd || _r.top < _bd.getBoundingClientRect().top || _r.bottom > _bd.getBoundingClientRect().bottom)
@@ -663,7 +664,8 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (idx == null || idx < 0) idx = nextSelected(-1);
       if (idx < 0) return;
       var line = M.current.lines[idx];
-      if (line && !line.sel) {
+      if (!line || line.inScope === false) return;
+      if (!line.sel) {
         line.sel = true;
         if (line.el) { line.el.classList.add("selected"); line.el.setAttribute("aria-pressed", "true") }
         if (hooks.updateCount) hooks.updateCount();

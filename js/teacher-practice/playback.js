@@ -17,7 +17,7 @@ M.clearPlaying=function clearPlaying(){
     e.classList.remove("playing-now","waiting")});
   M.$("lines").classList.remove("has-playing");
   if(M.current)M.current.lines.forEach(function(l){
-    if(l.badge)l.badge.textContent="Playing";
+    if(window.MeerlyNowBadge)window.MeerlyNowBadge.set(l.badge,"playing");
     if(l.cv)l.cv.querySelectorAll("i.played").forEach(function(b){b.classList.remove("played")});
     var cap=l.el&&l.el.querySelector(".transcript-text");
     if(cap){cap.classList.remove("cap-live");cap.style.transform=""}
@@ -41,7 +41,8 @@ M.stop=function stop(keepResume){
 M.mode=function mode(){var m=document.querySelector('#modeList .mode[aria-checked="true"]');
   return m?m.dataset.mode:"along"}
 M.selectedLines=function selectedLines(){
-  return M.current?M.current.lines.filter(function(l){return l.sel&&!l.error}):[]}
+  return M.current?M.current.lines.filter(function(l){
+    return l.sel&&!l.error&&l.inScope!==false}):[]}
 /* the next selected line after this one, wrapping — the loop always
    follows the selection as it stands right now */
 M.nextSelected=function nextSelected(line){
@@ -49,7 +50,7 @@ M.nextSelected=function nextSelected(line){
   var i=M.current.lines.indexOf(line);
   for(var k=1;k<=M.current.lines.length;k++){
     var cand=M.current.lines[(i+k)%M.current.lines.length];
-    if(cand.sel&&!cand.error)return cand;
+    if(cand.sel&&!cand.error&&cand.inScope!==false)return cand;
   }
   return sel[0];
 }
@@ -143,7 +144,7 @@ M.playLine=function playLine(line,again){
   M.clearPlaying();
   M.$("lines").classList.add("has-playing");
   line.el.classList.add("playing-now");
-  if(line.badge)line.badge.textContent=again?"Again":"Playing";
+  if(window.MeerlyNowBadge)window.MeerlyNowBadge.set(line.badge,again?"again":"playing");
   M.$("playLabel").textContent="Playing";
   var _r=line.el.getBoundingClientRect?line.el.getBoundingClientRect():null,
       _b=_r&&line.el.parentElement?line.el.parentElement.getBoundingClientRect():null;
@@ -310,7 +311,7 @@ M.finish=function finish(line,len,again){
     /* your turn: pause for the length of the portion, playhead sweeping */
     line.el.classList.remove("playing-now");
     line.el.classList.add("waiting");
-    if(line.badge)if(line.badge)line.badge.textContent="Your turn";
+    if(window.MeerlyNowBadge)window.MeerlyNowBadge.set(line.badge,"yourturn");
     M.$("playLabel").textContent="Your turn";
     var bars=line.cv?line.cv.querySelectorAll("i"):[],head=line.cv?line.cv.querySelector(".playhead"):null;
     bars.forEach(function(b){b.classList.remove("played")});

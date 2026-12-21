@@ -14,10 +14,12 @@ M.$("firstBack").onclick=function(){M.backTo(M.firstOrigin)};
 M.$("errBack").onclick=function(){M.backTo(M.errOrigin)};
 M.$("emptyHome").onclick=M.goLessons;
 M.$("selectAll").onclick=function(){if(!M.current)return;M.bulkSel=true;
-  M.current.lines.forEach(function(l){if(!l.error)M.setSel(l,true)});
+  M.current.lines.forEach(function(l){
+    if(!l.error&&l.inScope!==false)M.setSel(l,true)});
   M.bulkSel=false;M.updateCount();M.primeSelected(null)};
 M.$("clearAll").onclick=function(){if(!M.current)return;M.bulkSel=true;
-  M.current.lines.forEach(function(l){M.setSel(l,false)});
+  M.current.lines.forEach(function(l){
+    if(l.inScope!==false)M.setSel(l,false)});
   M.bulkSel=false;M.updateCount();
   if(M.playing)M.stop()};
 /* Clear every trimmed portion back to its full line. Line
@@ -26,7 +28,7 @@ M.$("clearAll").onclick=function(){if(!M.current)return;M.bulkSel=true;
    carries on to the end of the full line. */
 M.$("clearPortions").onclick=function(){if(!M.current)return;
   M.current.lines.forEach(function(l){
-    if(l.error)return;
+    if(l.error||l.inScope===false)return;
     l.start=0;l.end=1;M.paintWave(l)});
   M.refreshButtons()};
 M.$("settingsBtn").onclick=function(){M.show("settingsScreen")};

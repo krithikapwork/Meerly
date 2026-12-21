@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="css/teacher.css?v=45">
+<link rel="stylesheet" href="css/teacher.css?v=46">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -114,8 +114,8 @@
       <h2 class="app-title" id="lessonTitle"></h2>
     </div>
     <div id="scriptToggle" class="script-toggle hidden" role="group" aria-label="Caption language">
-      <button id="scriptEnglish" type="button" aria-pressed="true">English</button>
       <button id="scriptDevanagari" type="button" aria-pressed="false">देवनागरी</button>
+      <button id="scriptEnglish" type="button" aria-pressed="true">English</button>
     </div>
     <div class="select-row">
       <span class="count" id="selectCount"></span>
@@ -172,7 +172,7 @@
       <div class="speed-value"><span id="speedValue">1</span><small>×</small></div>
     </div>
     <input type="range" id="speed" min="0.25" max="2" step="0.05" value="1" aria-label="Playback speed">
-    <div class="speed-ends"><span>0.25× slow</span><span>2× fast</span></div>
+    <div class="speed-marks" aria-hidden="true"><span style="--p:.142857">0.5×</span><span style="--p:.428571">1×</span><span style="--p:.714286">1.5×</span><span style="--p:1">2×</span></div>
     <div class="settings-label">Play mode</div>
     <div class="mode-list" role="radiogroup" aria-label="Play mode" id="modeList">
       <button class="mode" type="button" role="radio" aria-checked="true" data-mode="along">
@@ -510,33 +510,33 @@
   <span id="undoToastText">Deleted</span>
   <button type="button" id="undoToastBtn">Undo</button>
 </div>
-<script src="config.js?v=45"></script>
-<script src="js/teacher/config.js?v=45"></script>
-<script src="assets/mirabai.js?v=45"></script>
-<script src="assets/bundled-lesson.js?v=45"></script>
-<script src="js/shared/helpers.js?v=45"></script>
-<script src="js/shared/youtube.js?v=45"></script>
-<script src="js/shared/full-song.js?v=45"></script>
-<script src="js/teacher-practice/state.js?v=45"></script>
-<script src="js/teacher-practice/lessons-drive.js?v=45"></script>
-<script src="js/teacher-practice/waveform-controls.js?v=45"></script>
-<script src="js/teacher-practice/lesson-lines.js?v=45"></script>
-<script src="js/teacher-practice/playback.js?v=45"></script>
-<script src="js/teacher-practice/navigation-settings.js?v=45"></script>
-<script src="js/teacher/state.js?v=45"></script>
-<script src="js/teacher/local-store.js?v=45"></script>
-<script src="js/teacher/view-switch.js?v=45"></script>
-<script src="js/teacher/test-mode.js?v=45"></script>
-<script src="js/teacher/sign-in-drive.js?v=45"></script>
-<script src="js/teacher/lessons.js?v=45"></script>
-<script src="js/teacher/assignment.js?v=45"></script>
-<script src="js/teacher/lesson-edit.js?v=45"></script>
-<script src="js/teacher/record.js?v=45"></script>
-<script src="js/teacher/record-trim-playback.js?v=45"></script>
-<script src="js/teacher/save-upload.js?v=45"></script>
-<script src="js/teacher/captions.js?v=45"></script>
-<script src="js/teacher-practice/youtube-playback.js?v=45"></script>
-<script src="js/teacher/youtube-lesson.js?v=45"></script>
-<script src="js/teacher/full-song.js?v=45"></script>
+<script src="config.js?v=46"></script>
+<script src="js/teacher/config.js?v=46"></script>
+<script src="assets/mirabai.js?v=46"></script>
+<script src="assets/bundled-lesson.js?v=46"></script>
+<script src="js/shared/helpers.js?v=46"></script>
+<script src="js/shared/youtube.js?v=46"></script>
+<script src="js/shared/full-song.js?v=46"></script>
+<script src="js/teacher-practice/state.js?v=46"></script>
+<script src="js/teacher-practice/lessons-drive.js?v=46"></script>
+<script src="js/teacher-practice/waveform-controls.js?v=46"></script>
+<script src="js/teacher-practice/lesson-lines.js?v=46"></script>
+<script src="js/teacher-practice/playback.js?v=46"></script>
+<script src="js/teacher-practice/navigation-settings.js?v=46"></script>
+<script src="js/teacher/state.js?v=46"></script>
+<script src="js/teacher/local-store.js?v=46"></script>
+<script src="js/teacher/view-switch.js?v=46"></script>
+<script src="js/teacher/test-mode.js?v=46"></script>
+<script src="js/teacher/sign-in-drive.js?v=46"></script>
+<script src="js/teacher/lessons.js?v=46"></script>
+<script src="js/teacher/assignment.js?v=46"></script>
+<script src="js/teacher/lesson-edit.js?v=46"></script>
+<script src="js/teacher/record.js?v=46"></script>
+<script src="js/teacher/record-trim-playback.js?v=46"></script>
+<script src="js/teacher/save-upload.js?v=46"></script>
+<script src="js/teacher/captions.js?v=46"></script>
+<script src="js/teacher-practice/youtube-playback.js?v=46"></script>
+<script src="js/teacher/youtube-lesson.js?v=46"></script>
+<script src="js/teacher/full-song.js?v=46"></script>
 </body>
 </html>

@@ -25,7 +25,7 @@ whether it is **Implemented** or Built Dec 19, 2026.
 - **Captions are separate, for every type.** `captions.txt` holds words
   only, one caption per line (blank = no caption); optional
   `captions-devanagari.txt` is the same order in Devanagari, with a
-  quiet English | देवनागरी toggle for students when it exists.
+  quiet देवनागरी | English (Devanagari left) toggle for students when it exists.
   `lines.txt` holds times only (hundredths, gaps allowed) for full-song
   and YouTube lessons. Legacy manifests/filename captions still read
   and migrate on Push; the old file is trashed only after the new
@@ -51,14 +51,21 @@ whether it is **Implemented** or Built Dec 19, 2026.
   never appear in student view — except in teacher
   [test mode](features/test-mode.md), which exists only inside the
   teacher link and turns itself off on reload.
-- **Current lesson.** One assignment for everyone, in
-  `assignment.txt` at the Meerly Lessons root (lesson name, then
-  a line range like `1-8`): student home shows a Current lesson
-  card first, and Practice opens that lesson with only the
-  range selected. Missing/malformed/missing-lesson reads as no
-  card; a range past the end clamps. Plain text, editable by
-  hand in Drive; teacher Save is local-first, Push writes or
-  trashes the file. No accounts, no dates.
+- **Current lesson(s).** Assignments for everyone, in
+  `assignment.txt` at the Meerly Lessons root: pairs of lines
+  (lesson name, then a line range like `1-8`), repeated for
+  more than one current lesson, shown in file order. Student
+  home shows a Current lesson section first ("Current
+  lessons" when more than one), one row per assignment, and
+  Practice opens scoped practice: only the range lines shown
+  (original numbers), rest hidden entirely; library open
+  shows all lines. Invalid/missing-lesson entries are
+  skipped, valid ones still show; no valid entries = no
+  section; a range past the end clamps. Plain text, editable
+  by hand in Drive (RTF wrapping from a rich-text editor is
+  tolerated); teacher Save is local-first and writes a
+  single entry, Push writes or trashes the file. No
+  accounts, no dates.
 - **Built-in starter.** "Hare Rama" (2 lines, the teacher's own
   recording) ships inside the app and is always there, online or off.
 - **No server, no build step.** Plain HTML/CSS/JS served as-is by

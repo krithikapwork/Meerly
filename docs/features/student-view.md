@@ -79,7 +79,8 @@ controls — and none of that code is even shipped on this page.
   captions as fallback only. Unnumbered media sorts last.
   `captions.txt` / `captions-devanagari.txt` / `lines.txt` are
   never audio lines.
-- **English | देवनागरी toggle:** when `captions-devanagari.txt`
+- **देवनागरी | English toggle** (Devanagari left, English
+  right): when `captions-devanagari.txt`
   has captions, a quiet pill toggle sits under the lesson
   title (student page and student view in the teacher link;
   the teacher's own waveform page stays English). Default
@@ -106,7 +107,9 @@ controls — and none of that code is even shipped on this page.
   Settings, select count, Select all / Clear all, modes, speed,
   Your-turn volume, auto-advance and looping are unchanged;
   Clear portions is hidden in student view (no portion UI there).
-- Speed, play mode and Your turn volume persist across reload
+- Speed slider (0.25x-2x, default 1x) has tick marks labelled
+  0.5x / 1x / 1.5x / 2x under the track. Speed, play mode and
+  Your turn volume persist across reload
   (`localStorage.meerlySpeed`, `localStorage.meerlyMode`,
   `localStorage.meerlyYourTurnVolume`).
 - Back goes one step back (practice → Lessons, settings → lesson,
@@ -132,7 +135,13 @@ controls — and none of that code is even shipped on this page.
 - First-load home (Mirabai + Meerly + tagline + Lessons) shows a clear **Connect Drive** button when no folder is connected; it disappears once the folder is read successfully. The gear remains to change folder.
 - A student link with `?folder=<folder-id>` auto-connects on open, no pasting.
 - Exact home sequence: tap Meerly, built-in Hare Rama shows instantly, quiet "Connecting to Drive…" under Lessons while the folder reads in the background, then Drive lessons appear and the progress line disappears. First paint never waits on Drive.
-- Honest status: "Connected" shows only after the folder was actually read. Distinct short home lines + **Retry**: empty folder "This folder is empty"; items but no lessons "No lessons in this folder"; can't read / not shared "Can't read this folder"; network "Couldn't connect to Drive". Retry visibly re-reads: "Connecting to Drive…" is held long enough to see and Retry is disabled while connecting. No instruction paragraph or sharing helper text anywhere in the app. Lessons nested one level deeper (connected folder, then Meerly Lessons, then lesson) and media recognised by extension are collected; an unreadable subfolder counts as failure, not empty. A YouTube/full-song marker download that fails (timeout/403/429/5xx) is retried once; if it still fails and nothing usable was found the state is "Couldn't connect to Drive" / "Can't read this folder" with Retry — never "No lessons in this folder" (Dec 20, 2026 intermittent bug: both real lessons are YouTube lessons, so swallowed marker failures read as an empty folder). If some lessons load and another marker fails, the loaded lessons show with "Some lessons couldn't load" + Retry. Only a marker that downloads but does not parse, with no other media, is genuinely no-lessons. Cached folder state (empty/no-lessons/error) is never restored as current truth on reopen — only the folder name is; the fresh background read decides. Disconnecting during a connect cancels that read, so it cannot reconnect behind her back.
+- Honest status: "Connected" shows only after the folder was actually read. Distinct short home lines + **Retry**: empty folder "This folder is empty"; items but no lessons "No lessons in this folder"; can't read / not shared "Can't read this folder"; network "Couldn't connect to Drive". Retry visibly re-reads: "Connecting to Drive…" is held long enough to see and Retry is disabled while connecting. No instruction paragraph or sharing helper text anywhere in the app. Lessons nested one level deeper (connected folder, then Meerly Lessons, then lesson) and media recognised by extension are collected; an unreadable subfolder counts as failure, not empty. A YouTube/full-song marker download that fails (timeout/403/429/5xx) is retried once; if it still fails and nothing usable was found the state is "Couldn't connect to Drive" / "Can't read this folder" with Retry — never "No lessons in this folder" (Dec 20, 2026 intermittent bug: both real lessons are YouTube lessons, so swallowed marker failures read as an empty folder). If some lessons load and another marker fails, the loaded lessons show with "Some lessons couldn't load" + Retry. Only a marker that downloads but does not parse, with no other media, is genuinely no-lessons. Cached folder state (empty/no-lessons/error) is never restored as current truth on reopen — only the folder name is; the fresh background read decides. Disconnecting during a connect cancels that read, so it cannot reconnect behind her back. Folder and marker reads run in
+  parallel (order preserved) and every fetch deadline covers
+  the response body, with a 25s overall connect deadline:
+  Connecting always ends in lessons or the plain failure +
+  Retry, never an infinite spinner (Dec 21, 2026 screenshot:
+  sequential tiny downloads plus a body read that could hang
+  after headers left only Hare Rama showing).
 - The teacher must share **Meerly Lessons** in Drive as Anyone with the link → Viewer; students get only that folder link, never the whole Drive.
 
 - The Drive folder card shows the real connected folder name (never a hardcoded label) and a detail line: lessons found count, or the empty / no-lessons / can't-read state. **Disconnect** sits inline in that connected row, not as a separate button.
@@ -150,28 +159,39 @@ controls — and none of that code is even shipped on this page.
 
 ## Current lesson (Dec 21, 2026)
 
-- One current lesson for everyone, read from `assignment.txt` in
-  the root of the connected folder (the Meerly Lessons folder
-  itself, or that folder one level down when its parent was
-  connected) — never inside a lesson folder. Plain text, two
-  lines: lesson name, then a line range (`1-8`, or one line
-  `5`). No accounts, no dates. Reading is tolerant (CRLF, stray
-  spaces/blank lines, hyphen or en dash, optional "Lines"
-  before the range, extra lines ignored) so the file can be
-  edited by hand in Drive.
-- When it resolves, home shows a **Current lesson** card first,
-  library after it: "Current lesson", "<lesson> · Lines 1–8"
-  (or "Line 5"), the first caption of the range as a snippet
-  (in the student's chosen script; blank caption = no snippet),
-  and a **Practice** button. Practice opens the normal practice
-  page with only lines 1–8 selected; select/clear all,
-  portions, modes, speed, long-press and the Devanagari toggle
-  behave exactly as usual, for line-by-line, full-song and
-  YouTube lessons alike. Opening the lesson from the library
-  still selects everything.
-- No `assignment.txt`, a malformed file, a lesson that is not
-  on home, a range wholly past the lesson's end, or a failed
-  download: no card, home exactly as before, never an error.
+- Current lesson(s) for everyone, read from `assignment.txt`
+  in the root of the connected folder (the Meerly Lessons
+  folder itself, or that folder one level down when its
+  parent was connected) — never inside a lesson folder.
+  Plain text pairs of lines: lesson name, then a line range
+  (`1-8`, or one line `5`), repeated for more than one
+  current lesson, e.g. `Prahlada` / `1-10` / `Gajendra` /
+  `1-4`. No accounts, no dates. Reading is tolerant (CRLF,
+  stray spaces/blank lines, hyphen or en dash, optional
+  "Lines" before the range, RTF wrapping from a rich-text
+  editor such as TextEdit) so the file can be edited by
+  hand in Drive.
+- When entries resolve, home shows a **Current lesson**
+  section first ("**Current lessons**" when more than one),
+  library after it: one row per assignment in file order,
+  "<lesson> · Lines 1–8" (or "Line 5"), the first caption of
+  the range as a snippet (in the student's chosen script;
+  blank caption = no snippet), and a **Practice** button
+  per row. Practice opens **scoped practice**:
+  only lines 1–8 are shown (original line numbers kept, so
+  teacher and student refer to the same numbers), every other
+  line hidden entirely — not rendered, loaded or played.
+  Within scope select/deselect, select/clear all (count is
+  scoped), portions, modes, speed, long-press and the
+  Devanagari toggle behave exactly as usual, for line-by-line,
+  full-song and YouTube lessons alike. Back returns home;
+  opening the same lesson from the library shows all lines,
+  everything selected, unscoped.
+- No `assignment.txt`, no valid entries (malformed entries,
+  lessons not on home, ranges wholly past the lesson's end
+  are each skipped plainly; valid entries still show), or a
+  failed download: no section, home exactly as before,
+  never an error.
   A range reaching past the end clamps to the lesson's lines.
   The card is read fresh with the folder on every home entry
   (always-latest rule); disconnecting removes it. Student

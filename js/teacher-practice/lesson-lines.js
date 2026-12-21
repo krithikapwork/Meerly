@@ -1,10 +1,12 @@
 /* Teacher page: lesson rows incl. record/edit/delete/reorder controls, media load + cache. */
 (function(M){
-/* range (current lesson, student view): only those lines
-   start selected; the rest of the page is unchanged. */
+/* range (current lesson, student view only): scoped practice
+   — ONLY those lines render (original numbers kept), the rest
+   hidden entirely, never loaded/played. Teacher mode ignores
+   range: teacher flow unchanged, every line shown. */
 M.openLesson=function openLesson(i,asTeacher,lesson,range){
-  M.openRange=range||null;
   M.teacherMode=!!asTeacher;
+  M.openRange=M.teacherMode?null:(range||null);
   M.$("teacherExtras").classList.toggle("hidden",!M.teacherMode);
   M.$("teacherViewBar").classList.toggle("hidden",!M.teacherMode);
   M.$("practiceStudentBtn").classList.toggle("hidden",!M.teacherMode);
@@ -23,21 +25,25 @@ M.openLesson=function openLesson(i,asTeacher,lesson,range){
   M.$("practiceBack").title=backLabel;
   var box=M.$("lines");box.innerHTML="";box.classList.remove("has-playing");
   M.current.lines.forEach(function(line,idx){
-    Object.assign(line,{sel:!range||(idx+1>=range.start&&idx+1<=range.end),start:0,end:1,peaks:[],
+    var inScope=window.MeerlyAssignment.inScope(M.openRange,idx);
+    Object.assign(line,{inScope:inScope,sel:inScope,start:0,end:1,peaks:[],
       dur:line.ytEnd!=null?line.ytEnd-line.ytStart:
         (line.fsEnd!=null?line.fsEnd-line.fsStart:(line.dur||4)),
       error:false});
+    if(!inScope){line.el=null;line.cv=null;line.media=null;
+      line.hStart=null;line.hEnd=null;line.badge=null;
+      line.durEl=null;return}
     var d=document.createElement("div");d.className="line"+(line.sel?" selected":"")+(M.captionMode?" caption-line":"");
     d.setAttribute("role","button");d.setAttribute("aria-pressed",String(line.sel));
     d.innerHTML=M.captionMode?
       '<span class="caption-num">'+(idx+1)+'</span>'+
       (window.MeerlyCaptionText(line,idx)?'<span class="caption-text">'+esc(window.MeerlyCaptionText(line,idx))+'</span>':'')+
-      '<span class="now-badge" aria-hidden="true">Playing</span>':
+      window.MeerlyNowBadge.html():
       '<span class="row1">'+TICK+
       '<span class="label-block"><span class="label">Line '+(idx+1)+
       (M.teacherMode&&window.MeerlyTeacher?window.MeerlyTeacher.stateIcon(window.MeerlyTeacher.lineState(line)):'')+'</span>'+
       (line.caption?'<span class="transcript"><span class="transcript-text">'+esc(line.caption)+'</span></span>':'')+
-      '</span><span class="now-badge" aria-hidden="true">Playing</span>'+
+      '</span>'+window.MeerlyNowBadge.html()+
       '<span class="dur"></span>'+
       (M.teacherMode&&!line.bundled?
         '<button type="button" class="drag-handle" aria-label="Move Line '+(idx+1)+' — drag to reorder">'+M.GRIP+'</button>'+

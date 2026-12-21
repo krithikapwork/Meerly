@@ -1,8 +1,11 @@
 /* Student: opening a lesson, line rows, trim/long-press, media load + cache. */
 (function(M){
-/* range (current lesson): only those lines start selected;
-   everything else — select/clear all, portions, modes,
-   speed, long-press — is the normal practice page. */
+/* range (current lesson): scoped practice — ONLY those lines
+   are rendered (original numbers kept), everything else is
+   hidden entirely and never loaded or played. Within scope:
+   select/deselect, select/clear all, portions, modes, speed,
+   long-press, script toggle — the normal practice page.
+   Opening from the library (no range) shows every line. */
 M.openLesson=function openLesson(i,range){
   M.openRange=range||null;
   M.stop();M._openGen=(M._openGen||0)+1;M._srcLoads={};M._loadChain=Promise.resolve();window.MeerlyPlayError.clear(M);
@@ -10,20 +13,24 @@ M.openLesson=function openLesson(i,range){
   M.$("lessonTitle").textContent=M.current.name;M.show("practiceScreen");
   var box=M.$("lines");box.innerHTML="";box.classList.remove("has-playing");
   M.current.lines.forEach(function(line,idx){
-    Object.assign(line,{sel:!range||(idx+1>=range.start&&idx+1<=range.end),start:0,end:1,peaks:[],
+    var inScope=window.MeerlyAssignment.inScope(range,idx);
+    Object.assign(line,{inScope:inScope,sel:inScope,start:0,end:1,peaks:[],
       dur:line.ytEnd!=null?line.ytEnd-line.ytStart:
         (line.fsEnd!=null?line.fsEnd-line.fsStart:4),
       durKnown:line.ytEnd!=null||line.fsEnd!=null,error:false});
+    if(!inScope){line.el=null;line.cv=null;line.mediaEl=null;
+      line.hStart=null;line.hEnd=null;line.badge=null;
+      line.durEl=null;return}
     var d=document.createElement("div");d.className="line"+(line.sel?" selected":"")+(M.captionMode?" caption-line":"");
     d.setAttribute("role","button");d.setAttribute("aria-pressed",String(line.sel));d.tabIndex=0;
     d.innerHTML=M.captionMode?
       '<span class="caption-num">'+(idx+1)+'</span>'+
       (window.MeerlyCaptionText(line,idx)?'<span class="caption-text">'+esc(window.MeerlyCaptionText(line,idx))+'</span>':'')+
-      '<span class="now-badge" aria-hidden="true">Playing</span>':
+      window.MeerlyNowBadge.html():
       '<span class="row1">'+TICK+
       '<span class="label-block"><span class="label">Line '+(idx+1)+'</span>'+
       (line.caption?'<span class="transcript"><span class="transcript-text">'+esc(line.caption)+'</span></span>':'')+
-      '</span><span class="now-badge" aria-hidden="true">Playing</span>'+
+      '</span>'+window.MeerlyNowBadge.html()+
       '<span class="dur"></span></span>'+
       '<span class="wave" aria-label="Drag to trim Line '+(idx+1)+'">'+waveBars(null)+
       '<span class="playhead"></span><span class="handle h-start"></span><span class="handle h-end"></span></span>';
@@ -67,8 +74,8 @@ M.openLesson=function openLesson(i,range){
     function lpCancel(){
       clearTimeout(lpTimer);lpTimer=null;
       d.classList.remove("long-pressing","holding");
-      if(line.badge)line.badge.textContent=
-        d.classList.contains("waiting")?"Your turn":"Playing";
+      if(window.MeerlyNowBadge)window.MeerlyNowBadge.set(line.badge,
+        d.classList.contains("waiting")?"yourturn":"playing");
     }
     d.addEventListener("contextmenu",function(e){e.preventDefault()});
     d.addEventListener("pointerdown",function(e){
@@ -77,7 +84,7 @@ M.openLesson=function openLesson(i,range){
       lpX=e.clientX;lpY=e.clientY;line._longFired=false;
       /* Show the hold building on this line from the first touch:
          gold fill growing, badge saying where playback will start. */
-      if(line.badge)line.badge.textContent="▶ Play from here";
+      if(window.MeerlyNowBadge)window.MeerlyNowBadge.set(line.badge,"holding");
       d.classList.remove("holding");void d.offsetWidth;
       d.classList.add("holding");
       clearTimeout(lpTimer);

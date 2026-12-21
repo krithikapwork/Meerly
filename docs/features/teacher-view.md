@@ -209,6 +209,12 @@ would — on the same practice page, not a separate preview.
   plain note; Save replaces it, Clear + Push trashes it.
   Renaming the assigned lesson updates the assignment (and
   marks it pending); deleting it clears it locally, and Undo
-  restores both. One assignment, same for all students; no
+  restores both. The panel edits one assignment and Push
+  writes a single-entry `assignment.txt`; more than one
+  current lesson is a Drive-file edit (repeat the
+  name/range pair — see [student view](student-view.md)),
+  and reading a multi-entry file back shows its first entry
+  in the panel, so a panel Save + Push replaces the file
+  with that single entry. Same for all students; no
   accounts, no dates. Student view shows the card exactly as
   students see it (see [student view](student-view.md)).

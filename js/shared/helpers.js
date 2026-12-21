@@ -8,6 +8,35 @@ function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){
   return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 var CHEV='<span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>';
 var TICK='<span class="tick"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg></span>';
+/* Now-playing badge: a fixed-width circle icon, never words,
+   so caption text never shifts or wraps when it appears
+   (Krithika, Dec 21). Playing = play triangle; Your turn =
+   mic; Again = repeat arrow; long-press hold = play triangle.
+   Words live only in aria-label for screen readers. */
+window.MeerlyNowBadge={
+  icons:{
+    playing:'<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5Z"/></svg>',
+    yourturn:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>',
+    again:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5"/></svg>'
+  },
+  labels:{playing:"Playing",yourturn:"Your turn",again:"Again",
+    holding:"Play from here"},
+  html:function(state){
+    state=state||"playing";
+    return '<span class="now-badge" role="img" aria-label="'+
+      window.MeerlyNowBadge.labels[state]+'">'+
+      window.MeerlyNowBadge.icons[state==="holding"?"playing":state]+
+      '</span>';
+  },
+  set:function(badge,state){
+    if(!badge)return;
+    state=state||"playing";
+    badge.innerHTML=window.MeerlyNowBadge.icons[
+      state==="holding"?"playing":state];
+    badge.setAttribute("aria-label",
+      window.MeerlyNowBadge.labels[state]);
+  }
+};
 var BARS=34;
 /* Captions-only student practice is the default for every
    lesson (Dec 20, 2026). The other practice page keeps
@@ -80,42 +109,80 @@ window.MeerlyCaptionText=function(line,idx){
   if(/^\d+$/.test(c)&&+c===((line&&+line.num)||idx+1))return "";
   return line.caption;
 };
-/* assignment.txt: the current lesson, same for everyone, in
-   the root of the lessons folder (never inside a lesson
-   folder). Plain text, two lines: lesson name, then a line
-   range ("1-8", or one line "5"). No accounts, no dates.
-   Reading is tolerant — CRLF, stray spaces and blank lines,
-   hyphen or en dash, an optional "Lines" before the range,
-   extra lines ignored — so the file can be edited by hand
-   in Drive. Anything malformed reads as no assignment at
-   all: home is then exactly as it was. */
+/* assignment.txt: the current lesson(s), same for everyone,
+   in the root of the lessons folder (never inside a lesson
+   folder). Plain text pairs of lines: lesson name, then a
+   line range ("1-8", or one line "5"), repeated for more
+   than one current lesson:
+     Prahlada
+     1-10
+     Gajendra
+     1-4
+   No accounts, no dates. Reading is tolerant — CRLF, stray
+   spaces and blank lines, hyphen or en dash, an optional
+   "Lines" before the range, and RTF wrapping from a rich
+   text editor (TextEdit saves .txt as RTF by default) — so
+   the file can be edited by hand in Drive. An entry that
+   is malformed, or points at a lesson not on home, is
+   skipped plainly; valid entries still show. No valid
+   entries = no card section, home exactly as it was. */
 window.MeerlyAssignment={
   isFile:function(f){return /^assignment\.txt$/i.test((f&&f.name)||"")},
   findFile:function(files){
     return (Array.isArray(files)?files:[]).filter(function(f){
       return f&&f.id&&window.MeerlyAssignment.isFile(f)})[0]||null},
-  parse:function(text){
-    var rows=String(text==null?"":text)
+  /* Strip RTF wrapping (TextEdit shape): drop font/color/
+     stylesheet/info groups whole, turn \par into a line
+     break, drop remaining control words and braces. Plain
+     text passes through untouched. */
+  plainText:function(text){
+    var t=String(text==null?"":text);
+    if(!/^\s*\{\\rtf/.test(t))return t;
+    t=t.replace(/\{\\\*?[^{}]*\}/g,function(g){
+      return /\\(fonttbl|colortbl|stylesheet|info|themedata|colorschememapping|latentstyles|datastore)/.test(g)?"":g});
+    return t
+      .replace(/\\'([0-9a-fA-F]{2})/g,function(_,h){
+        return String.fromCharCode(parseInt(h,16))})
+      .replace(/\\u(-?\d+)\??/g,function(_,n){
+        var c=+n;return String.fromCharCode(c<0?c+65536:c)})
+      .replace(/\\\r?\n/g,"\n")
+      .replace(/\\(par|line)\b ?/g,"\n")
+      .replace(/\\[a-zA-Z]+-?\d* ?/g,"")
+      .replace(/\\[^a-zA-Z]/g,"")
+      .replace(/[{}]/g,"");
+  },
+  parseAll:function(text){
+    var rows=window.MeerlyAssignment.plainText(text)
       .replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").split("\n")
       .map(function(r){return r.trim()})
       .filter(function(r){return r});
-    if(rows.length<2)return null;
-    var name=rows[0];
-    var m=rows[1].match(/^(?:lines?\s*)?(\d+)\s*(?:[-–—]\s*(\d+))?$/i);
-    if(!name||!m)return null;
-    var start=+m[1],end=m[2]==null?start:+m[2];
-    if(!(start>=1)||!(end>=start))return null;
-    return{lessonName:name,start:start,end:end};
+    var out=[],rangeRe=/^(?:lines?\s*)?(\d+)\s*(?:[-–—]\s*(\d+))?$/i;
+    for(var i=0;i<rows.length;i++){
+      var name=rows[i],m=(rows[i+1]||"").match(rangeRe);
+      if(!m||rangeRe.test(name))continue;
+      var start=+m[1],end=m[2]==null?start:+m[2];
+      if(!(start>=1)||!(end>=start))continue;
+      out.push({lessonName:name,start:start,end:end});
+      i++;
+    }
+    return out;
+  },
+  /* First entry only, for single-entry editors; multi
+     entries are a Drive-file edit. */
+  parse:function(text){
+    return window.MeerlyAssignment.parseAll(text)[0]||null;
   },
   serialize:function(a){
-    return String(a.lessonName).trim()+"\n"+
-      a.start+"-"+a.end+"\n";
+    var list=Array.isArray(a)?a:[a];
+    return list.map(function(x){
+      return String(x.lessonName).trim()+"\n"+x.start+"-"+x.end+"\n";
+    }).join("");
   },
   /* Against the lessons actually on home: a missing lesson
-     is no assignment; a range reaching past the end clamps
-     to the lesson's lines; a range wholly past the end is
-     no assignment. Name match is exact first, then
-     case-insensitive (lesson names are unique that way). */
+     is skipped; a range reaching past the end clamps to the
+     lesson's lines; a range wholly past the end is skipped.
+     Name match is exact first, then case-insensitive
+     (lesson names are unique that way). */
   resolve:function(a,lessons){
     if(!a||!a.lessonName)return null;
     lessons=Array.isArray(lessons)?lessons:[];
@@ -133,6 +200,18 @@ window.MeerlyAssignment={
     if(start>n||end<1||start>end)return null;
     return{lesson:lesson,index:idx,start:start,end:end};
   },
+  resolveAll:function(list,lessons){
+    var A=window.MeerlyAssignment;
+    return (Array.isArray(list)?list:(list?[list]:[]))
+      .map(function(a){return A.resolve(a,lessons)})
+      .filter(function(r){return r});
+  },
+  /* Scoped practice (Current lesson): a line is in scope when
+     there is no range, or its 1-based number is inside it.
+     Original numbers are kept on screen, so both sides and
+     student refer to the same line numbers. */
+  inScope:function(range,idx){
+    return !range||(idx+1>=range.start&&idx+1<=range.end)},
   label:function(start,end){
     return start===end?"Line "+start:
       "Lines "+start+"\u2013"+end;
@@ -180,7 +259,7 @@ window.MeerlyTime={
     return{start:a,end:b,caption:(m[3]||"").trim()};
   }
 };
-/* English / Devanagari caption toggle. Quiet pill under the
+/* Devanagari / English caption toggle (Devanagari left). Quiet pill under the
    lesson title, only when the lesson has Devanagari captions.
    Default English; the choice is remembered on this phone. A
    missing/blank Devanagari line falls back to the English
@@ -350,12 +429,18 @@ window.MeerlyYourTurnVolume=function(){
 /* No network call may hang the UI: Drive reads time out in 10s
    and surface as the plain couldn't-connect state with Retry. */
 window.MeerlyFetchTimeout=function(url,opts,ms){
-  opts=opts||{};
+  opts=opts||{};ms=ms||10000;
+  /* The deadline covers the BODY too: clearing the timer when
+     headers arrive left r.text()/r.json() able to hang forever
+     on iOS — "Connecting to Drive…" with only Hare Rama
+     (Dec 21 screenshot). Keep the abort armed until it fires;
+     aborting an already-read response is harmless. */
   if(window.AbortController){
     var c=new AbortController();opts.signal=c.signal;
-    var t=setTimeout(function(){c.abort()},ms||10000);
-    return fetch(url,opts).then(function(r){clearTimeout(t);return r},
-      function(e){clearTimeout(t);throw e});
+    setTimeout(function(){c.abort()},ms);
+    return fetch(url,opts);
   }
-  return fetch(url,opts);
+  return Promise.race([fetch(url,opts),
+    new Promise(function(_,rej){
+      setTimeout(function(){rej(new Error("timeout"))},ms)})]);
 };
