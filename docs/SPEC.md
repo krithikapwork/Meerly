@@ -25,7 +25,7 @@ whether it is **Implemented** or Built Dec 19, 2026.
 - **Captions are separate, for every type.** `captions.txt` holds words
   only, one caption per line (blank = no caption); optional
   `captions-devanagari.txt` is the same order in Devanagari, with a
-  quiet English | देवनागरी toggle for students when it exists.
+  quiet देवनागरी | English (Devanagari left) toggle for students when it exists.
   `lines.txt` holds times only (hundredths, gaps allowed) for full-song
   and YouTube lessons. Legacy manifests/filename captions still read
   and migrate on Push; the old file is trashed only after the new

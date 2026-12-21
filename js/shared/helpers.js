@@ -8,6 +8,35 @@ function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){
   return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 var CHEV='<span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>';
 var TICK='<span class="tick"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg></span>';
+/* Now-playing badge: a fixed-width circle icon, never words,
+   so caption text never shifts or wraps when it appears
+   (Krithika, Dec 21). Playing = play triangle; Your turn =
+   mic; Again = repeat arrow; long-press hold = play triangle.
+   Words live only in aria-label for screen readers. */
+window.MeerlyNowBadge={
+  icons:{
+    playing:'<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5Z"/></svg>',
+    yourturn:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>',
+    again:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5"/></svg>'
+  },
+  labels:{playing:"Playing",yourturn:"Your turn",again:"Again",
+    holding:"Play from here"},
+  html:function(state){
+    state=state||"playing";
+    return '<span class="now-badge" role="img" aria-label="'+
+      window.MeerlyNowBadge.labels[state]+'">'+
+      window.MeerlyNowBadge.icons[state==="holding"?"playing":state]+
+      '</span>';
+  },
+  set:function(badge,state){
+    if(!badge)return;
+    state=state||"playing";
+    badge.innerHTML=window.MeerlyNowBadge.icons[
+      state==="holding"?"playing":state];
+    badge.setAttribute("aria-label",
+      window.MeerlyNowBadge.labels[state]);
+  }
+};
 var BARS=34;
 /* Captions-only student practice is the default for every
    lesson (Dec 20, 2026). The other practice page keeps
@@ -230,7 +259,7 @@ window.MeerlyTime={
     return{start:a,end:b,caption:(m[3]||"").trim()};
   }
 };
-/* English / Devanagari caption toggle. Quiet pill under the
+/* Devanagari / English caption toggle (Devanagari left). Quiet pill under the
    lesson title, only when the lesson has Devanagari captions.
    Default English; the choice is remembered on this phone. A
    missing/blank Devanagari line falls back to the English

@@ -17,11 +17,15 @@ loop, at a chosen speed, with time to repeat after the teacher.
   which lines are selected).
 - Each line: tick when selected, "Line N", caption underneath when
   present (read-only), duration, a 34-bar waveform with playhead
-  and trim handles, and a badge that reads "Playing", "Again", or
-  "Your turn". The playing line glows and scrolls into view; other
+  and trim handles, and a fixed 26px circle badge icon (play
+  triangle = playing, repeat arrow = again, mic = your turn;
+  no words on the line, so captions never shift or wrap; the
+  words remain as aria-labels). The playing line glows and
+  scrolls into view; other
   lines dim; only the playing line's long caption scrolls.
   Student practice is captions-only (number + caption) with the
-  English | देवनागरी toggle under the title when Devanagari
+  देवनागरी | English toggle (Devanagari left) under the title
+  when Devanagari
   captions exist; full-song lines play their tight line wavs
   (legacy folders play segments of the original).
 - Bottom bar: **Play** (reads "Playing" while playing), **Stop**,
@@ -46,12 +50,12 @@ loop, at a chosen speed, with time to repeat after the teacher.
   and re-seeked until the clock is inside the portion).
 - **Long-press** a line (~550ms hold; moving cancels, so scrolling
   and trimming are untouched): gold fill grows along the line with a
-  "▶ Play from here" badge while holding; playback starts from that
+  play-triangle badge icon while holding; playback starts from that
   line, continues through the selected lines, and loops around.
   If iOS refuses the timer-fired start, the release (a fresh
   gesture) starts it.
 - **Modes:** "Practice along" (no pause), "Repeat after teacher"
-  (badge "Your turn"), "Repeat twice" (two rounds).
+  (mic badge icon), "Repeat twice" (two rounds).
   **Your turn volume** slider in Playback settings (Dec 20,
   2026): 0-100%, step 5, ends "Muted" / "Same", default **0%**
   -- exactly the previous behaviour (audio/full-song: silent
@@ -74,7 +78,8 @@ loop, at a chosen speed, with time to repeat after the teacher.
   volume is set before and after `unMute` and re-asserted
   after seek/play and during Your turn, since unMute/seek
   can restore the pre-mute volume elsewhere.
-- **Speed:** slider 0.25×–2×, step 0.05, default 1×, applies live
+- **Speed:** slider 0.25×–2×, step 0.05, default 1×, applies live; tick marks labelled
+  0.5× / 1× / 1.5× / 2× under the track (easy lines)
   and persists across reload. YouTube snaps to the player's own
   rates (0.25/0.5/0.75/1/1.25/1.5/1.75/2).
 - Deselecting the currently playing line skips to the next selected

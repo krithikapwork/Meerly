@@ -79,7 +79,8 @@ controls — and none of that code is even shipped on this page.
   captions as fallback only. Unnumbered media sorts last.
   `captions.txt` / `captions-devanagari.txt` / `lines.txt` are
   never audio lines.
-- **English | देवनागरी toggle:** when `captions-devanagari.txt`
+- **देवनागरी | English toggle** (Devanagari left, English
+  right): when `captions-devanagari.txt`
   has captions, a quiet pill toggle sits under the lesson
   title (student page and student view in the teacher link;
   the teacher's own waveform page stays English). Default
@@ -106,7 +107,9 @@ controls — and none of that code is even shipped on this page.
   Settings, select count, Select all / Clear all, modes, speed,
   Your-turn volume, auto-advance and looping are unchanged;
   Clear portions is hidden in student view (no portion UI there).
-- Speed, play mode and Your turn volume persist across reload
+- Speed slider (0.25x-2x, default 1x) has tick marks labelled
+  0.5x / 1x / 1.5x / 2x under the track. Speed, play mode and
+  Your turn volume persist across reload
   (`localStorage.meerlySpeed`, `localStorage.meerlyMode`,
   `localStorage.meerlyYourTurnVolume`).
 - Back goes one step back (practice → Lessons, settings → lesson,

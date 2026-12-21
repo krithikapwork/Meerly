@@ -112,6 +112,43 @@ test("speed slider is 0.25x to 2x, defaulting to 1x, on both pages", () => {
     assert.equal(attrs.min, "0.25", `${rel}: speed min`);
     assert.equal(attrs.max, "2", `${rel}: speed max`);
     assert.equal(attrs.value, "1", `${rel}: speed default`);
+    const marks = read(rel).match(
+      /<div class="speed-marks"[^>]*>([\s\S]*?)<\/div>/);
+    assert.ok(marks, `${rel}: speed marks missing`);
+    for (const label of ["0.5×", "1×", "1.5×", "2×"])
+      assert.ok(marks[1].includes(">" + label + "<"),
+        `${rel}: speed mark ${label}`);
+  }
+  for (const rel of ["styles.css", "css/teacher.css"])
+    assert.match(read(rel), /\.speed-marks span::before/,
+      rel + " speed tick marks");
+});
+
+test("now badge is a fixed icon, no Playing/Your turn words on lines", () => {
+  for (const rel of ["js/student/lesson-lines.js",
+                     "js/teacher-practice/lesson-lines.js",
+                     "js/student/playback.js",
+                     "js/teacher-practice/playback.js",
+                     "js/shared/youtube.js"]) {
+    const src = read(rel);
+    assert.ok(!/badge\.textContent/.test(src),
+      rel + ": badge words would wrap the caption");
+    assert.ok(!/>Playing<\/span>|>Your turn<\/span>/.test(src),
+      rel + ": badge word markup");
+  }
+  const helpers = read("js/shared/helpers.js");
+  assert.match(helpers, /MeerlyNowBadge/, "badge helper");
+  assert.match(helpers, /yourturn:"Your turn"/,
+    "aria-label keeps Your turn");
+  assert.match(helpers, /playing:"Playing"/,
+    "aria-label keeps Playing");
+  for (const rel of ["styles.css", "css/teacher.css"]) {
+    const css = read(rel);
+    assert.match(css, /\.now-badge\{[^}]*width:26px;height:26px/,
+      rel + " fixed-width circle badge");
+    assert.match(css,
+      /\.line\.caption-line \.now-badge\{display:inline-flex;visibility:hidden/,
+      rel + " caption gutter reserved, text never shifts");
   }
 });
 
@@ -268,10 +305,10 @@ test("play modes and long-press cue are present", () => {
       assert.ok(html.includes(mode), `${rel}: mode "${mode}" missing`);
     }
   }
-  assert.ok(
-    read("js/student/lesson-lines.js").includes("Play from here"),
-    "long-press visible cue missing"
-  );
+  const lines = read("js/student/lesson-lines.js");
+  assert.ok(lines.includes('MeerlyNowBadge.set(line.badge,"holding")') &&
+            lines.includes('classList.add("holding")'),
+    "long-press visible cue (gold fill + icon) missing");
 });
 
 test("home-screen install: distinct names, manifests and icons", () => {
@@ -3137,6 +3174,9 @@ test("v45 Devanagari toggle: presence, absence, mismatch fallback", () => {
     assert.match(html, /id="scriptToggle" class="script-toggle hidden"/, rel);
     assert.match(html, /id="scriptEnglish"[^>]*>English</, rel);
     assert.match(html, /id="scriptDevanagari"[^>]*>देवनागरी</, rel);
+    assert.ok(html.indexOf('id="scriptDevanagari"') <
+              html.indexOf('id="scriptEnglish"'),
+      rel + " Devanagari left, English right");
     assert.ok(html.indexOf('id="lessonTitle"') <
               html.indexOf('id="scriptToggle"') &&
               html.indexOf('id="scriptToggle"') <

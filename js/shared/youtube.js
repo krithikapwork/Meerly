@@ -455,7 +455,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       });
       var box = el("lines"); if (box) box.classList.remove("has-playing");
       if (M.current) M.current.lines.forEach(function (l) {
-        if (l.badge) l.badge.textContent = "Playing";
+        if (l.badge && window.MeerlyNowBadge) window.MeerlyNowBadge.set(l.badge, "playing");
         if (l.cv) l.cv.querySelectorAll("i.played").forEach(function (x) { x.classList.remove("played") });
       });
     }
@@ -549,7 +549,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       var box = el("lines"); if (box) box.classList.add("has-playing");
       if (line.el) {
         line.el.classList.add(phase && phase.quiet ? "waiting" : "playing-now");
-        if (phase && phase.quiet && line.badge) line.badge.textContent = "Your turn";
+        if (phase && phase.quiet && line.badge && window.MeerlyNowBadge) window.MeerlyNowBadge.set(line.badge, "yourturn");
         var _r = line.el.getBoundingClientRect ? line.el.getBoundingClientRect() : null,
             _bd = line.el.parentElement;
         if (!_r || !_bd || _r.top < _bd.getBoundingClientRect().top || _r.bottom > _bd.getBoundingClientRect().bottom)

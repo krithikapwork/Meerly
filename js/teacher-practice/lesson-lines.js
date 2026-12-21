@@ -38,12 +38,12 @@ M.openLesson=function openLesson(i,asTeacher,lesson,range){
     d.innerHTML=M.captionMode?
       '<span class="caption-num">'+(idx+1)+'</span>'+
       (window.MeerlyCaptionText(line,idx)?'<span class="caption-text">'+esc(window.MeerlyCaptionText(line,idx))+'</span>':'')+
-      '<span class="now-badge" aria-hidden="true">Playing</span>':
+      window.MeerlyNowBadge.html():
       '<span class="row1">'+TICK+
       '<span class="label-block"><span class="label">Line '+(idx+1)+
       (M.teacherMode&&window.MeerlyTeacher?window.MeerlyTeacher.stateIcon(window.MeerlyTeacher.lineState(line)):'')+'</span>'+
       (line.caption?'<span class="transcript"><span class="transcript-text">'+esc(line.caption)+'</span></span>':'')+
-      '</span><span class="now-badge" aria-hidden="true">Playing</span>'+
+      '</span>'+window.MeerlyNowBadge.html()+
       '<span class="dur"></span>'+
       (M.teacherMode&&!line.bundled?
         '<button type="button" class="drag-handle" aria-label="Move Line '+(idx+1)+' — drag to reorder">'+M.GRIP+'</button>'+

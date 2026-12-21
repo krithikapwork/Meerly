@@ -26,11 +26,11 @@ M.openLesson=function openLesson(i,range){
     d.innerHTML=M.captionMode?
       '<span class="caption-num">'+(idx+1)+'</span>'+
       (window.MeerlyCaptionText(line,idx)?'<span class="caption-text">'+esc(window.MeerlyCaptionText(line,idx))+'</span>':'')+
-      '<span class="now-badge" aria-hidden="true">Playing</span>':
+      window.MeerlyNowBadge.html():
       '<span class="row1">'+TICK+
       '<span class="label-block"><span class="label">Line '+(idx+1)+'</span>'+
       (line.caption?'<span class="transcript"><span class="transcript-text">'+esc(line.caption)+'</span></span>':'')+
-      '</span><span class="now-badge" aria-hidden="true">Playing</span>'+
+      '</span>'+window.MeerlyNowBadge.html()+
       '<span class="dur"></span></span>'+
       '<span class="wave" aria-label="Drag to trim Line '+(idx+1)+'">'+waveBars(null)+
       '<span class="playhead"></span><span class="handle h-start"></span><span class="handle h-end"></span></span>';
@@ -74,8 +74,8 @@ M.openLesson=function openLesson(i,range){
     function lpCancel(){
       clearTimeout(lpTimer);lpTimer=null;
       d.classList.remove("long-pressing","holding");
-      if(line.badge)line.badge.textContent=
-        d.classList.contains("waiting")?"Your turn":"Playing";
+      if(window.MeerlyNowBadge)window.MeerlyNowBadge.set(line.badge,
+        d.classList.contains("waiting")?"yourturn":"playing");
     }
     d.addEventListener("contextmenu",function(e){e.preventDefault()});
     d.addEventListener("pointerdown",function(e){
@@ -84,7 +84,7 @@ M.openLesson=function openLesson(i,range){
       lpX=e.clientX;lpY=e.clientY;line._longFired=false;
       /* Show the hold building on this line from the first touch:
          gold fill growing, badge saying where playback will start. */
-      if(line.badge)line.badge.textContent="▶ Play from here";
+      if(window.MeerlyNowBadge)window.MeerlyNowBadge.set(line.badge,"holding");
       d.classList.remove("holding");void d.offsetWidth;
       d.classList.add("holding");
       clearTimeout(lpTimer);
