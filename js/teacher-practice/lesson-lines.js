@@ -1,6 +1,9 @@
 /* Teacher page: lesson rows incl. record/edit/delete/reorder controls, media load + cache. */
 (function(M){
-M.openLesson=function openLesson(i,asTeacher,lesson){
+/* range (current lesson, student view): only those lines
+   start selected; the rest of the page is unchanged. */
+M.openLesson=function openLesson(i,asTeacher,lesson,range){
+  M.openRange=range||null;
   M.teacherMode=!!asTeacher;
   M.$("teacherExtras").classList.toggle("hidden",!M.teacherMode);
   M.$("teacherViewBar").classList.toggle("hidden",!M.teacherMode);
@@ -20,12 +23,12 @@ M.openLesson=function openLesson(i,asTeacher,lesson){
   M.$("practiceBack").title=backLabel;
   var box=M.$("lines");box.innerHTML="";box.classList.remove("has-playing");
   M.current.lines.forEach(function(line,idx){
-    Object.assign(line,{sel:true,start:0,end:1,peaks:[],
+    Object.assign(line,{sel:!range||(idx+1>=range.start&&idx+1<=range.end),start:0,end:1,peaks:[],
       dur:line.ytEnd!=null?line.ytEnd-line.ytStart:
         (line.fsEnd!=null?line.fsEnd-line.fsStart:(line.dur||4)),
       error:false});
-    var d=document.createElement("div");d.className="line selected"+(M.captionMode?" caption-line":"");
-    d.setAttribute("role","button");d.setAttribute("aria-pressed","true");
+    var d=document.createElement("div");d.className="line"+(line.sel?" selected":"")+(M.captionMode?" caption-line":"");
+    d.setAttribute("role","button");d.setAttribute("aria-pressed",String(line.sel));
     d.innerHTML=M.captionMode?
       '<span class="caption-num">'+(idx+1)+'</span>'+
       (window.MeerlyCaptionText(line,idx)?'<span class="caption-text">'+esc(window.MeerlyCaptionText(line,idx))+'</span>':'')+
@@ -256,7 +259,7 @@ M.loadLine=function loadLine(line,idx){
       (M.teacherMode&&!line.bundled?'<button type="button" class="trash-btn" aria-label="Delete Line '+(idx+1)+'">'+M.TRASH+'</button>':'')+
       '</span>';
     line.el.querySelector(".line-retry-btn").onclick=function(){
-      M.stop();M.openLesson(M.lessons.indexOf(M.current),M.teacherMode,M.current)};
+      M.stop();M.openLesson(M.lessons.indexOf(M.current),M.teacherMode,M.current,M.openRange)};
     if(M.teacherMode&&!line.bundled){
       line.el.querySelector(".trash-btn").onclick=function(e){
         e.stopPropagation();M.stop();

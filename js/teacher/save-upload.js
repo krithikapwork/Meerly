@@ -264,6 +264,10 @@ M.saveLessonToDrive=async function saveLessonToDrive(l){
     l.lines.forEach(function(x){x.unsynced=false});
     if(M.dirtyLesson===l)M.dirtyLesson=null;
     await M.saveLocal();
+    /* current lesson goes last, after the lesson itself is
+       safely in Drive; a failed lesson Push never writes it,
+       and a failed assignment write stays queued, dirty */
+    if(M.writeAssignmentToDrive)await M.writeAssignmentToDrive();
     return true;
   }finally{M.savingToDrive=false}
 };

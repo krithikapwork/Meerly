@@ -3378,3 +3378,358 @@ test("v45 captions page all types, editor flow, aligner note", () => {
     assert.doesNotMatch(read(rel), /\.onnx|vedic-aligner|aligner.*download/i,
       rel + " must not bundle/download a model");
 });
+
+/* ---- current lesson (assignment.txt) ---- */
+
+function assignmentEl() {
+  const el = {
+    className: "", innerHTML: "", textContent: "", value: "",
+    disabled: false, hidden: false, children: [], style: {},
+    _attrs: {}, _q: {},
+    classList: { add() {}, remove() {},
+      toggle(c, on) { el._cls = el._cls || new Set();
+        on ? el._cls.add(c) : el._cls.delete(c); },
+      contains(c) { return !!(el._cls && el._cls.has(c)); } },
+    setAttribute(k, v) { el._attrs[k] = v; },
+    getAttribute(k) { return el._attrs[k]; },
+    appendChild(c) { el.children.push(c); return c; },
+    querySelector(sel) { return el._q[sel] ||= assignmentEl(); },
+    addEventListener() {}, remove() {}, focus() {}, select() {},
+  };
+  return el;
+}
+
+test("current lesson: assignment.txt parse, resolve, clamp, ignore", () => {
+  const s = v45Sandbox(); v45LoadShared(s);
+  const A = s.window.MeerlyAssignment;
+  assert.deepEqual({ ...A.parse("Gajendra\n1-8\n") },
+    { lessonName: "Gajendra", start: 1, end: 8 });
+  assert.equal(A.serialize({ lessonName: "Gajendra", start: 1, end: 8 }),
+    "Gajendra\n1-8\n", "two plain lines, root file shape");
+  // hand-edited in Drive: CRLF, spaces, en dash, blank lines
+  assert.deepEqual({ ...A.parse("\r\n  Gajendra \r\n Lines 2 \u2013 5 \r\n\r\n") },
+    { lessonName: "Gajendra", start: 2, end: 5 },
+    "offline-edited file reads tolerantly");
+  assert.deepEqual({ ...A.parse("Gajendra\n5\n") },
+    { lessonName: "Gajendra", start: 5, end: 5 }, "single line = 5-5");
+  assert.equal(A.label(5, 5), "Line 5");
+  assert.equal(A.label(1, 8), "Lines 1\u20138");
+  for (const bad of ["", "Gajendra\n", "Gajendra\nsoon\n",
+                     "Gajendra\n8-1\n", "Gajendra\n0-4\n",
+                     "\n1-8\n", "Gajendra\n1-8-9\n", null])
+    assert.equal(A.parse(bad), null, "malformed ignored: " + JSON.stringify(bad));
+  const lessons = [
+    { name: "Hare Rama", lines: [{ caption: "hare", num: 1 }] },
+    { name: "Gajendra", lines: Array.from({ length: 20 }, (_, i) => (
+      { caption: "cap " + (i + 1), captionDevanagari: "देव " + (i + 1),
+        num: i + 1 })) },
+  ];
+  const r = A.resolve(A.parse("gajendra\n3-99\n"), lessons);
+  assert.equal(r.index, 1, "name match case-insensitive");
+  assert.deepEqual([r.start, r.end], [3, 20],
+    "range past the end clamps to the lesson's lines");
+  assert.equal(A.resolve(A.parse("Gajendra\n21-30\n"), lessons), null,
+    "range wholly past the end = no assignment");
+  assert.equal(A.resolve(A.parse("Missing\n1-8\n"), lessons), null,
+    "missing lesson = no assignment");
+  assert.equal(A.resolve(null, lessons), null);
+  assert.equal(A.snippet(lessons[1], 3), "cap 3",
+    "snippet is the first caption of the range");
+  s.localStorage.meerlyCaptionScript = "devanagari";
+  assert.equal(A.snippet(lessons[1], 3), "देव 3",
+    "snippet follows the chosen script");
+  assert.ok(A.isFile({ name: "assignment.txt" }));
+  assert.ok(!A.isFile({ name: "captions.txt" }));
+  // assignment.txt is never a YouTube marker or a lesson line
+  const yt = s.window.MeerlyYouTube;
+  assert.deepEqual(
+    yt.markerCandidates([{ id: "a", name: "assignment.txt" }], "Gajendra"),
+    [], "assignment.txt never guessed as a YouTube lesson");
+});
+
+test("current lesson: card first on home, Practice preselects range", async () => {
+  for (const [rel, isTeacherPage] of [
+    ["js/student/lessons-drive.js", false],
+    ["js/teacher-practice/lessons-drive.js", true],
+  ]) {
+    const s = v45Sandbox();
+    s.document.createElement = () => assignmentEl();
+    const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [], $: () => null,
+      picked: 0 };
+    s.window.MeerlyStudent = M; s.window.MeerlyTeacherPractice = M;
+    v45LoadShared(s);
+    vm.runInNewContext(read(rel), s);
+    M.lessons = [
+      { name: "Hare Rama", lines: [{ caption: "hare", num: 1 }] },
+      { name: "Gajendra", lines: Array.from({ length: 10 }, (_, i) => (
+        { caption: "cap " + (i + 1), num: i + 1 })) },
+    ];
+    const opened = [];
+    M.openLesson = (...args) => opened.push(args);
+    // no assignment = home unchanged, no card
+    for (const a of [null, { lessonName: "Missing", start: 1, end: 8 },
+                     { lessonName: "Gajendra", start: 99, end: 100 }]) {
+      M.assignment = a;
+      const list = assignmentEl();
+      M.currentLessonCard(list);
+      assert.equal(list.children.length, 0, rel + ": no card for " + a);
+    }
+    M.assignment = { lessonName: "Gajendra", start: 1, end: 8 };
+    const list = assignmentEl();
+    M.currentLessonCard(list);
+    assert.equal(list.children.length, 1, rel + ": one card, first");
+    const card = list.children[0];
+    assert.match(card.innerHTML, /Current lesson/, rel);
+    assert.match(card.innerHTML, /Gajendra/, rel);
+    assert.match(card.innerHTML, /Lines 1\u20138/, rel);
+    assert.match(card.innerHTML, /cap 1/, rel + ": first caption snippet");
+    assert.match(card.innerHTML, />Practice</, rel);
+    card.querySelector(".current-practice").onclick();
+    assert.equal(M.picked, 1, rel);
+    const range = opened[0][opened[0].length - 1];
+    assert.deepEqual({ ...range }, { start: 1, end: 8 },
+      rel + ": Practice opens with the range preselected");
+    if (isTeacherPage)
+      assert.deepEqual(opened[0].slice(0, 3), [1, false, null],
+        "teacher-practice student view opens as a student");
+    // reading: root file, Meerly Lessons one level down, absent, broken
+    const texts = { a1: "Gajendra\r\n2 \u2013 4\r\n" };
+    M.markerText = async (id) => texts[id];
+    M.driveList = async () => [{ id: "a1", name: "assignment.txt" }];
+    assert.deepEqual({ ...(await M.readAssignment(
+      [{ id: "a1", name: "assignment.txt" }])) },
+      { lessonName: "Gajendra", start: 2, end: 4 },
+      rel + ": connected-folder root, hand-edited");
+    assert.deepEqual({ ...(await M.readAssignment(
+      [{ id: "root", name: "Meerly Lessons",
+         mimeType: "application/vnd.google-apps.folder" }])) },
+      { lessonName: "Gajendra", start: 2, end: 4 },
+      rel + ": Meerly Lessons root one level down");
+    M.driveList = async () => [];
+    assert.equal(await M.readAssignment([]), null,
+      rel + ": no assignment.txt = no card");
+    M.markerText = async () => { throw new Error("net"); };
+    assert.equal(await M.readAssignment(
+      [{ id: "a1", name: "assignment.txt" }]), null,
+      rel + ": failed download never breaks home");
+  }
+});
+
+test("current lesson: range preselection, all lesson types", () => {
+  const mkLines = (extra) => Array.from({ length: 4 }, (_, i) => (
+    { caption: "cap " + (i + 1), captionDevanagari: "देव " + (i + 1),
+      num: i + 1, id: "line" + i, src: "https://x/" + i, ...extra(i) }));
+  const kinds = [
+    { name: "Plain", lines: mkLines(() => ({})) },
+    { name: "Song", type: "full",
+      lines: mkLines((i) => ({ fsStart: i * 5, fsEnd: i * 5 + 4,
+                               segment: false })) },
+    { name: "Video", type: "youtube", youtubeId: "dQw4w9WgXcQ",
+      lines: mkLines((i) => ({ ytStart: i * 5, ytEnd: i * 5 + 4 })) },
+  ];
+  for (const [rel, isTeacherPage] of [
+    ["js/student/lesson-lines.js", false],
+    ["js/teacher-practice/lesson-lines.js", true],
+  ]) {
+    for (const kind of kinds) {
+      const s = v45Sandbox();
+      s.document.createElement = () => assignmentEl();
+      s.localStorage.meerlyCaptionScript = "devanagari";
+      const els = {};
+      const lesson = JSON.parse(JSON.stringify(kind));
+      const M = { CFG: {}, lessons: [lesson], picked: 0,
+        $: (id) => (els[id] ||= assignmentEl()),
+        stop() {}, show() {}, paintWave() {}, updateCount() {},
+        ytClose() {}, ytOpen() {}, primeSelected() {}, primeAll() {} };
+      s.window.MeerlyStudent = M; s.window.MeerlyTeacherPractice = M;
+      v45LoadShared(s);
+      vm.runInNewContext(read(rel), s);
+      M.loadLine = () => {};
+      if (isTeacherPage) M.openLesson(0, false, null, { start: 2, end: 3 });
+      else M.openLesson(0, { start: 2, end: 3 });
+      assert.deepEqual(lesson.lines.map((l) => l.sel),
+        [false, true, true, false],
+        rel + " " + kind.name + ": only the range starts selected");
+      assert.deepEqual(
+        lesson.lines.map((l) => l.el.getAttribute("aria-pressed")),
+        ["false", "true", "true", "false"], rel + " " + kind.name);
+      assert.ok(lesson.lines[1].el.className.includes("selected") &&
+                !lesson.lines[0].el.className.includes("selected"),
+        rel + " " + kind.name + ": selected styling matches");
+      assert.deepEqual(lesson.lines.map((l) => [l.start, l.end]),
+        [[0, 1], [0, 1], [0, 1], [0, 1]],
+        rel + " " + kind.name + ": portions start whole");
+      // no range = the normal page, everything selected
+      if (isTeacherPage) M.openLesson(0, false, null);
+      else M.openLesson(0);
+      assert.deepEqual(lesson.lines.map((l) => l.sel),
+        [true, true, true, true], rel + " " + kind.name + ": no range");
+    }
+  }
+  // select/clear all and long-press handlers are untouched paths
+  for (const rel of ["js/student/controls-settings.js",
+                     "js/teacher-practice/navigation-settings.js"]) {
+    assert.match(read(rel), /\$\("selectAll"\)\.onclick/, rel);
+    assert.match(read(rel), /\$\("clearAll"\)\.onclick/, rel);
+  }
+});
+
+test("current lesson: teacher Save local-first, Push write/clear order", async () => {
+  const els = {};
+  const s = v45Sandbox();
+  s.window.MEERLY_BUNDLED = { name: "Hare Rama", lines: [] };
+  s.window.MEERLY_CONFIG = {};
+  s.Audio = class {};
+  const store = {};
+  s.localStorage = { getItem: (k) => store[k] ?? null,
+    setItem: (k, v) => { store[k] = v; },
+    removeItem: (k) => { delete store[k]; } };
+  s.document.createElement = () => assignmentEl();
+  s.document.getElementById = (id) => (els[id] ||= assignmentEl());
+  v45LoadShared(s);
+  vm.runInNewContext(read("js/teacher/state.js"), s);
+  const M = s.window.MeerlyTeacher;
+  M.$ = (id) => (els[id] ||= assignmentEl());
+  M.token = "signed-in"; M.rootId = "root-folder";
+  M.saveLocal = async () => true;
+  M.pendingLessonDeletes = () => [];
+  const events = [];
+  let failCaptions = false;
+  s.fetch = async (u, opts) => {
+    const url = String(u);
+    if (url.includes("uploadType=multipart")) {
+      const meta = JSON.parse(await opts.body.get("metadata").text());
+      const body = await opts.body.get("file").text();
+      events.push("create:" + meta.name + ":parents=" +
+        meta.parents.join(",") + ":" + JSON.stringify(body));
+      return { ok: true, json: async () => ({ id: "assignment-1" }) };
+    }
+    const id = url.match(/files\/([\w-]+)\?/)[1];
+    events.push("patch:" + id);
+    if (failCaptions && id === "cap1")
+      return { ok: false, json: async () => ({}) };
+    return { ok: true, json: async () => ({}) };
+  };
+  vm.runInNewContext(read("js/teacher/save-upload.js"), s);
+  M.api = async (path, opts) => {
+    events.push("api:" + path + ":" +
+      (opts && opts.body ? JSON.parse(opts.body).trashed : ""));
+    return {};
+  };
+  vm.runInNewContext(read("js/teacher/assignment.js"), s);
+  const lesson = { name: "Gajendra", id: "folder-g",
+    driveName: "Gajendra", captionsFileId: "cap1", unsynced: true,
+    lines: [{ id: "l1", caption: "one", num: 1 }] };
+  M.tLessons = [lesson];
+  // Save: local only, no Drive write, Push offered
+  M.paintAssignment();
+  els.currentLessonSel.value = "0";
+  els.currentFrom.value = "1"; els.currentTo.value = "8";
+  els.currentSaveBtn.onclick();
+  assert.deepEqual({ ...M.assignment },
+    { lessonName: "Gajendra", start: 1, end: 1 },
+    "range clamps to the lesson's lines on Save");
+  assert.equal(M.assignmentDirty, true);
+  assert.deepEqual(events, [], "Save writes nothing to Drive");
+  assert.equal(JSON.parse(store.meerlyAssignment).dirty, true,
+    "pending assignment survives reload on this phone");
+  assert.equal(els.currentPushBtn.classList.contains("hidden"), false,
+    "Push to Drive offered while pending");
+  // lesson Push: lesson files first, assignment.txt last, in root
+  M.assignment = { lessonName: "Gajendra", start: 1, end: 8 };
+  M.assignmentDirty = true; M.assignmentFileIds = [];
+  await M.pushLessonToDrive(lesson);
+  assert.deepEqual(events, [
+    "patch:cap1",
+    'create:assignment.txt:parents=root-folder:"Gajendra\\n1-8\\n"'],
+    "assignment written after the lesson, in the root folder");
+  assert.equal(M.assignmentDirty, false);
+  assert.deepEqual([...M.assignmentFileIds], ["assignment-1"]);
+  // failed lesson Push never writes the assignment
+  events.length = 0; failCaptions = true;
+  lesson.unsynced = true;
+  M.assignment = { lessonName: "Gajendra", start: 2, end: 8 };
+  M.assignmentDirty = true;
+  await assert.rejects(() => M.pushLessonToDrive(lesson));
+  assert.deepEqual(events, ["patch:cap1"],
+    "no assignment write when the lesson Push fails");
+  assert.equal(M.assignmentDirty, true, "still queued for next Push");
+  failCaptions = false;
+  // update in place, duplicate hand-made copy trashed after
+  events.length = 0;
+  M.assignmentFileIds = ["assignment-1", "assignment-dupe"];
+  await M.writeAssignmentToDrive();
+  assert.deepEqual(events,
+    ["patch:assignment-1", "api:files/assignment-dupe:true"],
+    "kept file written first, duplicate trashed after");
+  assert.deepEqual([...M.assignmentFileIds], ["assignment-1"]);
+  // clear: local first, Push trashes (recoverable), never deletes
+  events.length = 0;
+  els.currentClearBtn.onclick();
+  assert.equal(M.assignment, null);
+  assert.equal(M.assignmentDirty, true);
+  assert.deepEqual(events, [], "Clear writes nothing until Push");
+  await M.writeAssignmentToDrive();
+  assert.deepEqual(events, ["api:files/assignment-1:true"],
+    "clear trashes assignment.txt on Push");
+  assert.equal(M.assignmentDirty, false);
+  assert.deepEqual([...M.assignmentFileIds], []);
+  // existing file read back when Drive connects (hand-edited)
+  s.fetch = async () => ({ ok: true,
+    text: async () => "Gajendra\r\n3 \u2013 6\r\n" });
+  await M.readDriveAssignment(
+    [{ id: "assignment-9", name: "assignment.txt" },
+     { id: "folder-g", name: "Gajendra",
+       mimeType: "application/vnd.google-apps.folder" }]);
+  assert.deepEqual({ ...M.assignment },
+    { lessonName: "Gajendra", start: 3, end: 6 },
+    "existing assignment read back into the teacher panel");
+  assert.deepEqual([...M.assignmentFileIds], ["assignment-9"]);
+  // a pending local change wins over the Drive copy until Push
+  M.assignment = { lessonName: "Gajendra", start: 1, end: 2 };
+  M.assignmentDirty = true;
+  await M.readDriveAssignment(
+    [{ id: "assignment-10", name: "assignment.txt" }]);
+  assert.deepEqual({ ...M.assignment },
+    { lessonName: "Gajendra", start: 1, end: 2 },
+    "local-first: pending Save is not overwritten by Drive");
+  assert.deepEqual([...M.assignmentFileIds], ["assignment-10"],
+    "file id still refreshes so Push updates the right file");
+});
+
+test("current lesson: teacher panel, student read-only, no date wording", () => {
+  const teacher = read(TEACHER_HTML), student = read("index.html");
+  for (const id of ["currentLessonBtn", "currentLessonPanel",
+                    "currentLessonSel", "currentFrom", "currentTo",
+                    "currentSaveBtn", "currentPushBtn",
+                    "currentClearBtn", "currentStatus"])
+    assert.ok(teacher.includes(`id="${id}"`), "teacher panel: " + id);
+  assert.match(teacher, /id="currentLessonBtn"[^>]*>Current lesson</);
+  assert.ok(teacher.indexOf('id="teacherLessonList"') <
+            teacher.indexOf('id="currentLessonBtn"'),
+    "clean top: lessons first, current-lesson entry below");
+  assert.ok(teacher.indexOf('id="currentStatus"') >
+            teacher.indexOf('id="currentSaveBtn"'),
+    "helper/status words at the bottom of the panel");
+  assert.ok(teacher.includes("js/teacher/assignment.js"));
+  assert.doesNotMatch(student,
+    /currentLesson|assignment\.js|Current lesson/,
+    "student page has no assignment controls");
+  for (const rel of studentFiles)
+    assert.doesNotMatch(read(rel), /writeAssignment|currentSaveBtn/,
+      rel + ": student build is read-only for the assignment");
+  for (const rel of ["index.html", TEACHER_HTML,
+                     "js/teacher/assignment.js",
+                     "js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js",
+                     "js/shared/helpers.js"])
+    assert.doesNotMatch(read(rel), /\bdue\b|next class/i,
+      rel + ": no date/class wording");
+  for (const rel of ["styles.css", "css/teacher.css"])
+    assert.match(read(rel), /\.current-lesson\{[^}]*border-radius:16px/,
+      rel + ": card style");
+  for (const rel of ["docs/features/student-view.md",
+                     "docs/features/teacher-view.md",
+                     "docs/features/google-drive.md", "docs/SPEC.md"])
+    assert.match(read(rel), /assignment\.txt/, rel + " documents it");
+});

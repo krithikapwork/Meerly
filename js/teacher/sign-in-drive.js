@@ -24,6 +24,10 @@ M.loadDriveLessons=async function loadDriveLessons(){
   M.rootId=found.files&&found.files.length?found.files[0].id:(await M.createFolder("Meerly Lessons")).id;
   var top=await M.driveList(M.rootId),
       folders=top.filter(function(f){return /folder/.test(f.mimeType||"")});
+  /* current lesson: assignment.txt lives in this root folder,
+     beside the lesson folders; read it back for the panel */
+  if(M.readDriveAssignment){
+    try{await M.readDriveAssignment(top)}catch(e){}}
   var loaded=[];
   for(var i=0;i<folders.length;i++){
    try{

@@ -269,6 +269,22 @@
       <span class="new-lesson-msg" id="newLessonMsg" role="status"></span>
       <button class="create-lesson-btn" id="createLessonBtn" type="button" disabled>Create</button>
     </div>
+    <button class="current-lesson-btn" id="currentLessonBtn" type="button" aria-expanded="false">Current lesson</button>
+    <div class="current-lesson-panel" id="currentLessonPanel" hidden>
+      <select id="currentLessonSel" aria-label="Current lesson"></select>
+      <div class="current-range-row">
+        <label for="currentFrom">Lines</label>
+        <input id="currentFrom" type="number" inputmode="numeric" min="1" aria-label="From line">
+        <span aria-hidden="true">–</span>
+        <input id="currentTo" type="number" inputmode="numeric" min="1" aria-label="To line">
+      </div>
+      <div class="current-actions">
+        <button class="current-save-btn" id="currentSaveBtn" type="button">Save</button>
+        <button class="save-drive-btn hidden" id="currentPushBtn" type="button">Push to Drive</button>
+        <button class="current-clear-btn" id="currentClearBtn" type="button">Clear</button>
+      </div>
+      <p class="current-status" id="currentStatus" role="status"></p>
+    </div>
     <p class="drive-status" id="tDriveStatus" role="status"></p>
     <div class="state-banner warn hidden" id="tStorageBanner" role="status">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 4 2.5 20h19Z"/><path d="M12 10v4.5M12 17.3v.1"/></svg>
@@ -513,6 +529,7 @@
 <script src="js/teacher/test-mode.js?v=45"></script>
 <script src="js/teacher/sign-in-drive.js?v=45"></script>
 <script src="js/teacher/lessons.js?v=45"></script>
+<script src="js/teacher/assignment.js?v=45"></script>
 <script src="js/teacher/lesson-edit.js?v=45"></script>
 <script src="js/teacher/record.js?v=45"></script>
 <script src="js/teacher/record-trim-playback.js?v=45"></script>

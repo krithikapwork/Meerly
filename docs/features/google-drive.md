@@ -158,3 +158,31 @@ Meerly Lessons/
   refresh fails, sign-in says "Sign-in expired. Sign in again."
   Note: Safari and the home-screen app keep separate local storage
   on iOS, so the cache is per context.
+
+## Current lesson file (Dec 21, 2026)
+
+- `assignment.txt` sits in the **Meerly Lessons root**, beside
+  the lesson folders — never inside a lesson folder:
+
+  ```
+  Meerly Lessons/
+    assignment.txt      (optional; current lesson)
+    Gajendra/
+      ...
+  ```
+
+  Two plain-text lines: the lesson name, then a line range
+  (`1-8`, or one line `5` for a single line). It can be
+  created or edited by hand in Drive; reading tolerates CRLF,
+  stray spaces/blank lines, hyphen or en dash, an optional
+  "Lines" before the range, and extra lines. Students read it
+  with the same anyone-with-link API-key read as lessons
+  (connected-folder root, or the Meerly Lessons folder one
+  level down when its parent was connected); the teacher
+  writes it on Push (create in root / update in place / trash
+  on Clear — see [teacher view](teacher-view.md)).
+  `assignment.txt` is never a lesson line and never a YouTube
+  marker. Missing, malformed, pointing at a missing lesson,
+  or a range wholly past the lesson's end reads as no current
+  lesson on student home; a range reaching past the end
+  clamps. No accounts, no dates, nothing per-student.

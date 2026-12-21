@@ -80,6 +80,76 @@ window.MeerlyCaptionText=function(line,idx){
   if(/^\d+$/.test(c)&&+c===((line&&+line.num)||idx+1))return "";
   return line.caption;
 };
+/* assignment.txt: the current lesson, same for everyone, in
+   the root of the lessons folder (never inside a lesson
+   folder). Plain text, two lines: lesson name, then a line
+   range ("1-8", or one line "5"). No accounts, no dates.
+   Reading is tolerant — CRLF, stray spaces and blank lines,
+   hyphen or en dash, an optional "Lines" before the range,
+   extra lines ignored — so the file can be edited by hand
+   in Drive. Anything malformed reads as no assignment at
+   all: home is then exactly as it was. */
+window.MeerlyAssignment={
+  isFile:function(f){return /^assignment\.txt$/i.test((f&&f.name)||"")},
+  findFile:function(files){
+    return (Array.isArray(files)?files:[]).filter(function(f){
+      return f&&f.id&&window.MeerlyAssignment.isFile(f)})[0]||null},
+  parse:function(text){
+    var rows=String(text==null?"":text)
+      .replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").split("\n")
+      .map(function(r){return r.trim()})
+      .filter(function(r){return r});
+    if(rows.length<2)return null;
+    var name=rows[0];
+    var m=rows[1].match(/^(?:lines?\s*)?(\d+)\s*(?:[-–—]\s*(\d+))?$/i);
+    if(!name||!m)return null;
+    var start=+m[1],end=m[2]==null?start:+m[2];
+    if(!(start>=1)||!(end>=start))return null;
+    return{lessonName:name,start:start,end:end};
+  },
+  serialize:function(a){
+    return String(a.lessonName).trim()+"\n"+
+      a.start+"-"+a.end+"\n";
+  },
+  /* Against the lessons actually on home: a missing lesson
+     is no assignment; a range reaching past the end clamps
+     to the lesson's lines; a range wholly past the end is
+     no assignment. Name match is exact first, then
+     case-insensitive (lesson names are unique that way). */
+  resolve:function(a,lessons){
+    if(!a||!a.lessonName)return null;
+    lessons=Array.isArray(lessons)?lessons:[];
+    var want=String(a.lessonName).trim(),idx=-1;
+    lessons.forEach(function(l,i){
+      if(idx<0&&l&&String(l.name||"").trim()===want)idx=i});
+    if(idx<0)lessons.forEach(function(l,i){
+      if(idx<0&&l&&String(l.name||"").trim().toLowerCase()===
+        want.toLowerCase())idx=i});
+    if(idx<0)return null;
+    var lesson=lessons[idx],n=(lesson.lines||[]).length;
+    if(!n)return null;
+    var start=Math.max(1,+a.start||0),
+        end=Math.min(n,+a.end||0);
+    if(start>n||end<1||start>end)return null;
+    return{lesson:lesson,index:idx,start:start,end:end};
+  },
+  label:function(start,end){
+    return start===end?"Line "+start:
+      "Lines "+start+"\u2013"+end;
+  },
+  /* First caption of the range, in the script the student
+     last chose; blank caption = no snippet. */
+  snippet:function(lesson,start){
+    var line=(lesson&&lesson.lines||[])[start-1];
+    if(!line)return "";
+    var script=window.MeerlyScript?
+      window.MeerlyScript.get():"english";
+    var t=window.MeerlyScript?
+      window.MeerlyScript.text(line,start-1,script):
+      window.MeerlyCaptionText(line,start-1);
+    return String(t||"").trim();
+  }
+};
 /* lines.txt manifest times: hundredths, tight, gaps between
    lines allowed ("0:03.24-0:07.81"). Legacy whole-second and
    tenth-second times still parse. Manifests carry times only;

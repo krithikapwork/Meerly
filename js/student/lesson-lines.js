@@ -1,17 +1,21 @@
 /* Student: opening a lesson, line rows, trim/long-press, media load + cache. */
 (function(M){
-M.openLesson=function openLesson(i){
+/* range (current lesson): only those lines start selected;
+   everything else — select/clear all, portions, modes,
+   speed, long-press — is the normal practice page. */
+M.openLesson=function openLesson(i,range){
+  M.openRange=range||null;
   M.stop();M._openGen=(M._openGen||0)+1;M._srcLoads={};M._loadChain=Promise.resolve();window.MeerlyPlayError.clear(M);
   M.current=M.lessons[i];M.captionMode=window.MeerlyCaptionMode(M.current.name);
   M.$("lessonTitle").textContent=M.current.name;M.show("practiceScreen");
   var box=M.$("lines");box.innerHTML="";box.classList.remove("has-playing");
   M.current.lines.forEach(function(line,idx){
-    Object.assign(line,{sel:true,start:0,end:1,peaks:[],
+    Object.assign(line,{sel:!range||(idx+1>=range.start&&idx+1<=range.end),start:0,end:1,peaks:[],
       dur:line.ytEnd!=null?line.ytEnd-line.ytStart:
         (line.fsEnd!=null?line.fsEnd-line.fsStart:4),
       durKnown:line.ytEnd!=null||line.fsEnd!=null,error:false});
-    var d=document.createElement("div");d.className="line selected"+(M.captionMode?" caption-line":"");
-    d.setAttribute("role","button");d.setAttribute("aria-pressed","true");d.tabIndex=0;
+    var d=document.createElement("div");d.className="line"+(line.sel?" selected":"")+(M.captionMode?" caption-line":"");
+    d.setAttribute("role","button");d.setAttribute("aria-pressed",String(line.sel));d.tabIndex=0;
     d.innerHTML=M.captionMode?
       '<span class="caption-num">'+(idx+1)+'</span>'+
       (window.MeerlyCaptionText(line,idx)?'<span class="caption-text">'+esc(window.MeerlyCaptionText(line,idx))+'</span>':'')+
@@ -177,7 +181,7 @@ M.loadLine=function loadLine(line,idx){
       window.MeerlyPlayError.reason(e,line.mediaEl)+')</span></span>'+
       '<button class="line-retry-btn" type="button">Retry</button></span>';
     line.el.querySelector(".line-retry-btn").onclick=function(){
-      this.disabled=true;M.openLesson(M.lessons.indexOf(M.current))};
+      this.disabled=true;M.openLesson(M.lessons.indexOf(M.current),M.openRange)};
     M.updateCount();
   });
 }

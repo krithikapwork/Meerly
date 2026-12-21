@@ -41,7 +41,7 @@ M.parseLine=function parseLine(f){var m=String(f.name||"").match(/^(\d+)\s*-?\s*
     src:"https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media&key="+M.CFG.DRIVE_API_KEY})}
 M.isMedia=function isMedia(f){return /audio|video/.test(f.mimeType||"")||/\.(wav|mp3|m4a|aac|ogg|opus|flac|mp4|mov|webm)$/i.test(f.name||"")}
 M.byNum=function byNum(a,b){return a.num-b.num||String(a.name||"").localeCompare(String(b.name||""))}
-M.isYouTubeFile=function isYouTubeFile(f){return /\.txt$/i.test(f.name||"")&&!/^000\s*-\s*lines\.txt$/i.test(f.name||"")&&!/^captions(-devanagari)?\.txt$/i.test(f.name||"")}
+M.isYouTubeFile=function isYouTubeFile(f){return /\.txt$/i.test(f.name||"")&&!/^000\s*-\s*lines\.txt$/i.test(f.name||"")&&!/^captions(-devanagari)?\.txt$/i.test(f.name||"")&&!/^assignment\.txt$/i.test(f.name||"")}
 /* One lesson folder -> one lesson. Captions are separate for
    every type: captions.txt (words only) wins over legacy
    embedded/filename captions; captions-devanagari.txt is the
@@ -190,6 +190,44 @@ M.studentLessons=function studentLessons(lessons){
       return x.bundled||x.id})});
   }).filter(function(l){return l.lines.length})};
 
+/* Current lesson (assignment.txt in the root of the connected
+   folder — the Meerly Lessons folder itself, or that folder
+   one level down when its parent was connected): read-only
+   here, same for everyone. Missing, malformed or pointing at
+   a lesson that is not on home = no card, home unchanged;
+   a range reaching past the lesson's end clamps. A failed
+   download is also just no card — it never breaks home. */
+M.assignment=null;M.assignmentFolderId=null;
+M.readAssignment=async function readAssignment(top){
+  try{
+    var A=window.MeerlyAssignment;if(!A)return null;
+    var file=A.findFile(top);
+    if(!file){
+      var root=(Array.isArray(top)?top:[]).filter(function(f){
+        return f&&f.id&&/folder/.test(f.mimeType||"")&&
+          String(f.name||"").trim().toLowerCase()==="meerly lessons"})[0];
+      if(root)file=A.findFile(await M.driveList(root.id));
+    }
+    if(!file)return null;
+    return A.parse(await M.markerText(file.id));
+  }catch(e){return null}};
+M.currentLessonCard=function currentLessonCard(list){
+  var A=window.MeerlyAssignment;
+  var r=A?A.resolve(M.assignment,M.lessons):null;
+  if(!r||!list)return;
+  var snippet=A.snippet(r.lesson,r.start);
+  var card=document.createElement("div");
+  card.className="current-lesson";
+  card.innerHTML='<div class="current-eyebrow">Current lesson</div>'+
+    '<div class="current-name">'+esc(r.lesson.name)+
+    ' <span class="current-range">\u00b7 '+
+    esc(A.label(r.start,r.end))+'</span></div>'+
+    (snippet?'<div class="current-snippet">'+esc(snippet)+'</div>':'')+
+    '<button class="current-practice" type="button">Practice</button>';
+  card.querySelector(".current-practice").onclick=function(){
+    M.picked=r.index;M.openLesson(r.index,{start:r.start,end:r.end})};
+  list.appendChild(card);
+};
 /* Lessons may sit one level deeper than expected (connected
    folder -> Meerly Lessons -> lesson -> lines), and media may
    sit beside subfolders: collect both. A subfolder that
@@ -265,11 +303,13 @@ M.connect=async function connect(link,origin){
     if(explicit){var et=document.querySelector("#folderErrorScreen .err-title");
       if(et)et.innerHTML=M.CFG.DRIVE_API_KEY?"Can't open<br>this folder":"Drive isn't<br>connected yet";
       M.show("folderErrorScreen");return}
+    M.assignment=null;M.assignmentFolderId=null;
     M.driveConnected=false;M.driveState="unreadable";
     M.driveMsg="Can't read this folder";
     if(!M.lessons.length)M.lessons=[M.DEFAULT_LESSON];
     M.renderLessons();return}
   var gen=(M._connectGen=(M._connectGen||0)+1);
+  if(M.folderId(link)!==M.assignmentFolderId)M.assignment=null;
   M.connecting=true;M.driveMsg="";
   if(M.paintConnect)M.paintConnect();
   if(M.$("connectBtn"))M.$("connectBtn").textContent="Connecting…";
@@ -284,12 +324,14 @@ M.connect=async function connect(link,origin){
         meta=await M.driveMeta(fid).catch(function(e){
           if(e&&e.status)throw e;return null}),
         top=await M.driveList(fid),state={failed:false},
+        assignmentP=M.readAssignment(top),
         found=await M.collectLessons(top,0,state);
     if(gen!==M._connectGen)return; /* disconnected meanwhile */
     if(meta&&meta.name)M.driveFolderName=meta.name;
     if(!found.length&&state.failed){
       var fe=new Error("folder");
       if(state.failedStatus)fe.status=state.failedStatus;throw fe}
+    M.assignment=await assignmentP;M.assignmentFolderId=fid;
     try{localStorage.meerlyFolder=link}catch(e){}
     M.driveConnected=true;M.driveLessonCount=found.length;
     M.driveState=found.length?"connected":(top.length?"no-lessons":"empty");
@@ -300,6 +342,7 @@ M.connect=async function connect(link,origin){
     M.offline=false;
   }catch(e){
     if(gen!==M._connectGen)return;
+    M.assignment=null;M.assignmentFolderId=null;
     M.driveConnected=false;M.driveLessonCount=null;
     if(e&&e.status){M.driveState="unreadable";
       M.driveMsg="Can't read this folder";M.offline=false}
@@ -339,7 +382,7 @@ M.renderLessons=function renderLessons(){
   M.lessons=M.studentLessons(M.lessons);
   M.stop();if(M.ytClose)M.ytClose();M.show("lessonsScreen");
   M.$("offlineBanner").classList.toggle("hidden",!M.offline);M.paintDriveHome();
-  var list=M.$("lessonList");list.className=M.offline?"err-lessons":"lesson-list";list.innerHTML="";
+  var list=M.$("lessonList");list.className=M.offline?"err-lessons":"lesson-list";list.innerHTML="";M.currentLessonCard(list);
   M.lessons.forEach(function(l,i){
     var b=document.createElement("button");
     b.className="lesson"+(i===M.picked&&!M.offline?" picked":"");

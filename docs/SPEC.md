@@ -51,6 +51,14 @@ whether it is **Implemented** or Built Dec 19, 2026.
   never appear in student view — except in teacher
   [test mode](features/test-mode.md), which exists only inside the
   teacher link and turns itself off on reload.
+- **Current lesson.** One assignment for everyone, in
+  `assignment.txt` at the Meerly Lessons root (lesson name, then
+  a line range like `1-8`): student home shows a Current lesson
+  card first, and Practice opens that lesson with only the
+  range selected. Missing/malformed/missing-lesson reads as no
+  card; a range past the end clamps. Plain text, editable by
+  hand in Drive; teacher Save is local-first, Push writes or
+  trashes the file. No accounts, no dates.
 - **Built-in starter.** "Hare Rama" (2 lines, the teacher's own
   recording) ships inside the app and is always there, online or off.
 - **No server, no build step.** Plain HTML/CSS/JS served as-is by
@@ -97,7 +105,8 @@ keep that order when adding a file.
   and `manifest-teacher.webmanifest` (Meerly Teacher)
 - `js/shared/helpers.js` — escaping, icons, waveform bars (34 bars),
   durations, captions.txt / captions-devanagari.txt parsing,
-  English/Devanagari toggle, lines.txt time format, Mirabai painting,
+  English/Devanagari toggle, assignment.txt parse/resolve,
+  lines.txt time format, Mirabai painting,
   service-worker registration, URL fragment removal
 - `js/shared/youtube.js` — YouTube link/lines.txt parsing (legacy
   markers too), embedded player creation, expand/fullscreen,
@@ -115,7 +124,9 @@ keep that order when adding a file.
 - `js/teacher/` — teacher features (`window.MeerlyTeacher`): `config`,
   `state`, `local-store`, `view-switch`, `test-mode`, `sign-in-drive`,
   `lessons`, `lesson-edit`, `record`, `record-trim-playback`,
-  `save-upload` (WAV encode, Push/migration), `captions` (both
+  `save-upload` (WAV encode, Push/migration), `assignment`
+  (current-lesson panel + root `assignment.txt` Push),
+  `captions` (both
   scripts, all types), `youtube-lesson`, `full-song` (editor)
 - `sw.js` — service worker (offline shell; see
   [storage and offline](features/storage-and-offline.md))

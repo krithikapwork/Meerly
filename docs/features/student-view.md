@@ -147,3 +147,34 @@ controls — and none of that code is even shipped on this page.
   playback settings Back → practice; app settings Back/Done →
   where it was opened from; connect Back → previous; folder-error
   Back → previous; empty Home → Lessons. No dead ends.
+
+## Current lesson (Dec 21, 2026)
+
+- One current lesson for everyone, read from `assignment.txt` in
+  the root of the connected folder (the Meerly Lessons folder
+  itself, or that folder one level down when its parent was
+  connected) — never inside a lesson folder. Plain text, two
+  lines: lesson name, then a line range (`1-8`, or one line
+  `5`). No accounts, no dates. Reading is tolerant (CRLF, stray
+  spaces/blank lines, hyphen or en dash, optional "Lines"
+  before the range, extra lines ignored) so the file can be
+  edited by hand in Drive.
+- When it resolves, home shows a **Current lesson** card first,
+  library after it: "Current lesson", "<lesson> · Lines 1–8"
+  (or "Line 5"), the first caption of the range as a snippet
+  (in the student's chosen script; blank caption = no snippet),
+  and a **Practice** button. Practice opens the normal practice
+  page with only lines 1–8 selected; select/clear all,
+  portions, modes, speed, long-press and the Devanagari toggle
+  behave exactly as usual, for line-by-line, full-song and
+  YouTube lessons alike. Opening the lesson from the library
+  still selects everything.
+- No `assignment.txt`, a malformed file, a lesson that is not
+  on home, a range wholly past the lesson's end, or a failed
+  download: no card, home exactly as before, never an error.
+  A range reaching past the end clamps to the lesson's lines.
+  The card is read fresh with the folder on every home entry
+  (always-latest rule); disconnecting removes it. Student
+  view inside the teacher link shows the same card (test mode
+  resolves it against the preview lessons). The student page
+  is read-only here: no assignment controls or writing code.

@@ -58,7 +58,8 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     var txt = (files || []).filter(function (f) {
       return f && f.id && /\.txt$/i.test(f.name || "") &&
         !/^000\s*-\s*lines\.txt$/i.test(f.name || "") &&
-        !/^captions(-devanagari)?\.txt$/i.test(f.name || "");
+        !/^captions(-devanagari)?\.txt$/i.test(f.name || "") &&
+        !/^assignment\.txt$/i.test(f.name || "");
     });
     function rank(f) {
       var n = String(f.name || "").toLowerCase();
