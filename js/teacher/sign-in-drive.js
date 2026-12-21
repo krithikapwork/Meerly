@@ -32,18 +32,11 @@ M.loadDriveLessons=async function loadDriveLessons(){
   for(var i=0;i<folders.length;i++){
    try{
     var fs=await M.driveList(folders[i].id);
-    /* Same precedence as the student read (see
-       lessons-drive.js): lines.txt YouTube, then line wavs +
-       full/manifest (Prahlada), then legacy full segments,
-       then legacy YouTube marker, then plain media. Captions
-       separate for every type; legacy embedded/filename
-       captions are fallback only. */
+    /* Canonical format only, same precedence as student. */
     var FS=window.MeerlyFullSong,CAP=window.MeerlyCaptions;
     function firstT(pred){return fs.filter(pred)[0]||null}
     var fullFile=firstT(function(f){return FS.isFullFile(f)}),
         linesFile=firstT(function(f){return FS.isLinesFile(f)}),
-        legacyLinesFile=firstT(function(f){
-          return FS.isLegacyLinesFile(f)}),
         capFile=firstT(function(f){return CAP.isFile(f)}),
         capDevFile=firstT(function(f){
           return CAP.isDevanagariFile(f)});
@@ -62,7 +55,6 @@ M.loadDriveLessons=async function loadDriveLessons(){
       }catch(e){return null}
     }
     var linesText=await textT(linesFile),
-        legacyText=await textT(legacyLinesFile),
         capsText=await textT(capFile),
         capsDevText=await textT(capDevFile);
     var caps=capsText==null?null:CAP.parse(capsText),
@@ -89,12 +81,11 @@ M.loadDriveLessons=async function loadDriveLessons(){
       ytLesson.youtubeId=ytParsed.youtubeId;
       ytLesson.linesFileId=linesFile.id;
       ytLesson.lines=ytParsed.lines.map(function(l,k){
-        return Object.assign({},l,{num:k+1,ytDrive:true,size:0})});
+        return Object.assign({},l,{num:k+1,caption:"",ytDrive:true,size:0})});
       loaded.push(applyCapsT(ytLesson));
       continue;
     }
-    var fullParsed=(linesText?FS.parseManifest(linesText):null)||
-      (legacyText?FS.parseManifest(legacyText):null);
+    var fullParsed=linesText?FS.parseManifest(linesText):null;
     function fullBaseT(){
       var l=baseT();
       l.type="full";
@@ -106,7 +97,6 @@ M.loadDriveLessons=async function loadDriveLessons(){
       l.fullMime=fullFile?fullFile.mimeType:null;
       l.fullSize=fullFile?(+fullFile.size||0):0;
       l.linesFileId=linesFile?linesFile.id:null;
-      l.legacyLinesFileId=legacyLinesFile?legacyLinesFile.id:null;
       l.fullDur=fullParsed?fullParsed.lines.reduce(
         function(a,x){return Math.max(a,x.fsEnd)},0):0;
       return l;
@@ -134,34 +124,13 @@ M.loadDriveLessons=async function loadDriveLessons(){
     if(fullFile&&fullParsed){
       var segLesson=fullBaseT();
       segLesson.lines=fullParsed.lines.map(function(x,k){
-        return{num:k+1,caption:x.caption,fsStart:x.fsStart,
+        return{num:k+1,caption:"",fsStart:x.fsStart,
           fsEnd:x.fsEnd,dur:x.dur,size:0,id:fullFile.id,
           fsDrive:true,segment:true,
           mimeType:fullFile.mimeType,src:null}});
       loaded.push(applyCapsT(segLesson));
       continue;
     }
-    var ytFiles=window.MeerlyYouTube.markerCandidates(
-      fs,folders[i].name).filter(function(f){
-        return !linesFile||f.id!==linesFile.id});
-    var ytDone=false;
-    for(var yi=0;yi<ytFiles.length&&!ytDone;yi++){
-      var ytText=await textT(ytFiles[yi]);
-      var parsed=ytText?
-        window.MeerlyYouTube.parseMarkers(ytText):null;
-      if(parsed){
-        var legacyYt=baseT();
-        legacyYt.type="youtube";
-        legacyYt.youtubeId=parsed.youtubeId;
-        legacyYt.ytFileId=ytFiles[yi].id;
-        legacyYt.ytFileName=ytFiles[yi].name;
-        legacyYt.lines=parsed.lines.map(function(l,k){
-          return Object.assign({},l,{num:k+1,ytDrive:true,size:0})});
-        loaded.push(applyCapsT(legacyYt));
-        ytDone=true;
-      }
-    }
-    if(ytDone)continue;
     /* stray/malformed entries are skipped; usable media is kept */
     var mediaLesson=baseT();
     mediaLesson.lines=mediaFiles.map(function(f){

@@ -388,8 +388,26 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
         }
       }catch(e){}
       if(!resp){
-        resp=await fetch(line.src);
-        if(!resp.ok){var er=new Error("load");er.status=resp.status;throw er}
+        /* Drive throttles alt=media bursts (403 quota/429):
+           retry with backoff instead of stalling the line —
+           "This line couldn't load (playback stalled)" Dec 21,
+           when home's parallel reads had just throttled Drive. */
+        var delays=[700,1800,4000];
+        for(var a=0;;a++){
+          try{
+            resp=await fetch(line.src);
+            if(resp.ok)break;
+            var er=new Error("load");er.status=resp.status;
+            var body="";try{body=await resp.text()}catch(e){}
+            var retryable=resp.status===429||resp.status>=500||
+              (resp.status===403&&/rate|quota|limit/i.test(body));
+            if(!retryable||a>=3){er.noRetry=!retryable;throw er}
+          }catch(e2){
+            if(a>=3||(e2&&e2.noRetry))throw e2;
+          }
+          await window.MeerlyDriveDelay(
+            M.driveRetryDelays?M.driveRetryDelays[a]:delays[a]);
+        }
         try{
           if("caches" in window){
             var c2=await caches.open("meerly-audio");
@@ -444,3 +462,26 @@ window.MeerlyFetchTimeout=function(url,opts,ms){
     new Promise(function(_,rej){
       setTimeout(function(){rej(new Error("timeout"))},ms)})]);
 };
+
+/* Bounded Drive concurrency: v46 fired every folder/marker
+   read at once (~14 requests for Meerly Lessons); Drive
+   throttles bursts with 403/429 and an immediate retry hits
+   the same throttle, so marker-only lessons vanished behind
+   "Some lessons couldn't load" (Dec 21). At most 4 Drive
+   reads in flight, the rest queue. */
+window.MeerlyDriveLimited=(function(){
+  var active=0,queue=[],MAX=4;
+  function pump(){
+    while(active<MAX&&queue.length){
+      var job=queue.shift();active++;
+      job.fn().then(job.resolve,job.reject).then(function(){
+        active--;pump()});
+    }
+  }
+  return function(fn){
+    return new Promise(function(resolve,reject){
+      queue.push({fn:fn,resolve:resolve,reject:reject});pump()});
+  };
+})();
+window.MeerlyDriveDelay=function(ms){
+  return new Promise(function(r){setTimeout(r,ms)})};
