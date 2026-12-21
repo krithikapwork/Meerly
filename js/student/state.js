@@ -1,3 +1,5 @@
+// Set to the HTTPS Worker origin to enable R2 lessons.
+window.MEERLY_R2_URL=window.MEERLY_R2_URL||"";
 /* Student state + screen navigation. M = window.MeerlyStudent. */
 window.MeerlyStudent=window.MeerlyStudent||{};
 (function(M){

@@ -26,7 +26,7 @@ Keep source recordings outside that prefix.
        Prahlada
        1-2
 
-4. Check the Worker URL lists the lesson. Set MEERLY_R2_URL in config.js
+4. Check the Worker URL lists the lesson. Set MEERLY_R2_URL in js/student/state.js
    to the HTTPS Worker origin and publish the student app. No credentials
    go into the app. Reload to pick up replacements and assignment changes.
    An empty URL restores Drive. The separate teacher page remains unchanged.
