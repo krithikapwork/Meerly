@@ -80,42 +80,80 @@ window.MeerlyCaptionText=function(line,idx){
   if(/^\d+$/.test(c)&&+c===((line&&+line.num)||idx+1))return "";
   return line.caption;
 };
-/* assignment.txt: the current lesson, same for everyone, in
-   the root of the lessons folder (never inside a lesson
-   folder). Plain text, two lines: lesson name, then a line
-   range ("1-8", or one line "5"). No accounts, no dates.
-   Reading is tolerant — CRLF, stray spaces and blank lines,
-   hyphen or en dash, an optional "Lines" before the range,
-   extra lines ignored — so the file can be edited by hand
-   in Drive. Anything malformed reads as no assignment at
-   all: home is then exactly as it was. */
+/* assignment.txt: the current lesson(s), same for everyone,
+   in the root of the lessons folder (never inside a lesson
+   folder). Plain text pairs of lines: lesson name, then a
+   line range ("1-8", or one line "5"), repeated for more
+   than one current lesson:
+     Prahlada
+     1-10
+     Gajendra
+     1-4
+   No accounts, no dates. Reading is tolerant — CRLF, stray
+   spaces and blank lines, hyphen or en dash, an optional
+   "Lines" before the range, and RTF wrapping from a rich
+   text editor (TextEdit saves .txt as RTF by default) — so
+   the file can be edited by hand in Drive. An entry that
+   is malformed, or points at a lesson not on home, is
+   skipped plainly; valid entries still show. No valid
+   entries = no card section, home exactly as it was. */
 window.MeerlyAssignment={
   isFile:function(f){return /^assignment\.txt$/i.test((f&&f.name)||"")},
   findFile:function(files){
     return (Array.isArray(files)?files:[]).filter(function(f){
       return f&&f.id&&window.MeerlyAssignment.isFile(f)})[0]||null},
-  parse:function(text){
-    var rows=String(text==null?"":text)
+  /* Strip RTF wrapping (TextEdit shape): drop font/color/
+     stylesheet/info groups whole, turn \par into a line
+     break, drop remaining control words and braces. Plain
+     text passes through untouched. */
+  plainText:function(text){
+    var t=String(text==null?"":text);
+    if(!/^\s*\{\\rtf/.test(t))return t;
+    t=t.replace(/\{\\\*?[^{}]*\}/g,function(g){
+      return /\\(fonttbl|colortbl|stylesheet|info|themedata|colorschememapping|latentstyles|datastore)/.test(g)?"":g});
+    return t
+      .replace(/\\'([0-9a-fA-F]{2})/g,function(_,h){
+        return String.fromCharCode(parseInt(h,16))})
+      .replace(/\\u(-?\d+)\??/g,function(_,n){
+        var c=+n;return String.fromCharCode(c<0?c+65536:c)})
+      .replace(/\\\r?\n/g,"\n")
+      .replace(/\\(par|line)\b ?/g,"\n")
+      .replace(/\\[a-zA-Z]+-?\d* ?/g,"")
+      .replace(/\\[^a-zA-Z]/g,"")
+      .replace(/[{}]/g,"");
+  },
+  parseAll:function(text){
+    var rows=window.MeerlyAssignment.plainText(text)
       .replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").split("\n")
       .map(function(r){return r.trim()})
       .filter(function(r){return r});
-    if(rows.length<2)return null;
-    var name=rows[0];
-    var m=rows[1].match(/^(?:lines?\s*)?(\d+)\s*(?:[-–—]\s*(\d+))?$/i);
-    if(!name||!m)return null;
-    var start=+m[1],end=m[2]==null?start:+m[2];
-    if(!(start>=1)||!(end>=start))return null;
-    return{lessonName:name,start:start,end:end};
+    var out=[],rangeRe=/^(?:lines?\s*)?(\d+)\s*(?:[-–—]\s*(\d+))?$/i;
+    for(var i=0;i<rows.length;i++){
+      var name=rows[i],m=(rows[i+1]||"").match(rangeRe);
+      if(!m||rangeRe.test(name))continue;
+      var start=+m[1],end=m[2]==null?start:+m[2];
+      if(!(start>=1)||!(end>=start))continue;
+      out.push({lessonName:name,start:start,end:end});
+      i++;
+    }
+    return out;
+  },
+  /* First entry only, for single-entry editors; multi
+     entries are a Drive-file edit. */
+  parse:function(text){
+    return window.MeerlyAssignment.parseAll(text)[0]||null;
   },
   serialize:function(a){
-    return String(a.lessonName).trim()+"\n"+
-      a.start+"-"+a.end+"\n";
+    var list=Array.isArray(a)?a:[a];
+    return list.map(function(x){
+      return String(x.lessonName).trim()+"\n"+x.start+"-"+x.end+"\n";
+    }).join("");
   },
   /* Against the lessons actually on home: a missing lesson
-     is no assignment; a range reaching past the end clamps
-     to the lesson's lines; a range wholly past the end is
-     no assignment. Name match is exact first, then
-     case-insensitive (lesson names are unique that way). */
+     is skipped; a range reaching past the end clamps to the
+     lesson's lines; a range wholly past the end is skipped.
+     Name match is exact first, then case-insensitive
+     (lesson names are unique that way). */
   resolve:function(a,lessons){
     if(!a||!a.lessonName)return null;
     lessons=Array.isArray(lessons)?lessons:[];
@@ -132,6 +170,12 @@ window.MeerlyAssignment={
         end=Math.min(n,+a.end||0);
     if(start>n||end<1||start>end)return null;
     return{lesson:lesson,index:idx,start:start,end:end};
+  },
+  resolveAll:function(list,lessons){
+    var A=window.MeerlyAssignment;
+    return (Array.isArray(list)?list:(list?[list]:[]))
+      .map(function(a){return A.resolve(a,lessons)})
+      .filter(function(r){return r});
   },
   /* Scoped practice (Current lesson): a line is in scope when
      there is no range, or its 1-based number is inside it.

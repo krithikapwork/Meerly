@@ -238,14 +238,20 @@ M.paintTestModeBar=function paintTestModeBar(){
 };
 M.connecting=false;
 
-/* Current lesson (assignment.txt in the root of the connected
-   folder — the Meerly Lessons folder itself, or that folder
-   one level down when its parent was connected): read-only
-   here, same for everyone. Missing, malformed or pointing at
-   a lesson that is not on home = no card, home unchanged;
-   a range reaching past the lesson's end clamps. A failed
-   download is also just no card — it never breaks home. */
-M.assignment=null;M.assignmentFolderId=null;
+/* Current lesson(s) (assignment.txt in the root of the
+   connected folder — the Meerly Lessons folder itself, or
+   that folder one level down when its parent was connected):
+   read-only here, same for everyone, one entry per
+   name/range pair in the file, in file order. Missing file,
+   or no entry resolving to a lesson on home = no section,
+   home unchanged; an invalid entry is skipped, valid ones
+   still show; a range reaching past the lesson's end
+   clamps. A failed download is also just no section — it
+   never breaks home. M.assignment mirrors the first entry. */
+M.assignments=[];M.assignment=null;M.assignmentFolderId=null;
+M.setAssignments=function setAssignments(list){
+  M.assignments=Array.isArray(list)?list:(list?[list]:[]);
+  M.assignment=M.assignments[0]||null};
 M.readAssignment=async function readAssignment(top){
   try{
     var A=window.MeerlyAssignment;if(!A)return null;
@@ -257,23 +263,31 @@ M.readAssignment=async function readAssignment(top){
       if(root)file=A.findFile(await M.driveList(root.id));
     }
     if(!file)return null;
-    return A.parse(await M.markerText(file.id));
+    return A.parseAll(await M.markerText(file.id));
   }catch(e){return null}};
 M.currentLessonCard=function currentLessonCard(list){
   var A=window.MeerlyAssignment;
-  var r=A?A.resolve(M.assignment,M.lessons):null;
-  if(!r||!list)return;
-  var snippet=A.snippet(r.lesson,r.start);
+  var resolved=A?A.resolveAll(
+    M.assignments&&M.assignments.length?M.assignments:M.assignment,
+    M.lessons):[];
+  if(!resolved.length||!list)return;
   var card=document.createElement("div");
   card.className="current-lesson";
-  card.innerHTML='<div class="current-eyebrow">Current lesson</div>'+
-    '<div class="current-name">'+esc(r.lesson.name)+
-    ' <span class="current-range">\u00b7 '+
-    esc(A.label(r.start,r.end))+'</span></div>'+
-    (snippet?'<div class="current-snippet">'+esc(snippet)+'</div>':'')+
-    '<button class="current-practice" type="button">Practice</button>';
-  card.querySelector(".current-practice").onclick=function(){
-    M.picked=r.index;M.openLesson(r.index,false,null,{start:r.start,end:r.end})};
+  card.innerHTML='<div class="current-eyebrow">'+
+    (resolved.length>1?"Current lessons":"Current lesson")+'</div>';
+  resolved.forEach(function(r){
+    var snippet=A.snippet(r.lesson,r.start);
+    var row=document.createElement("div");
+    row.className="current-row";
+    row.innerHTML='<div class="current-name">'+esc(r.lesson.name)+
+      ' <span class="current-range">\u00b7 '+
+      esc(A.label(r.start,r.end))+'</span></div>'+
+      (snippet?'<div class="current-snippet">'+esc(snippet)+'</div>':'')+
+      '<button class="current-practice" type="button">Practice</button>';
+    row.querySelector(".current-practice").onclick=function(){
+      M.picked=r.index;M.openLesson(r.index,false,null,{start:r.start,end:r.end})};
+    card.appendChild(row);
+  });
   list.appendChild(card);
 };
 /* Lessons may sit one level deeper than expected (connected
@@ -352,13 +366,13 @@ M.connect=async function connect(link,origin){
     if(explicit){var et=document.querySelector("#folderErrorScreen .err-title");
       if(et)et.innerHTML=M.CFG.DRIVE_API_KEY?"Can't open<br>this folder":"Drive isn't<br>connected yet";
       M.show("folderErrorScreen");return}
-    M.assignment=null;M.assignmentFolderId=null;
+    M.setAssignments([]);M.assignmentFolderId=null;
     M.driveConnected=false;M.driveState="unreadable";
     M.driveMsg="Can't read this folder";
     if(!M.lessons.length)M.lessons=[M.DEFAULT_LESSON];
     M.renderLessons();return}
   var gen=(M._connectGen=(M._connectGen||0)+1);
-  if(M.folderId(link)!==M.assignmentFolderId)M.assignment=null;
+  if(M.folderId(link)!==M.assignmentFolderId)M.setAssignments([]);
   M.connecting=true;M.driveMsg="";
   if(M.paintConnect)M.paintConnect();
   if(M.$("connectBtn"))M.$("connectBtn").textContent="Connecting…";
@@ -380,7 +394,7 @@ M.connect=async function connect(link,origin){
     if(!found.length&&state.failed){
       var fe=new Error("folder");
       if(state.failedStatus)fe.status=state.failedStatus;throw fe}
-    M.assignment=await assignmentP;M.assignmentFolderId=fid;
+    M.setAssignments(await assignmentP);M.assignmentFolderId=fid;
     try{localStorage.meerlyFolder=link}catch(e){}
     M.driveConnected=true;M.driveLessonCount=found.length;
     M.driveState=found.length?"connected":(top.length?"no-lessons":"empty");
@@ -391,7 +405,7 @@ M.connect=async function connect(link,origin){
     M.offline=false;
   }catch(e){
     if(gen!==M._connectGen)return;
-    M.assignment=null;M.assignmentFolderId=null;
+    M.setAssignments([]);M.assignmentFolderId=null;
     M.driveConnected=false;M.driveLessonCount=null;
     if(e&&e.status){M.driveState="unreadable";
       M.driveMsg="Can't read this folder";M.offline=false}

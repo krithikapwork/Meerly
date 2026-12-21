@@ -940,6 +940,8 @@ section.screen{padding-top:6px}
   font:inherit;font-size:16px;font-weight:700;cursor:pointer;
   box-shadow:0 8px 18px rgba(92,15,28,.30);transition:transform .12s}
 .current-practice:active{transform:scale(.98)}
+.current-row+.current-row{margin-top:14px;padding-top:14px;
+  border-top:1px solid rgba(109,18,32,.18)}
 
 /* Current lesson (teacher): quiet entry + panel on Your lessons,
    helper/status words at the bottom of the panel. */

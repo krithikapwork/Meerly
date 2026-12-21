@@ -1,5 +1,9 @@
-/* Teacher: current lesson (assignment.txt). One assignment,
-   same for all students, no accounts and no dates. Save is
+/* Teacher: current lesson (assignment.txt). This panel
+   edits one assignment and Push writes a single-entry file;
+   multiple current lessons are a Drive-file edit (repeated
+   name/range pairs, read by the student page in file
+   order), and a multi-entry file read back here shows its
+   first entry. Same for all students, no accounts/dates. Save is
    local-first on this phone; Push to Drive writes
    assignment.txt in the Meerly Lessons root folder (never
    inside a lesson folder), or trashes it when cleared —

@@ -150,20 +150,25 @@ controls — and none of that code is even shipped on this page.
 
 ## Current lesson (Dec 21, 2026)
 
-- One current lesson for everyone, read from `assignment.txt` in
-  the root of the connected folder (the Meerly Lessons folder
-  itself, or that folder one level down when its parent was
-  connected) — never inside a lesson folder. Plain text, two
-  lines: lesson name, then a line range (`1-8`, or one line
-  `5`). No accounts, no dates. Reading is tolerant (CRLF, stray
-  spaces/blank lines, hyphen or en dash, optional "Lines"
-  before the range, extra lines ignored) so the file can be
-  edited by hand in Drive.
-- When it resolves, home shows a **Current lesson** card first,
-  library after it: "Current lesson", "<lesson> · Lines 1–8"
-  (or "Line 5"), the first caption of the range as a snippet
-  (in the student's chosen script; blank caption = no snippet),
-  and a **Practice** button. Practice opens **scoped practice**:
+- Current lesson(s) for everyone, read from `assignment.txt`
+  in the root of the connected folder (the Meerly Lessons
+  folder itself, or that folder one level down when its
+  parent was connected) — never inside a lesson folder.
+  Plain text pairs of lines: lesson name, then a line range
+  (`1-8`, or one line `5`), repeated for more than one
+  current lesson, e.g. `Prahlada` / `1-10` / `Gajendra` /
+  `1-4`. No accounts, no dates. Reading is tolerant (CRLF,
+  stray spaces/blank lines, hyphen or en dash, optional
+  "Lines" before the range, RTF wrapping from a rich-text
+  editor such as TextEdit) so the file can be edited by
+  hand in Drive.
+- When entries resolve, home shows a **Current lesson**
+  section first ("**Current lessons**" when more than one),
+  library after it: one row per assignment in file order,
+  "<lesson> · Lines 1–8" (or "Line 5"), the first caption of
+  the range as a snippet (in the student's chosen script;
+  blank caption = no snippet), and a **Practice** button
+  per row. Practice opens **scoped practice**:
   only lines 1–8 are shown (original line numbers kept, so
   teacher and student refer to the same numbers), every other
   line hidden entirely — not rendered, loaded or played.
@@ -173,9 +178,11 @@ controls — and none of that code is even shipped on this page.
   full-song and YouTube lessons alike. Back returns home;
   opening the same lesson from the library shows all lines,
   everything selected, unscoped.
-- No `assignment.txt`, a malformed file, a lesson that is not
-  on home, a range wholly past the lesson's end, or a failed
-  download: no card, home exactly as before, never an error.
+- No `assignment.txt`, no valid entries (malformed entries,
+  lessons not on home, ranges wholly past the lesson's end
+  are each skipped plainly; valid entries still show), or a
+  failed download: no section, home exactly as before,
+  never an error.
   A range reaching past the end clamps to the lesson's lines.
   The card is read fresh with the folder on every home entry
   (always-latest rule); disconnecting removes it. Student
