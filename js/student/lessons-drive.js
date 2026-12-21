@@ -250,7 +250,7 @@ M.currentLessonCard=function currentLessonCard(list){
    folder -> Meerly Lessons -> lesson -> lines), and media may
    sit beside subfolders: collect both. A subfolder that
    cannot be read is unreadable, not empty. */
-M.collectLessons=async function collectLessons(files,depth,state){
+M.collectLessons=async function collectLessons(files,depth,state,onFolder){
   var found=[],lesson={lines:[]};
   try{lesson=await M.lessonFromFiles("Lessons",files,state)}catch(e){state.failed=true;if(e&&e.status&&!state.failedStatus)state.failedStatus=e.status}
   if(lesson.lines.length)found.push(lesson);
@@ -258,12 +258,15 @@ M.collectLessons=async function collectLessons(files,depth,state){
   var folders=(Array.isArray(files)?files:[]).filter(function(f){return f&&f.id&&/folder/.test(f.mimeType||"")});
   /* Folders in parallel (order preserved): one slow/broken
      lesson folder must not block every other lesson. */
-  var perFolder=await Promise.all(folders.map(async function(folder){
+  var perFolder=await Promise.all(folders.map(async function(folder,fi){
     try{
       var sub=await M.driveList(folder.id),
           got=await M.collectLessons(sub,depth+1,state);
       got.forEach(function(l){
         if(l.name==="Lessons")l.name=folder.name});
+      /* Progressive paint: each finished folder renders at
+         once instead of waiting for the slowest lesson. */
+      if(onFolder&&depth===0)try{onFolder(fi,got)}catch(e){}
       return got;
     }catch(e){state.failed=true;
       if(e&&e.status&&!state.failedStatus)state.failedStatus=e.status;
@@ -355,8 +358,21 @@ M.connect=async function connect(link,origin){
             if(e&&e.status)throw e;return null}),
           top=await M.driveList(fid),state={failed:false},
           assignmentP=M.readAssignment(top),
-          found=await M.collectLessons(top,0,state),
-          assignment=await assignmentP;
+          slots=[],partial=[];
+      assignmentP.then(function(a){
+        if(a&&gen===M._connectGen){M.setAssignments(a);
+          if(M.homeVisible())M.renderLessons()}});
+      var found=await M.collectLessons(top,0,state,
+        function(fi,got){
+          if(gen!==M._connectGen)return;
+          slots[fi]=got;partial=[];
+          slots.forEach(function(g){if(g)g.forEach(function(l){
+            partial.push(l)})});
+          M.lessons=M.studentLessons(
+            [M.DEFAULT_LESSON].concat(partial));
+          if(M.homeVisible())M.renderLessons();
+        });
+      var assignment=await assignmentP;
       return{meta:meta,top:top,state:state,found:found,
         assignment:assignment};
     })();

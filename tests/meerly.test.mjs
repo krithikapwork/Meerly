@@ -2229,7 +2229,11 @@ test("connect never hangs: real root shape + hanging marker -> Retry", async () 
     vm.runInNewContext(read(rel), sandbox);
     M.driveList = async (id) => tree[id] || [];
     const state = { failed: false };
-    const found = await M.collectLessons(tree.root, 0, state);
+    const painted = [];
+    const found = await M.collectLessons(tree.root, 0, state,
+      (fi, got) => painted.push([fi, got.map((l) => l.name)]));
+    assert.equal(painted.length, 5,
+      rel + ": each folder paints progressively as it finishes");
     assert.equal(JSON.stringify(found.map((l) => [l.name, l.lines.length])),
       JSON.stringify([["Dhyana Slokam", 2], ["Gajendra", 1],
         ["Kunti Stuti", 2], ["Prahlada", 20], ["Sudhamayee", 1]]),
