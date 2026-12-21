@@ -1,8 +1,11 @@
 /* Student: opening a lesson, line rows, trim/long-press, media load + cache. */
 (function(M){
-/* range (current lesson): only those lines start selected;
-   everything else — select/clear all, portions, modes,
-   speed, long-press — is the normal practice page. */
+/* range (current lesson): scoped practice — ONLY those lines
+   are rendered (original numbers kept), everything else is
+   hidden entirely and never loaded or played. Within scope:
+   select/deselect, select/clear all, portions, modes, speed,
+   long-press, script toggle — the normal practice page.
+   Opening from the library (no range) shows every line. */
 M.openLesson=function openLesson(i,range){
   M.openRange=range||null;
   M.stop();M._openGen=(M._openGen||0)+1;M._srcLoads={};M._loadChain=Promise.resolve();window.MeerlyPlayError.clear(M);
@@ -10,10 +13,14 @@ M.openLesson=function openLesson(i,range){
   M.$("lessonTitle").textContent=M.current.name;M.show("practiceScreen");
   var box=M.$("lines");box.innerHTML="";box.classList.remove("has-playing");
   M.current.lines.forEach(function(line,idx){
-    Object.assign(line,{sel:!range||(idx+1>=range.start&&idx+1<=range.end),start:0,end:1,peaks:[],
+    var inScope=window.MeerlyAssignment.inScope(range,idx);
+    Object.assign(line,{inScope:inScope,sel:inScope,start:0,end:1,peaks:[],
       dur:line.ytEnd!=null?line.ytEnd-line.ytStart:
         (line.fsEnd!=null?line.fsEnd-line.fsStart:4),
       durKnown:line.ytEnd!=null||line.fsEnd!=null,error:false});
+    if(!inScope){line.el=null;line.cv=null;line.mediaEl=null;
+      line.hStart=null;line.hEnd=null;line.badge=null;
+      line.durEl=null;return}
     var d=document.createElement("div");d.className="line"+(line.sel?" selected":"")+(M.captionMode?" caption-line":"");
     d.setAttribute("role","button");d.setAttribute("aria-pressed",String(line.sel));d.tabIndex=0;
     d.innerHTML=M.captionMode?

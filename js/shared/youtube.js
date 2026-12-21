@@ -511,7 +511,8 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       var lines = M.current.lines, n = lines.length;
       for (var k = 0; k < n; k++) {
         var i = from < 0 ? k : (from + 1 + k) % n;
-        if (lines[i].sel && !lines[i].error) return i;
+        if (lines[i].sel && !lines[i].error &&
+            lines[i].inScope !== false) return i;
       }
       return -1;
     }
@@ -663,7 +664,8 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (idx == null || idx < 0) idx = nextSelected(-1);
       if (idx < 0) return;
       var line = M.current.lines[idx];
-      if (line && !line.sel) {
+      if (!line || line.inScope === false) return;
+      if (!line.sel) {
         line.sel = true;
         if (line.el) { line.el.classList.add("selected"); line.el.setAttribute("aria-pressed", "true") }
         if (hooks.updateCount) hooks.updateCount();

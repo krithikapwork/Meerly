@@ -163,12 +163,16 @@ controls — and none of that code is even shipped on this page.
   library after it: "Current lesson", "<lesson> · Lines 1–8"
   (or "Line 5"), the first caption of the range as a snippet
   (in the student's chosen script; blank caption = no snippet),
-  and a **Practice** button. Practice opens the normal practice
-  page with only lines 1–8 selected; select/clear all,
-  portions, modes, speed, long-press and the Devanagari toggle
-  behave exactly as usual, for line-by-line, full-song and
-  YouTube lessons alike. Opening the lesson from the library
-  still selects everything.
+  and a **Practice** button. Practice opens **scoped practice**:
+  only lines 1–8 are shown (original line numbers kept, so
+  teacher and student refer to the same numbers), every other
+  line hidden entirely — not rendered, loaded or played.
+  Within scope select/deselect, select/clear all (count is
+  scoped), portions, modes, speed, long-press and the
+  Devanagari toggle behave exactly as usual, for line-by-line,
+  full-song and YouTube lessons alike. Back returns home;
+  opening the same lesson from the library shows all lines,
+  everything selected, unscoped.
 - No `assignment.txt`, a malformed file, a lesson that is not
   on home, a range wholly past the lesson's end, or a failed
   download: no card, home exactly as before, never an error.

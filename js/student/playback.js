@@ -28,12 +28,13 @@ M.primeEl=function primeEl(m,line){
 M.primeSelected=function primeSelected(extra){
   if(!M.current)return;
   M.current.lines.forEach(function(l,i){
-    if(l.error)return;
+    if(l.error||l.inScope===false)return;
     if(M.playing&&i===M.cur)return;
     if(l.sel||l===extra)M.primeEl(l.mediaEl,l);
   });
 }
 M.setSel=function setSel(line,val){
+  if(line.inScope===false)val=false; /* scoped out: never joins */
   line.sel=val;
   if(line.el){line.el.classList.toggle("selected",val);
     line.el.setAttribute("aria-pressed",String(val))}
@@ -50,7 +51,7 @@ M.nextSelected=function nextSelected(from){
   var n=M.current.lines.length;
   for(var k=0;k<n;k++){
     var i=from<0?k:(from+1+k)%n,l=M.current.lines[i];
-    if(l.sel&&!l.error)return i;
+    if(l.sel&&!l.error&&l.inScope!==false)return i;
   }
   return -1;
 }
@@ -114,7 +115,7 @@ M.startPlayback=function startPlayback(idx,fromTimer){
 M.startFromLine=function startFromLine(idx,fromTimer){
   if(!M.current)return;
   var line=M.current.lines[idx];
-  if(!line||line.error)return;
+  if(!line||line.error||line.inScope===false)return;
   if(!line.sel)M.setSel(line,true);
   M.startPlayback(idx,fromTimer);
 }

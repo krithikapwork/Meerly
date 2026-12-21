@@ -488,7 +488,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v45/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v46/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -598,7 +598,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v45/);
+  assert.match(sw, /meerly-v46/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -613,8 +613,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=45/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=45/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=46/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=46/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -1301,8 +1301,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=45/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v45/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=46/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v46/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -2183,8 +2183,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=45$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=45/, "student css versioned");
+    assert.match(m[1], /\?v=46$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=46/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -2692,7 +2692,7 @@ test("playback failures surface on every path, no silent skip", () => {
       f + " no extra cache download per line");
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
-  assert.match(read("sw.js"), /meerly-v45/);
+  assert.match(read("sw.js"), /meerly-v46/);
 });
 
 test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
@@ -2742,7 +2742,7 @@ test("line delete is immediate with Undo, no inline confirm", () => {
 });
 
 test("build stamp pinned visible every screen, student + teacher", () => {
-  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v45 /,
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v46 /,
     "stamp updated with SW/script version each PR");
   for (const f of ["index.html", TEACHER_HTML]) {
     const html = read(f);
@@ -2833,7 +2833,7 @@ test("youtube legacy marker reads; migration to lines.txt on Push", async () => 
   assert.match(load, /markerCandidates\(\s*fs,folders\[i\]\.name\)/);
   assert.match(load, /ytFileName=ytFiles\[yi\]\.name/,
     "teacher remembers legacy marker name for migration");
-  assert.match(read("sw.js"), /meerly-v45/);
+  assert.match(read("sw.js"), /meerly-v46/);
 });
 
 test("view row on every teacher-link screen; standalone student clean", () => {
@@ -3438,6 +3438,9 @@ test("current lesson: assignment.txt parse, resolve, clamp, ignore", () => {
   s.localStorage.meerlyCaptionScript = "devanagari";
   assert.equal(A.snippet(lessons[1], 3), "देव 3",
     "snippet follows the chosen script");
+  assert.equal(A.inScope({ start: 2, end: 3 }, 0), false);
+  assert.equal(A.inScope({ start: 2, end: 3 }, 1), true);
+  assert.equal(A.inScope(null, 9), true, "no range = all in scope");
   assert.ok(A.isFile({ name: "assignment.txt" }));
   assert.ok(!A.isFile({ name: "captions.txt" }));
   // assignment.txt is never a YouTube marker or a lesson line
@@ -3550,11 +3553,21 @@ test("current lesson: range preselection, all lesson types", () => {
       assert.deepEqual(lesson.lines.map((l) => l.sel),
         [false, true, true, false],
         rel + " " + kind.name + ": only the range starts selected");
+      // scoped: only range lines render, original numbers kept,
+      // everything else hidden entirely (no element at all)
+      assert.deepEqual(lesson.lines.map((l) => !!l.el),
+        [false, true, true, false],
+        rel + " " + kind.name + ": out-of-scope lines not rendered");
+      assert.deepEqual(lesson.lines.map((l) => l.inScope),
+        [false, true, true, false], rel + " " + kind.name);
+      assert.equal(els.lines.children.length, 2,
+        rel + " " + kind.name + ": only 2 rows on the page");
+      assert.match(lesson.lines[1].el.innerHTML, /caption-num\">2</,
+        rel + " " + kind.name + ": original line number kept");
       assert.deepEqual(
-        lesson.lines.map((l) => l.el.getAttribute("aria-pressed")),
-        ["false", "true", "true", "false"], rel + " " + kind.name);
-      assert.ok(lesson.lines[1].el.className.includes("selected") &&
-                !lesson.lines[0].el.className.includes("selected"),
+        lesson.lines.slice(1, 3).map((l) => l.el.getAttribute("aria-pressed")),
+        ["true", "true"], rel + " " + kind.name);
+      assert.ok(lesson.lines[1].el.className.includes("selected"),
         rel + " " + kind.name + ": selected styling matches");
       assert.deepEqual(lesson.lines.map((l) => [l.start, l.end]),
         [[0, 1], [0, 1], [0, 1], [0, 1]],
@@ -3564,6 +3577,8 @@ test("current lesson: range preselection, all lesson types", () => {
       else M.openLesson(0);
       assert.deepEqual(lesson.lines.map((l) => l.sel),
         [true, true, true, true], rel + " " + kind.name + ": no range");
+      assert.ok(lesson.lines.every((l) => l.el && l.inScope),
+        rel + " " + kind.name + ": library open shows every line");
     }
   }
   // select/clear all and long-press handlers are untouched paths

@@ -34,8 +34,10 @@ M.paintWave=function paintWave(line){
 }
 M.updateCount=function updateCount(){
   if(!M.current)return;
-  var sel=M.current.lines.filter(function(l){return l.sel}).length;
-  M.$("selectCount").textContent=sel+" of "+M.current.lines.length+" lines";
+  var scoped=M.current.lines.filter(function(l){
+    return l.inScope!==false});
+  var sel=scoped.filter(function(l){return l.sel}).length;
+  M.$("selectCount").textContent=sel+" of "+scoped.length+" lines";
   M.refreshButtons();
 }
 /* Every button, audited against the state it is in:
@@ -54,6 +56,7 @@ M.updateCount=function updateCount(){
 M.refreshButtons=function refreshButtons(){
   var sel=0,selable=0,portions=0;
   if(M.current)M.current.lines.forEach(function(l){
+    if(l.inScope===false)return;
     if(l.sel)sel++;if(!l.error)selable++;
     /* A portion counts even on a deselected line — it is still
        there to clear — but not on a line that failed to load,

@@ -41,7 +41,8 @@ M.stop=function stop(keepResume){
 M.mode=function mode(){var m=document.querySelector('#modeList .mode[aria-checked="true"]');
   return m?m.dataset.mode:"along"}
 M.selectedLines=function selectedLines(){
-  return M.current?M.current.lines.filter(function(l){return l.sel&&!l.error}):[]}
+  return M.current?M.current.lines.filter(function(l){
+    return l.sel&&!l.error&&l.inScope!==false}):[]}
 /* the next selected line after this one, wrapping — the loop always
    follows the selection as it stands right now */
 M.nextSelected=function nextSelected(line){
@@ -49,7 +50,7 @@ M.nextSelected=function nextSelected(line){
   var i=M.current.lines.indexOf(line);
   for(var k=1;k<=M.current.lines.length;k++){
     var cand=M.current.lines[(i+k)%M.current.lines.length];
-    if(cand.sel&&!cand.error)return cand;
+    if(cand.sel&&!cand.error&&cand.inScope!==false)return cand;
   }
   return sel[0];
 }

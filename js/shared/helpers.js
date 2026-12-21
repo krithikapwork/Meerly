@@ -133,6 +133,12 @@ window.MeerlyAssignment={
     if(start>n||end<1||start>end)return null;
     return{lesson:lesson,index:idx,start:start,end:end};
   },
+  /* Scoped practice (Current lesson): a line is in scope when
+     there is no range, or its 1-based number is inside it.
+     Original numbers are kept on screen, so both sides and
+     student refer to the same line numbers. */
+  inScope:function(range,idx){
+    return !range||(idx+1>=range.start&&idx+1<=range.end)},
   label:function(start,end){
     return start===end?"Line "+start:
       "Lines "+start+"\u2013"+end;

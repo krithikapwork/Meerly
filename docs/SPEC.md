@@ -54,8 +54,9 @@ whether it is **Implemented** or Built Dec 19, 2026.
 - **Current lesson.** One assignment for everyone, in
   `assignment.txt` at the Meerly Lessons root (lesson name, then
   a line range like `1-8`): student home shows a Current lesson
-  card first, and Practice opens that lesson with only the
-  range selected. Missing/malformed/missing-lesson reads as no
+  card first, and Practice opens scoped practice: only the
+  range lines shown (original numbers), rest hidden entirely;
+  library open shows all lines. Missing/malformed/missing-lesson reads as no
   card; a range past the end clamps. Plain text, editable by
   hand in Drive; teacher Save is local-first, Push writes or
   trashes the file. No accounts, no dates.
