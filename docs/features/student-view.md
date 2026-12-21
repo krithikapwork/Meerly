@@ -68,25 +68,27 @@ controls — and none of that code is even shipped on this page.
   a lesson-named `.txt` marker (older: `000 - youtube.txt`)
   is a YouTube lesson (see
   [youtube lessons](youtube-lessons.md)).
-- Line order and captions come from file names: `001 - caption.wav`
-  is Line 1 with caption "caption" shown under the line, read-only.
+- Line order comes from plain numbered file names (`001.wav`,
+  `002.wav`); captions come from `captions.txt` in the lesson
+  folder (one caption per line, blank = no caption), with legacy
+  `001 - caption.wav` filename captions as fallback only.
   Unnumbered media sorts last.
-- **Dhyana caption pilot (Dec 20, 2026).** Student practice only
-  (standalone student page and student view inside the teacher link;
-  the teacher's own lesson page is unchanged), and only for a lesson
-  named Dhyana Sloka / Dhyana Slokam / Dhyana Shlokam
-  (case-insensitive). Each line shows just a small number and its
+- **Captions-only is the default (Dec 20, 2026).** Student
+  practice only (standalone student page and student view inside
+  the teacher link; the teacher's own lesson page keeps waveform
+  and portions), for **every** lesson — line-by-line, YouTube
+  (player stays large on top, captions below), full-song, and
+  built-in Hare Rama. Each line shows just a small number and its
   caption — no line box, no waveform, no "Line N", no duration.
-  A long caption wraps onto the next visual line and the next
-  numbered caption follows; an empty caption shows just its number
-  (a filename-only number like `002` counts as empty, never shown
-  as caption text).
-  Tap toggles selection, long-press plays from there, and the
-  playing / Your-turn numbered caption highlights. Play / Stop /
+  A long caption wraps, the number stays at the top of its block,
+  the next numbered caption follows after the wrapped rows, and
+  the playing / Your-turn highlight covers the whole block. An
+  empty caption shows just its number (a filename-only number
+  like `002` counts as empty, never shown as caption text).
+  Tap toggles selection, long-press plays from there. Play / Stop /
   Settings, select count, Select all / Clear all, modes, speed,
-  auto-advance and looping are unchanged; Clear portions is hidden
-  for this lesson (no portion UI). Every other lesson keeps the
-  line box, waveform and portions exactly as before.
+  Your-turn volume, auto-advance and looping are unchanged;
+  Clear portions is hidden in student view (no portion UI there).
 - Speed, play mode and Your turn volume persist across reload
   (`localStorage.meerlySpeed`, `localStorage.meerlyMode`,
   `localStorage.meerlyYourTurnVolume`).

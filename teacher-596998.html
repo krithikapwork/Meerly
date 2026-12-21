@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="css/teacher.css?v=32">
+<link rel="stylesheet" href="css/teacher.css?v=33">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -138,6 +138,7 @@
         <span class="dot"></span><span id="recordNextLabel">Record Line 1</span>
       </button>
       <button class="save-order-btn hidden" id="saveOrderBtn" type="button">Push to Drive</button>
+      <button class="quiet-btn hidden" id="captionsBtn" type="button">Captions</button>
     </div>
     <div class="bottom-bar">
       <button class="big-btn primary" id="playBtn" type="button" aria-pressed="false" disabled>
@@ -344,6 +345,18 @@
     </div>
   </section>
   <!-- 9 · YouTube lesson: paste link, mark lines, captions -->
+  <section class="screen hidden" id="tCaptionsScreen">
+    <div class="view-row"><div class="teacher-view-bar" role="status">Teacher view</div><button class="quiet-btn view-switch-bottom to-student-top" type="button">Switch to student view</button></div>
+    <div class="teacher-top">
+      <button class="back-btn" id="tCaptionsBack" type="button" aria-label="Back — lesson" title="Back — lesson"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+    </div>
+    <h2 class="app-title" id="captionsTitle">Captions</h2>
+    <textarea id="captionsPaste" class="captions-paste" rows="8" aria-label="Paste captions, one per line" placeholder="One caption per line"></textarea>
+    <p class="captions-count" id="captionsCount" role="status"></p>
+    <div id="captionsList" class="captions-list"></div>
+    <button class="done-btn" id="captionsSaveBtn" type="button">Save</button>
+  </section>
+
   <section class="screen hidden" id="tYouTubeScreen">
     <div class="view-row"><div class="teacher-view-bar" role="status">Teacher view</div><button class="quiet-btn view-switch-bottom to-student-top" type="button">Switch to student view</button></div>
     <div class="teacher-top">
@@ -474,31 +487,32 @@
   <span id="undoToastText">Deleted</span>
   <button type="button" id="undoToastBtn">Undo</button>
 </div>
-<script src="config.js?v=43"></script>
-<script src="js/teacher/config.js?v=43"></script>
-<script src="assets/mirabai.js?v=43"></script>
-<script src="assets/bundled-lesson.js?v=43"></script>
-<script src="js/shared/helpers.js?v=43"></script>
-<script src="js/shared/youtube.js?v=43"></script>
-<script src="js/shared/full-song.js?v=43"></script>
-<script src="js/teacher-practice/state.js?v=43"></script>
-<script src="js/teacher-practice/lessons-drive.js?v=43"></script>
-<script src="js/teacher-practice/waveform-controls.js?v=43"></script>
-<script src="js/teacher-practice/lesson-lines.js?v=43"></script>
-<script src="js/teacher-practice/playback.js?v=43"></script>
-<script src="js/teacher-practice/navigation-settings.js?v=43"></script>
-<script src="js/teacher/state.js?v=43"></script>
-<script src="js/teacher/local-store.js?v=43"></script>
-<script src="js/teacher/view-switch.js?v=43"></script>
-<script src="js/teacher/test-mode.js?v=43"></script>
-<script src="js/teacher/sign-in-drive.js?v=43"></script>
-<script src="js/teacher/lessons.js?v=43"></script>
-<script src="js/teacher/lesson-edit.js?v=43"></script>
-<script src="js/teacher/record.js?v=43"></script>
-<script src="js/teacher/record-trim-playback.js?v=43"></script>
-<script src="js/teacher/save-upload.js?v=43"></script>
-<script src="js/teacher-practice/youtube-playback.js?v=43"></script>
-<script src="js/teacher/youtube-lesson.js?v=43"></script>
-<script src="js/teacher/full-song.js?v=43"></script>
+<script src="config.js?v=44"></script>
+<script src="js/teacher/config.js?v=44"></script>
+<script src="assets/mirabai.js?v=44"></script>
+<script src="assets/bundled-lesson.js?v=44"></script>
+<script src="js/shared/helpers.js?v=44"></script>
+<script src="js/shared/youtube.js?v=44"></script>
+<script src="js/shared/full-song.js?v=44"></script>
+<script src="js/teacher-practice/state.js?v=44"></script>
+<script src="js/teacher-practice/lessons-drive.js?v=44"></script>
+<script src="js/teacher-practice/waveform-controls.js?v=44"></script>
+<script src="js/teacher-practice/lesson-lines.js?v=44"></script>
+<script src="js/teacher-practice/playback.js?v=44"></script>
+<script src="js/teacher-practice/navigation-settings.js?v=44"></script>
+<script src="js/teacher/state.js?v=44"></script>
+<script src="js/teacher/local-store.js?v=44"></script>
+<script src="js/teacher/view-switch.js?v=44"></script>
+<script src="js/teacher/test-mode.js?v=44"></script>
+<script src="js/teacher/sign-in-drive.js?v=44"></script>
+<script src="js/teacher/lessons.js?v=44"></script>
+<script src="js/teacher/lesson-edit.js?v=44"></script>
+<script src="js/teacher/record.js?v=44"></script>
+<script src="js/teacher/record-trim-playback.js?v=44"></script>
+<script src="js/teacher/save-upload.js?v=44"></script>
+<script src="js/teacher/captions.js?v=44"></script>
+<script src="js/teacher-practice/youtube-playback.js?v=44"></script>
+<script src="js/teacher/youtube-lesson.js?v=44"></script>
+<script src="js/teacher/full-song.js?v=44"></script>
 </body>
 </html>

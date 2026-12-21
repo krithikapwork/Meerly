@@ -9,11 +9,38 @@ function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){
 var CHEV='<span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>';
 var TICK='<span class="tick"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg></span>';
 var BARS=34;
-/* Dhyana caption mode (Dec 20, 2026): student practice only, this
-   lesson name only. Every other lesson keeps the
-   line box + waveform exactly as before. */
-window.MeerlyCaptionMode=function(name){
-  return /^\s*dhyana\s+(?:sloka|slokam|shlokam)\s*$/i.test(String(name||""));
+/* Captions-only student practice is the default for every
+   lesson (Dec 20, 2026). The other practice page keeps
+   waveform/portions: callers gate on mode. */
+window.MeerlyCaptionMode=function(){return true};
+/* captions.txt: one caption per line, in order. A blank line is
+   a line with no caption; a long caption is one long file line. */
+window.MeerlyCaptions={
+  isFile:function(f){return /^captions\.txt$/i.test((f&&f.name)||"")},
+  parse:function(text){
+    var t=String(text==null?"":text).replace(/\r\n?/g,"\n");
+    if(!t)return[];
+    var a=t.split("\n");
+    if(a.length&&a[a.length-1]==="")a.pop();
+    return a;
+  },
+  serialize:function(caps){
+    caps=Array.isArray(caps)?caps:[];
+    return caps.length?caps.map(function(c){
+      return String(c||"").replace(/\s*\n\s*/g," ").trim()}).join("\n")+"\n":"";
+  },
+  /* captions.txt wins over legacy filename captions. Extra
+     captions (more than lines) are kept, never dropped. */
+  apply:function(lines,caps){
+    lines=Array.isArray(lines)?lines:[];caps=Array.isArray(caps)?caps:[];
+    lines.forEach(function(l,i){l.caption=i<caps.length?caps[i]:""});
+    return caps.slice(lines.length);
+  },
+  ofLesson:function(lesson){
+    return (lesson.lines||[]).map(function(l){
+      return window.MeerlyCaptionText(l,(l.num||1)-1)||""})
+      .concat(lesson.extraCaptions||[]);
+  }
 };
 /* Caption text for caption mode: a filename-only number is not a
    caption. "002.wav" parses to caption "002" (empty caption in

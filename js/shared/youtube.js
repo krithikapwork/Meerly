@@ -37,12 +37,13 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
   /* Candidate markers, best first: the lesson-named file, the
      old 000 - youtube.txt, then any other .txt (its content must
      still parse as a YouTube lesson). Full-song 000 - lines.txt
-     is never a YouTube marker. */
+     is never a YouTube marker, and neither is captions.txt. */
   YT.markerCandidates = function (files, lessonName) {
     var want = YT.markerName(lessonName).toLowerCase();
     var txt = (files || []).filter(function (f) {
       return f && f.id && /\.txt$/i.test(f.name || "") &&
-        !/^000\s*-\s*lines\.txt$/i.test(f.name || "");
+        !/^000\s*-\s*lines\.txt$/i.test(f.name || "") &&
+        !/^captions\.txt$/i.test(f.name || "");
     });
     function rank(f) {
       var n = String(f.name || "").toLowerCase();

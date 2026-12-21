@@ -30,7 +30,7 @@ use Meerly with their own Drive folder.
   line / YouTube lesson / full-song lesson, editing, reordering
   and deleting all save **locally only** — never auto-push, even
   signed in. Play/cut/edit on the phone (orange ●), then explicit
-  **Push to Drive** creates the folder, uploads `001 - caption.wav`
+  **Push to Drive** creates the folder, uploads `001.wav` + `captions.txt`
   / `<Lesson name>.txt` YouTube marker (legacy
   `000 - youtube.txt` migrates on Push) / full-song
   original+markers, renames on
@@ -64,7 +64,8 @@ use Meerly with their own Drive folder.
 ```
 Meerly Lessons/
   Hare Rama/            (example lesson folder)
-    001 - hare rama.wav
+    001.wav
+    captions.txt
     002 - hare rama.wav
   Video Lesson/
     <Lesson name>.txt  (YouTube link + markers/captions; no clips)
