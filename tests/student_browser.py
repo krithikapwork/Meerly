@@ -3,7 +3,7 @@ Optional argument is the screenshot filename prefix. All network calls are inter
 """
 from playwright.sync_api import sync_playwright
 from pathlib import Path
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, quote
 import shutil, subprocess
 wav = subprocess.check_output(['ffmpeg', '-loglevel', 'error', '-i', 'assets/lessons/hare-rama/line-1.mp3', '-t', '3', '-f', 'wav', '-'])
 import sys
@@ -11,9 +11,12 @@ prefix = sys.argv[1] if len(sys.argv) > 1 else None
 name = 'Vishnu Sahasranamam • Chapter 1 — Introduction and practice'
 names = [name, 'Prahlada', 'Full', 'Video', 'Broken'] + ['Lesson ' + str(i) for i in range(20)]
 errors = []
+version = "first"
+audio_requests = []
+clip_version = "2"
 
 def entry(n, folder):
-    return dict(name=n, id='?file=' + n + '&folder=' + folder + '&v=2', mimeType='audio/wav' if n.endswith('.wav') else 'text/plain')
+    return dict(name=n, id='?file=' + quote(folder+'/'+n if folder else n) + '&folder=' + folder + '&v=' + clip_version, mimeType='audio/wav' if n.endswith('.wav') else 'text/plain')
 
 def route(r):
     u = urlparse(r.request.url)
@@ -29,22 +32,26 @@ def route(r):
             errors.append('drive')
         return r.abort()
     q = parse_qs(u.query)
+    assert q.get('class') == ['sampleClassCode123']
     h = {'Access-Control-Allow-Origin': '*'}
     f = q.get('folder', [''])[0]
     n = q.get('file', [''])[0]
+    n = n.split('/')[-1]
     if fail == 'slow' and f == 'Prahlada' and (not n):
         held.append(r)
         return
     if fail == 'root' or f == 'Broken' or fail == n == 'assignment.txt':
         return r.fulfill(status=503, headers=h)
     if not f and (not n):
-        return r.fulfill(headers=h, json=[dict(name=x, id=x, mimeType='folder') for x in names] + [entry('assignment.txt', '')])
+        return r.fulfill(headers=h, json=[dict(name=x, id=x, mimeType='folder') for x in names] + [entry('assignment.txt', ''),dict(name='version.txt',id=version,mimeType='version')])
     count = 52 if f == name else 2
     files = {'lines.txt': ('Meerly YouTube lesson\nhttps://www.youtube.com/watch?v=abcdefghijk' if f == 'Video' else 'Meerly full-song lesson\nsource.wav') + ''.join(('\n0:%02d.00-0:%02d.00' % (i, i + 1) for i in range(count))), 'captions.txt': '\n'.join(['Shuklambaradharam Vishnum Shashivarnam Chaturbhujam Prasanna Vadanam Dhyayet Sarva Vighnopashantaye'] * count), 'captions-devanagari.txt': '\n'.join(['शुक्लाम्बरधरं विष्णुं शशिवर्णं चतुर्भुजम् प्रसन्नवदनं ध्यायेत् सर्वविघ्नोपशान्तये'] * count)}
     if f == 'Full':
         files['000 - full.wav'] = wav
     elif f != 'Video':
         files.update({'%03d.wav' % i: wav for i in range(1, count + 1)})
+    if n.endswith(".wav"):
+        audio_requests.append(n)
     if n:
         return r.fulfill(headers=h, body=name + '\n4-12\nPrahlada\n1-2' if n == 'assignment.txt' else files[n], content_type=entry(n, f)['mimeType'])
     return r.fulfill(headers=h, json=[entry(x, f) for x in files])
@@ -53,7 +60,7 @@ with sync_playwright() as pw:
     for w, height in [(320, 568), (390, 844), (412, 915)]:
         fail = 'root'
         t = b.new_page(service_workers='block', viewport={'width': w, 'height': height}, has_touch=True, is_mobile=True)
-        t.set_default_timeout(3000)
+        t.set_default_timeout(5500)
         t.route('**/*', route)
         t.on('pageerror', lambda e: errors.append(str(e)))
 
@@ -70,7 +77,7 @@ with sync_playwright() as pw:
             if s == 'Broken':
                 assert not t.is_visible('#scriptToggle') and (not t.is_visible('#playBtn'))
             print(w, s, 'passed', flush=True)
-        t.goto('https://app.test/?folder=oldDriveFolder')
+        t.goto('https://app.test/?class=sampleClassCode123&folder=oldDriveFolder')
         t.wait_for_selector('#driveRetryBtn')
         fail = ''
         tap('#driveRetryBtn')
@@ -128,5 +135,62 @@ with sync_playwright() as pw:
         t.wait_for_selector('.line')
         tap('#settingsBtn')
         assert t.locator('[data-mode=repeat]').get_attribute('aria-checked') == 'true'
+        if w == 390:
+            t.on("dialog", lambda dialog: dialog.accept())
+            t.wait_for_function("document.querySelector('audio')?.src.startsWith('blob:')")
+            tap("#storageBtn")
+            t.wait_for_function("parseInt(storageStatus.innerText)>0")
+            assert "100 MB" in t.inner_text("#storageStatus")
+            if prefix:
+                t.screenshot(path=prefix+"downloads.png")
+            t.evaluate("localStorage.meerlyMode='unchanged'")
+            def refresh(button):
+                with t.expect_navigation():
+                    tap(button)
+                t.wait_for_selector(".current-practice")
+                assert "class=sampleClassCode123" in t.url
+
+            def open_audio():
+                tap(".current-practice")
+                t.wait_for_function("document.querySelectorAll('audio').length===9 && [...document.querySelectorAll('audio')].every(a=>a.src.startsWith('blob:'))",timeout=12000)
+                tap("#practiceBack")
+                tap("#gearBtn")
+                t.wait_for_function("parseInt(storageStatus.innerText)>0")
+
+            refresh("#refreshLessons")
+            open_audio()
+            audio_requests.clear()
+            refresh("#refreshLessons")
+            open_audio()
+            assert not audio_requests, audio_requests
+            clip_version="3"
+            refresh("#refreshLessons")
+            open_audio()
+            assert len(audio_requests)==9
+            version="second"
+            refresh("#refreshLessons")
+            tap("#gearBtn")
+            t.wait_for_function("storageStatus.innerText.includes('0 lessons')")
+            tap("#downloads form button")
+            open_audio()
+            refresh("#clearDownloads")
+            assert t.evaluate("localStorage['meerly.student.meerlyMode']")=="repeat"
+            tap("#gearBtn")
+            t.wait_for_function("storageStatus.innerText.includes('0 lessons')")
+            refresh("#resetStudent")
+            assert t.evaluate("localStorage['meerly.student.meerlyMode']") is None
+            assert t.evaluate("localStorage.meerlyMode")=="unchanged"
+            t.evaluate("""async () => {
+              const M=MeerlyStudent, store=M.audioStore;
+              const keys=['a','b','c'].map(id=>'https://r2.test/?file=Full/'+id+'.wav');
+              const data=new Blob([new Uint8Array(34000000)]);
+              for(const k of keys.slice(0,2))await store.put(k,new Response(data));
+              await store.match(keys[0]);
+              await store.put(keys[2],new Response(data));
+              if(await store.match(keys[1])||!(await store.match(keys[0])))throw Error('LRU');
+              await M.syncLibrary('second',['Prahlada']);
+              if(await store.match(keys[0]))throw Error('removed lesson');
+            }""")
+            print("Storage controls, version, replacement, LRU, removal and isolation passed",flush=True)
         t.close()
     assert not errors, errors

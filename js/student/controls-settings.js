@@ -1,5 +1,7 @@
 /* Student: back/home, select/clear, Clear portions, playback settings + speed. */
 (function(M){
+var localStorage=M.preferences;
+try{localStorage=localStorage||window.localStorage}catch(e){}
 M.goLessons=function goLessons(){
   // Ignore late lesson responses after the student has left practice.
   M._openGen=(M._openGen||0)+1;

@@ -387,10 +387,11 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
   M._srcLoads=M._srcLoads||{};
   if(!M._srcLoads[line.src]){
     var task=async function(){
+      if(M.audioStore&&gen!==(M._openGen||0))return null;
       var resp=null;
       try{
-        if("caches" in window){
-          var c=await caches.open("meerly-audio");
+        if(M.audioStore||"caches" in window){
+          var c=M.audioStore||await caches.open("meerly-audio");
           resp=await c.match(line.src);
         }
       }catch(e){}
@@ -418,8 +419,8 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
             window.MeerlyBackoffDelay(a,retryAfterMs));
         }
         try{
-          if("caches" in window){
-            var c2=await caches.open("meerly-audio");
+          if(M.audioStore||"caches" in window){
+            var c2=M.audioStore||await caches.open("meerly-audio");
             await c2.put(line.src,resp.clone());
           }
         }catch(e){}

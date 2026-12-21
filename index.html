@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="strict-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <title>Meerly — More than just practice</title>
@@ -11,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Meerly">
 <link rel="manifest" href="manifest.webmanifest">
-<script id="installManifest">/* Home-screen install must keep ?folder=: the static manifest start_url drops it and home-screen storage is separate from Safari. iOS gets a blob manifest (if ignored, the web clip keeps this page URL, query included); other browsers get a service-worker-generated manifest. */(function(){try{var f=new URLSearchParams(location.search).get("folder")||"";if(!/^[A-Za-z0-9_-]{10,}$/.test(f)){var s="";try{s=localStorage.meerlyFolder||""}catch(e){}var m=s.match(/folders\/([A-Za-z0-9_-]+)/)||s.match(/^([A-Za-z0-9_-]{10,})$/);f=m?m[1]:""}if(!f)return;var link=document.querySelector('link[rel="manifest"]');if(!link)return;var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);if(!ios){link.href="manifest.webmanifest?folder="+encodeURIComponent(f);return}var base=location.href.split(/[?#]/)[0],dir=base.replace(/[^/]*$/,"");var man={name:"Meerly — More than just practice",short_name:"Meerly",id:base,start_url:base+"?folder="+encodeURIComponent(f),scope:dir,display:"standalone",background_color:"#fffaf0",theme_color:"#6d1220",icons:[{src:dir+"assets/icon-192.png",sizes:"192x192",type:"image/png"},{src:dir+"assets/icon-512.png",sizes:"512x512",type:"image/png"}]};link.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:"application/manifest+json"}));}catch(e){}})();</script>
+<script id="installManifest">/* Home-screen install must keep ?folder=: the static manifest start_url drops it and home-screen storage is separate from Safari. iOS gets a blob manifest (if ignored, the web clip keeps this page URL, query included); other browsers get a service-worker-generated manifest. */(function(){try{var params=new URLSearchParams(location.search),c=params.get("class")||"",useClass=/^[A-Za-z0-9_-]{16,128}$/.test(c),f=useClass?c:params.get("folder")||"";if(!/^[A-Za-z0-9_-]{10,}$/.test(f)){var s="";try{s=localStorage.meerlyFolder||""}catch(e){}var m=s.match(/folders\/([A-Za-z0-9_-]+)/)||s.match(/^([A-Za-z0-9_-]{10,})$/);f=m?m[1]:""}if(!f)return;var link=document.querySelector('link[rel="manifest"]');if(!link)return;var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);if(!ios){link.href="manifest.webmanifest"+(useClass?"?class=":"?folder=")+encodeURIComponent(f);return}var base=location.href.split(/[?#]/)[0],dir=base.replace(/[^/]*$/,"");var man={name:"Meerly — More than just practice",short_name:"Meerly",id:base,start_url:base+(useClass?"?class=":"?folder=")+encodeURIComponent(f),scope:dir,display:"standalone",background_color:"#fffaf0",theme_color:"#6d1220",icons:[{src:dir+"assets/icon-192.png",sizes:"192x192",type:"image/png"},{src:dir+"assets/icon-512.png",sizes:"512x512",type:"image/png"}]};link.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:"application/manifest+json"}));}catch(e){}})();</script>
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -172,6 +173,7 @@
     </div>
     <input type="range" id="yourTurnVolume" min="0" max="100" step="5" value="0" aria-label="Your turn volume">
     <div class="speed-ends"><span>Muted</span><span>Same</span></div>
+    <button type="button" class="storage-link hidden" id="storageBtn">Storage &amp; downloads</button>
     <button class="done-btn" id="settingsDone" type="button">Done</button>
   </section>
 
@@ -205,6 +207,15 @@
 </div>
 
 </div><p class="build-stamp" data-build-stamp></p></div></main>
+<dialog id="downloads" aria-labelledby="storageTitle">
+  <h2 id="storageTitle">Storage &amp; downloads</h2>
+  <p id="storageStatus" role="status"></p>
+  <p>Refresh to check for new assignments. Clearing downloads or resetting takes you back to Lessons.</p>
+  <button type="button" id="refreshLessons">Refresh lessons</button>
+  <button type="button" id="clearDownloads">Clear downloads</button>
+  <button type="button" id="resetStudent">Reset app</button>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
 <script src="config.js?v=51"></script>
 <script src="assets/mirabai.js?v=51"></script>
 <script src="assets/bundled-lesson.js?v=51"></script>
@@ -212,6 +223,7 @@
 <script src="js/shared/youtube.js?v=51"></script>
 <script src="js/shared/full-song.js?v=51"></script>
 <script src="js/student/state.js?v=51"></script>
+<script src="js/student/downloads.js?v=51"></script>
 <script src="js/student/lessons-drive.js?v=51"></script>
 <script src="js/student/waveform-controls.js?v=51"></script>
 <script src="js/student/lesson-lines.js?v=51"></script>

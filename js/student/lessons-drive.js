@@ -523,16 +523,29 @@ M.renderLessons=function renderLessons(){
   if(!window.MEERLY_R2_URL)return;
   var base=window.MEERLY_R2_URL.replace(/\/+$/,"")+"/";
   M.useR2=true;
+  function url(query){return base+query+"&class="+encodeURIComponent(M.classCode)}
   async function read(query){
-    var response=await window.MeerlyFetchTimeout(base+query,{cache:"no-store"},12000);
+    var response=await window.MeerlyFetchTimeout(url(query),{cache:"no-store"},12000);
+    if(response.status===403){
+      await M.syncLibrary("denied",[]).catch(function(){});
+      throw Object.assign(new Error("Class unavailable"),{denied:true});
+    }
     if(!response.ok)throw new Error("Lesson request failed");
     return response.text();
   }
   M.driveList=async function(folder){
-    return JSON.parse(await read("?folder="+encodeURIComponent(folder)));
+    var files=JSON.parse(await read("?folder="+encodeURIComponent(folder)));
+    if(folder){
+      await M.syncClips(folder,new Set(files.map(function(f){return url(f.id)}))).catch(function(){});
+    }else{
+      var version=files.find(function(f){return f.mimeType==="version"});
+      var names=files.filter(function(f){return f.mimeType==="folder"}).map(function(f){return f.name});
+      await M.syncLibrary(version?version.id:"initial",names).catch(function(){});
+    }
+    return files;
   };
   M.markerText=read;
-  M.mediaUrl=function(id){return base+id};
+  M.mediaUrl=url;
   M.driveErrorMessage=function(){return "Check your connection or refresh the page."};
   M.paintDriveHome=function(){};
   var homeScroll=0;
@@ -544,7 +557,8 @@ M.renderLessons=function renderLessons(){
     homeScroll=document.querySelector(".body").scrollTop;
   },true);
   M.startR2=async function(){
-    M.$("gearBtn").style.display="none";
+    M.$("gearBtn").setAttribute("aria-label","Storage and downloads");
+    M.$("gearBtn").onclick=M.openDownloads;
     M.$("emptyGear").style.display="none";
     var msg=M.$("driveMsg"), actions=M.$("driveActions");
     M.$("driveRetryBtn").onclick=M.startR2;
@@ -555,6 +569,10 @@ M.renderLessons=function renderLessons(){
     M.setAssignments([]);
     M.renderLessons();
     try{
+      if(!/^[A-Za-z0-9_-]{16,128}$/.test(M.classCode)){
+        msg.textContent="Open the class link from your instructor to see your lessons.";
+        return;
+      }
       var top=await M.driveList("");
       M.lessons=top.filter(function(f){return f.mimeType==="folder"}).map(M.lessonStub);
       M.renderLessons();
@@ -566,7 +584,10 @@ M.renderLessons=function renderLessons(){
         if(M.homeVisible())M.renderLessons();
       }
     }catch(e){
-      msg.textContent=M.lessons.length?"Couldn’t load assignments.":"Couldn’t load lessons.";
+      if(e.denied){
+        M.lessons=[];M.renderLessons();
+        msg.textContent="This class link is unavailable. Ask your instructor for a new link.";
+      }else msg.textContent=M.lessons.length?"Couldn’t load assignments.":"Couldn’t load lessons.";
       msg.classList.remove("hidden");
       actions.classList.remove("hidden");
     }

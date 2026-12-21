@@ -1,0 +1,141 @@
+/* Student downloads. Small metadata and large blobs live in separate stores
+   so eviction and statistics never have to load the whole library into RAM. */
+(function(M){
+  if(!window.MEERLY_R2_URL)return;
+  const limit=100000000, prefix="meerly.student.";
+  const code=new URLSearchParams(location.search).get("class")||"";
+  const scope=window.MEERLY_R2_URL+"|"+code;
+  M.classCode=code;
+  const prefs=["meerlyMode","meerlySpeed","meerlyYourTurnVolume","meerlyCaptionScript"];
+  M.preferences={};
+  for(const key of prefs)Object.defineProperty(M.preferences,key,{
+    get(){return localStorage.getItem(prefix+key)},
+    set(value){localStorage.setItem(prefix+key,value)}
+  });
+  window.MeerlyScript.get=function(){
+    try{return M.preferences.meerlyCaptionScript==="english"?"english":"devanagari"}
+    catch{return "devanagari"}
+  };
+  window.MeerlyScript.set=function(value){
+    try{M.preferences.meerlyCaptionScript=value}catch{}
+  };
+
+  let connection, generation;
+  function open(){
+    if(!connection)connection=new Promise((resolve,reject)=>{
+      const req=indexedDB.open("meerly-student-downloads",1);
+      req.onupgradeneeded=()=>{
+        for(const name of ["meta","audio","state"])req.result.createObjectStore(name);
+      };
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    });
+    return connection;
+  }
+  async function transaction(run){
+    const db=await open();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(["meta","audio","state"],"readwrite");
+      const meta=tx.objectStore("meta"), audio=tx.objectStore("audio"), state=tx.objectStore("state");
+      let result;
+      tx.oncomplete=()=>resolve(result);
+      tx.onabort=()=>reject(tx.error);
+      const active=state.get("active");
+      active.onsuccess=()=>run({
+        meta,audio,state,active:active.result,
+        remove(key){meta.delete(key);audio.delete(key)},
+        finish(value){result=value}
+      });
+    });
+  }
+  function scan(store,visit){
+    const req=store.getAll();
+    req.onsuccess=()=>visit(req.result);
+  }
+  function current(t){
+    return generation && t.active?.generation===generation && t.active.scope===scope;
+  }
+  M.syncLibrary=async function(version,lessons){
+    generation=await transaction(t=>{
+      const old=t.active;
+      const changed=old?.scope!==scope||old.version!==version;
+      const next=changed?crypto.randomUUID():old.generation;
+      if(changed){t.audio.clear();t.meta.clear()}
+      else scan(t.meta,rows=>rows.forEach(row=>{
+        if(!lessons.includes(row.folder))t.remove(row.key);
+      }));
+      t.state.put({scope,version,generation:next,lessons},"active");
+      t.finish(next);
+    });
+  };
+  M.syncClips=function(folder,keys){
+    return transaction(t=>{
+      if(!current(t))return;
+      scan(t.meta,rows=>rows.forEach(row=>{
+        if(row.folder===folder&&!keys.has(row.key))t.remove(row.key);
+      }));
+    });
+  };
+  M.audioStore={
+    async match(key){
+      const data=await transaction(t=>{
+        if(!current(t))return;
+        const req=t.meta.get(key);
+        req.onsuccess=()=>{
+          if(!req.result)return;
+          t.meta.put({...req.result,used:Date.now()},key);
+          const file=t.audio.get(key);
+          file.onsuccess=()=>t.finish(file.result);
+        };
+      });
+      if(data)return new Response(data);
+    },
+    async put(key,response){
+      const blob=await response.blob();
+      if(blob.size>limit)return;
+      const folder=new URL(key).searchParams.get("file").split("/")[0];
+      await transaction(t=>{
+        if(!current(t)||!t.active.lessons.includes(folder))return;
+        scan(t.meta,rows=>{
+          const others=rows.filter(r=>r.key!==key).sort((a,b)=>a.used-b.used);
+          let total=others.reduce((n,r)=>n+r.size,blob.size);
+          for(const row of others){
+            if(total<=limit)break;
+            t.remove(row.key);total-=row.size;
+          }
+          t.meta.put({key,folder,size:blob.size,used:Date.now()},key);
+          t.audio.put(blob,key);
+        });
+      });
+    }
+  };
+
+  const dialog=M.$("downloads"), status=M.$("storageStatus");
+  async function display(){
+    try{
+      const rows=await transaction(t=>scan(t.meta,t.finish));
+      const count=new Set(rows.map(row=>row.folder)).size;
+      const bytes=rows.reduce((total,row)=>total+row.size,0);
+      status.textContent=count+" lesson"+(count===1?"":"s")+" with saved audio · "+
+        (bytes>0&&bytes<100000?"<0.1":(bytes/1000000).toFixed(1))+" of 100 MB";
+    }catch{status.textContent="Download storage unavailable. You can still stream lessons."}
+  }
+  M.openDownloads=function(){
+    dialog.showModal();display();
+  };
+  M.$("storageBtn").classList.remove("hidden");
+  M.$("storageBtn").onclick=M.openDownloads;
+  M.$("refreshLessons").onclick=()=>location.reload();
+  async function clear(reset){
+    if(!confirm(reset?"Clear all student downloads and playback preferences on this device? Your class link stays saved.":
+      "Clear all student downloads on this device? Your settings will stay the same."))return;
+    M.stop();M._openGen=(M._openGen||0)+1;
+    try{
+      await transaction(t=>{t.meta.clear();t.audio.clear();t.state.clear()});
+      if(reset)for(const key of prefs)localStorage.removeItem(prefix+key);
+      location.reload();
+    }catch{status.textContent="Couldn’t clear storage. Check browser permissions and try again."}
+  }
+  M.$("clearDownloads").onclick=()=>clear(false);
+  M.$("resetStudent").onclick=()=>clear(true);
+})(window.MeerlyStudent);

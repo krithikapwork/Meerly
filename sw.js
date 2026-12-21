@@ -13,7 +13,7 @@ var SHELL=[
   "assets/icon-teacher-192.png","assets/icon-teacher-512.png",
   "assets/apple-touch-icon.png","assets/apple-touch-icon-teacher.png",
   "js/shared/helpers.js",
-  "js/student/state.js","js/student/lessons-drive.js",
+  "js/student/downloads.js","js/student/state.js","js/student/lessons-drive.js",
   "js/student/waveform-controls.js","js/student/lesson-lines.js",
   "js/student/playback.js","js/student/controls-settings.js",
   "js/student/connect-settings.js",
@@ -41,7 +41,7 @@ self.addEventListener("install",function(e){
 self.addEventListener("activate",function(e){
   e.waitUntil(caches.keys().then(function(keys){
     return Promise.all(keys.map(function(k){
-      return k===CACHE?null:caches.delete(k);
+      return k!==CACHE&&/^meerly-v[0-9]+$/.test(k)?caches.delete(k):null;
     }));
   }).then(function(){return self.clients.claim()}));
 });
@@ -54,7 +54,9 @@ self.addEventListener("fetch",function(e){
      Screen (static start_url drops it; home-screen storage is
      separate from Safari). Names/icons match the static files. */
   if(/\/manifest(-teacher)?\.webmanifest$/.test(url.pathname)){
-    var folder=url.searchParams.get("folder")||"";
+    var code=url.searchParams.get("class")||"";
+    var useClass=!url.pathname.endsWith("-teacher.webmanifest")&&/^[A-Za-z0-9_-]{16,128}$/.test(code);
+    var folder=useClass?code:url.searchParams.get("folder")||"";
     if(/^[A-Za-z0-9_-]{10,}$/.test(folder)){
       var teacher=url.pathname.indexOf("manifest-teacher")>=0;
       var man=teacher?{
@@ -67,7 +69,7 @@ self.addEventListener("fetch",function(e){
                {src:"assets/icon-teacher-512.png",sizes:"512x512",type:"image/png"}]
       }:{
         name:"Meerly \u2014 More than just practice",short_name:"Meerly",
-        id:".",start_url:".?folder="+encodeURIComponent(folder),
+        id:".",start_url:(useClass?".?class=":".?folder=")+encodeURIComponent(folder),
         scope:".",display:"standalone",
         background_color:"#fffaf0",theme_color:"#6d1220",
         icons:[{src:"assets/icon-192.png",sizes:"192x192",type:"image/png"},
