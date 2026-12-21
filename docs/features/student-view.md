@@ -139,9 +139,12 @@ controls — and none of that code is even shipped on this page.
   parallel (order preserved) and every fetch deadline covers
   the response body, with a 25s overall connect deadline:
   Connecting always ends in lessons or the plain failure +
-  Retry, never an infinite spinner (Dec 21, 2026 screenshot:
-  sequential tiny downloads plus a body read that could hang
-  after headers left only Hare Rama showing).
+  Retry, never an infinite spinner. The deadline only fails
+  the whole connect on zero progress (root never read);
+  lessons already painted stay, unfinished ones are named
+  ("Couldn't load: …") with Retry, and the background read
+  completes the list (v48: v47's deadline discarded partial
+  progress into "Couldn't connect to Drive").
 - The teacher must share **Meerly Lessons** in Drive as Anyone with the link → Viewer; students get only that folder link, never the whole Drive.
 
 - The Drive folder card shows the real connected folder name (never a hardcoded label) and a detail line: lessons found count, or the empty / no-lessons / can't-read state. **Disconnect** sits inline in that connected row, not as a separate button.

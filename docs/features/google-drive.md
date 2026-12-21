@@ -102,12 +102,21 @@ Meerly Lessons/
   burst is throttled by Drive with 403 quota/429, which in v46
   dropped every marker-only lesson — Kunti, Gajendra,
   Sudhamayee — and Prahlada's captions) and retry with backoff
-  (0.7s/1.8s/4s) on throttle/transient failures; a permission
+  (0.5s/1.2s/2.5s, 5s per attempt — one read's whole
+  retry budget fits inside the 25s connect deadline) on
+  throttle/transient failures; a permission
   403 fails fast. Line-audio blob fetches retry the same way.
   A persistent download failure is a connect/read failure with
   Retry, never "No lessons in this folder"; partial loads name
   the failed lessons ("Couldn't load: Kunti Stuti") with Retry,
-  loaded lessons and the Current lesson stay usable. Lesson metadata/captions are never cached on
+  loaded lessons and the Current lesson stay usable. The 25s
+  connect deadline only fails the whole connect when the root
+  folder was never read; after any progress it settles as a
+  named partial load and the same read completes the list in
+  the background. A superseded connect cancels its queued
+  retries instead of starving the live connect in the gate,
+  and a second Connect tap joins the running connect.
+  Lesson metadata/captions are never cached on
   device — every home open reads Drive fresh (no-store).
 
 ## Configuration and security

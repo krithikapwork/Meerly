@@ -1,7 +1,7 @@
 /* Meerly offline: app shell + bundled lesson cached, so the
    home-screen app opens and plays Hare Rama without a network.
    Bump CACHE when shipping changes so old shells are dropped. */
-var CACHE="meerly-v47";
+var CACHE="meerly-v48";
 var SHELL=[
   "./","index.html","teacher-596998.html",
   "styles.css","css/teacher.css","config.js",
@@ -23,7 +23,7 @@ var SHELL=[
   "js/teacher-practice/navigation-settings.js",
   "js/teacher/config.js","js/teacher/state.js","js/teacher/local-store.js",
   "js/teacher/view-switch.js","js/teacher/test-mode.js","js/teacher/sign-in-drive.js",
-  "js/teacher/lessons.js","js/teacher/lesson-edit.js",
+  "js/teacher/lessons.js","js/teacher/assignment.js","js/teacher/lesson-edit.js",
   "js/teacher/record.js","js/teacher/record-trim-playback.js",
   "js/teacher/save-upload.js","js/teacher/captions.js","js/shared/youtube.js",
   "js/student/youtube-playback.js",

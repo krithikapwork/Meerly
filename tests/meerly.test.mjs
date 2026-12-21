@@ -525,7 +525,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v47/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v48/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -626,7 +626,7 @@ test("student lessons always latest, no cached list fallback", () => {
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     const t = read(rel);
-    assert.match(t, /MeerlyFetchTimeout\(url,\s*\{cache:"no-store"\},10000\)/, rel + " Drive fetch no-store");
+    assert.match(t, /MeerlyFetchTimeout\(url,\s*\{cache:"no-store"\},5000\)/, rel + " Drive fetch no-store");
     assert.match(t, /M\.refreshLessons=function/, rel);
     assert.match(t, /M\.renderLessons\(\);\s*if\(link&&M\.CFG\.DRIVE_API_KEY&&M\.folderId\(link\)\)M\.connect\(link,"lessonsScreen"\)/, rel + " instant paint, then background fetch");
     assert.match(t, /M\.offline=!navigator\.onLine/, rel + " offline: built-in only, no cached list");
@@ -635,7 +635,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v47/);
+  assert.match(sw, /meerly-v48/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -650,8 +650,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=47/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=47/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=48/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=48/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -1339,8 +1339,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=47/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v47/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=48/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v48/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1559,7 +1559,7 @@ test("Retry visibly re-reads: Connecting held, disabled while connecting", async
     const js = read(rel);
     assert.match(js, /retry\.disabled=!!M\.connecting/, rel);
     assert.match(js, /minConnectMs==null\?650:M\.minConnectMs/, rel + " indicator held");
-    assert.match(js, /if\(M\.connecting\)return;/, rel + " no double connect");
+    assert.match(js, /if\(M\.connecting&&M\._connectPromise\)return M\._connectPromise;/, rel + " no double connect, joins running one");
   }
 });
 
@@ -2351,8 +2351,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=47$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=47/, "student css versioned");
+    assert.match(m[1], /\?v=48$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=48/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -2860,7 +2860,7 @@ test("playback failures surface on every path, no silent skip", () => {
       f + " no extra cache download per line");
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
-  assert.match(read("sw.js"), /meerly-v47/);
+  assert.match(read("sw.js"), /meerly-v48/);
 });
 
 test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
@@ -2876,8 +2876,8 @@ test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
   assert.match(read("js/shared/helpers.js"), /MeerlyFetchTimeout/);
   for (const f of ["js/student/lessons-drive.js",
                    "js/teacher-practice/lessons-drive.js"])
-    assert.match(read(f), /MeerlyFetchTimeout\([\s\S]{0,200}10000/,
-      f + " Drive reads time out at 10s");
+    assert.match(read(f), /MeerlyFetchTimeout\([\s\S]{0,200}5000/,
+      f + " Drive reads time out at 5s, retry budget fits deadline");
 });
 
 test("YouTube split duration never hangs waiting", () => {
@@ -2910,7 +2910,7 @@ test("line delete is immediate with Undo, no inline confirm", () => {
 });
 
 test("build stamp pinned visible every screen, student + teacher", () => {
-  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v47 /,
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v48 /,
     "stamp updated with SW/script version each PR");
   for (const f of ["index.html", TEACHER_HTML]) {
     const html = read(f);
@@ -2980,7 +2980,7 @@ test("youtube canonical lines.txt only; old marker names ignored", async () => {
     "Push writes lines.txt");
   assert.doesNotMatch(read("js/teacher/sign-in-drive.js"),
     /markerCandidates|legacy/i, "teacher read canonical only");
-  assert.match(read("sw.js"), /meerly-v47/);
+  assert.match(read("sw.js"), /meerly-v48/);
 });
 
 test("view row on every teacher-link screen; standalone student clean", () => {
@@ -4018,4 +4018,174 @@ test("v47: Drive throttle retry, named isolation, bounded reads", async () => {
     assert.doesNotMatch(read(rel), /meerlyLessonCache|cachedLessons/,
       rel + ": no lesson metadata cache, Drive reads stay fresh");
   }
+});
+
+test("v48: partial connect never collapses, throttled five lessons", async () => {
+  // Dec 21 v47: lessons appearing, then "Couldn't connect to
+  // Drive" replaced them; then no lessons at all. Causes: the
+  // 25s deadline threw away progressive partial success, one
+  // read's retry budget (4x10s+backoff) exceeded the deadline,
+  // and superseded connects kept queueing stale retries in the
+  // bounded gate ahead of the live connect.
+  const FOLDER = "https://drive.google.com/drive/folders/Abcdefghijklmnopqrstuv";
+  const F = (id, name) => ({ id, name,
+    mimeType: "application/vnd.google-apps.folder" });
+  const T = (id, name) => ({ id, name, mimeType: "text/plain" });
+  const A = (id, name) => ({ id, name, mimeType: "audio/wav" });
+  function harness(rel, fetchImpl, opts) {
+    const els = {};
+    const mkEl = () => ({ textContent: "", disabled: false, style: {},
+      classList: { _s: new Set(["hidden"]),
+        toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); },
+        contains(c) { return this._s.has(c); } } });
+    for (const id of ["connectDriveBtn","driveMsg","driveActions",
+                      "lessonsScreen","connectBtn","changeFolderBtn",
+                      "folderRetryBtn","driveRetryBtn","folderNameText",
+                      "folderDetail","connectedPill"]) els[id] = mkEl();
+    els.lessonsScreen.classList._s.delete("hidden");
+    const store = {};
+    const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [],
+      DEFAULT_LESSON: { name: "Hare Rama", lines: [{ bundled: true }] },
+      $: (id) => els[id] || null, refreshButtons() {}, setBackLabel() {},
+      show() {}, stop() {}, minConnectMs: 0, assignmentGraceMs: 10,
+      driveRetryDelays: [1, 1, 1],
+      renderLessons() { this.paintDriveHome(); } };
+    Object.assign(M, opts || {});
+    const sandbox = { console, setTimeout, clearTimeout,
+      location: { hash: "", pathname: "/", search: "" },
+      history: { replaceState() {} },
+      navigator: { onLine: true },
+      localStorage: { get meerlyFolder() { return store.f; },
+        set meerlyFolder(v) { store.f = v; },
+        get meerlyFolderInfo() { return store.i; },
+        set meerlyFolderInfo(v) { store.i = v; }, removeItem() {} },
+      document: { querySelector: () => null,
+        querySelectorAll: () => [], addEventListener() {} } };
+    sandbox.window = sandbox;
+    sandbox.MeerlyStudent = M; sandbox.MeerlyTeacherPractice = M;
+    sandbox.addEventListener = () => {};
+    vm.runInNewContext(read("js/shared/helpers.js"), sandbox);
+    sandbox.MeerlyFetchTimeout = fetchImpl;
+    vm.runInNewContext(read("js/shared/youtube.js"), sandbox);
+    vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
+    vm.runInNewContext(read(rel), sandbox);
+    M.renderLessons = function () { this.paintDriveHome(); };
+    return { M, els, sandbox };
+  }
+  const tree = {
+    root: [F("dhy", "Dhyana Slokam"), F("gaj", "Gajendra"),
+           F("kun", "Kunti Stuti"), F("pra", "Prahlada"),
+           F("sud", "Sudhamayee"), T("asg", "assignment.txt")],
+    dhy: [A("d1", "001.wav"), A("d2", "002.wav"), T("d3", "captions.txt")],
+    gaj: [T("g1", "lines.txt"), T("g2", "captions.txt")],
+    kun: [{ id: "k0", name: "000 - full.m4a", mimeType: "audio/mp4" },
+          T("k1", "lines.txt"), T("k2", "captions.txt")],
+    pra: [{ id: "p0", name: "000 - full.m4a", mimeType: "audio/mp4" },
+          A("p1", "001.wav"), A("p2", "002.wav"),
+          T("p3", "lines.txt"), T("p4", "captions.txt"),
+          T("p5", "captions-devanagari.txt")],
+    sud: [T("s1", "lines.txt"), T("s2", "captions.txt")],
+  };
+  const bodies = {
+    asg: "Prahlada\n1-2\n", d3: "one\ntwo\n", g2: "\n\n", k2: "\n\n",
+    p4: "Yasmat\nSokagnina\n", p5: "यस्मात्\nशोकाग्निना\n", s2: "\n\n",
+    g1: "Meerly YouTube lesson\nhttps://www.youtube.com/watch?v=abcdefghijk\n0:15.00-0:29.00\n0:29.00-0:43.00\n",
+    s1: "Meerly YouTube lesson\nhttps://www.youtube.com/watch?v=bcdefghijkl\n0:07.00-0:14.00\n0:15.00-0:20.00\n",
+    k1: "Meerly full-song lesson\n000 - full.m4a\n0:00.00-0:04.50\n0:04.50-0:10.80\n",
+    p3: "Meerly full-song lesson\n000 - full.m4a\n0:03.62-0:09.38\n0:09.91-0:15.86\n",
+  };
+  function driveFetchStub(throttle) {
+    const attempts = {};
+    return async (url) => {
+      const u = String(url);
+      const listM = u.match(/q='([^']+)'/);
+      if (listM) {
+        const parent = decodeURIComponent(listM[1]);
+        const files = parent === "Abcdefghijklmnopqrstuv" ? tree.root
+          : tree[parent] || [];
+        return { ok: true, status: 200,
+          text: async () => JSON.stringify({ files }) };
+      }
+      const id = u.match(/files\/([^?]+)/)[1];
+      if (!u.includes("alt=media"))
+        return { ok: true, status: 200, text: async () =>
+          JSON.stringify({ name: "Meerly Lessons" }) };
+      attempts[id] = (attempts[id] || 0) + 1;
+      if (throttle && throttle(id, attempts[id]))
+        return { ok: false, status: 403,
+          text: async () => "rateLimitExceeded" };
+      return { ok: true, status: 200,
+        text: async () => bodies[id] || "" };
+    };
+  }
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    // throttled Drive: every text read 403s twice, then succeeds
+    let h = harness(rel, driveFetchStub((id, n) => n < 3));
+    await h.M.connect(FOLDER, "lessonsScreen");
+    assert.equal(h.M.lessons.map(l => l.name).join(","),
+      "Hare Rama,Dhyana Slokam,Gajendra,Kunti Stuti,Prahlada,Sudhamayee",
+      rel + ": throttled five lessons all load msg=" + h.M.driveMsg + " state=" + h.M.driveState);
+    assert.equal(h.M.driveMsg, "", rel + ": no failure line");
+    assert.equal(h.M.assignments.length, 1, rel + ": Current lesson read");
+    assert.equal(h.M.lessons.find(l => l.name === "Prahlada")
+      .lines[0].caption, "Yasmat", rel + ": captions attached");
+    // deadline during slow folders: partial stays, rest named
+    const slow = driveFetchStub(null);
+    h = harness(rel, async (url) => {
+      const u = String(url);
+      if (/q='(kun|pra)'/.test(u))
+        await new Promise(r => setTimeout(r, 300));
+      return slow(url);
+    }, { connectDeadlineMs: 80 });
+    await h.M.connect(FOLDER, "appSettingsScreen");
+    assert.notEqual(h.M.driveMsg, "Couldn't connect to Drive",
+      rel + ": partial never collapses to whole failure");
+    assert.match(h.M.driveMsg, /Couldn't load: .*Kunti Stuti/,
+      rel + ": unfinished named");
+    assert.ok(h.M.lessons.some(l => l.name === "Dhyana Slokam"),
+      rel + ": loaded lessons stay");
+    assert.equal(h.M.driveConnected, true, rel + ": partial connected");
+    assert.equal(h.els.driveRetryBtn.disabled, false,
+      rel + ": Retry usable after partial");
+    // background completion fills the list in
+    await new Promise(r => setTimeout(r, 500));
+    assert.equal(h.M.lessons.length, 6,
+      rel + ": background read completes all five");
+    assert.equal(h.M.driveMsg, "", rel + ": failure line clears");
+    // zero progress: root never reads -> plain couldn't-connect
+    h = harness(rel, () => new Promise(() => {}),
+      { connectDeadlineMs: 60 });
+    await h.M.connect(FOLDER, "lessonsScreen");
+    assert.equal(h.M.driveMsg, "Couldn't connect to Drive",
+      rel + ": zero progress is whole failure");
+    assert.equal(h.M.connecting, false, rel + ": Connecting ends");
+    // second connect tap joins the running one, no duplicate read
+    let lists = 0;
+    const counting = driveFetchStub(null);
+    h = harness(rel, async (url) => {
+      if (String(url).includes("q='Abc")) lists++;
+      await new Promise(r => setTimeout(r, 20));
+      return counting(url);
+    });
+    const p1 = h.M.connect(FOLDER, "lessonsScreen");
+    const p2 = h.M.connect(FOLDER, "appSettingsScreen");
+    assert.equal(p1, p2, rel + ": Settings connect joins running connect");
+    await p1;
+    assert.equal(lists, 1, rel + ": root read once");
+  }
+  // retry budget arithmetic: 4x5s + 0.5+1.2+2.5 < 25s deadline
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    const src = read(rel);
+    assert.match(src, /delays=\[500,1200,2500\]/, rel + " backoff");
+    assert.match(src, /cache:"no-store"\},5000/, rel + " attempt timeout");
+    assert.ok(4 * 5000 + 500 + 1200 + 2500 < 25000,
+      rel + ": one read fits the deadline");
+    assert.match(src, /ce\.cancelled=true/,
+      rel + ": superseded connect cancels queued retries");
+  }
+  assert.match(read("sw.js"), /meerly-v48/, "SW cache bumped with stamp");
+  assert.match(read("sw.js"), /js\/teacher\/assignment\.js/,
+    "SW shell complete, no mixed-version teacher page");
 });

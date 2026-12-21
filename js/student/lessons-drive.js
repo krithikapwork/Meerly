@@ -12,21 +12,34 @@ M.folderLink=function folderLink(s){var id=M.folderId(s);
    on throttle/transient failures (403 quota, 429, 5xx,
    network). A 403 that is really permission fails fast.
    Body is read inside the gate so the deadline covers it. */
-M.driveFetch=async function driveFetch(url){
-  var delays=[700,1800,4000],last=null;
-  for(var a=0;a<4;a++){
+M.driveFetch=async function driveFetch(url,opts){
+  /* One read's whole retry budget fits the 25s connect
+     deadline: 4 attempts x 5s + 0.5/1.2/2.5s backoff.
+     A superseded connect (Retry/Settings/reopen while an
+     earlier read still queues in the gate) cancels before
+     its next attempt instead of piling stale work ahead of
+     the live connect — that queue starved every retry. */
+  var delays=[500,1200,2500],last=null,
+      attempts=(opts&&opts.attempts)||4,gen=M._connectGen;
+  function cancelled(){
+    return gen!=null&&M._connectGen!==gen}
+  for(var a=0;a<attempts;a++){
+    if(cancelled()){var ce=new Error("cancelled");
+      ce.cancelled=true;throw ce}
     try{
       var out=await window.MeerlyDriveLimited(async function(){
+        if(cancelled()){var e3=new Error("cancelled");
+          e3.cancelled=true;throw e3}
         var r=await window.MeerlyFetchTimeout(url,
-          {cache:"no-store"},10000);
+          {cache:"no-store"},5000);
         return{ok:r.ok,status:r.status,text:await r.text()}});
       if(out.ok)return out.text;
       var e=new Error("drive");e.status=out.status;last=e;
       var retryable=out.status===429||out.status>=500||
         (out.status===403&&/rate|quota|limit/i.test(out.text));
       if(!retryable)break;
-    }catch(e2){last=e2}
-    if(a<3)await window.MeerlyDriveDelay(
+    }catch(e2){if(e2&&e2.cancelled)throw e2;last=e2}
+    if(a<attempts-1)await window.MeerlyDriveDelay(
       M.driveRetryDelays?M.driveRetryDelays[a]:delays[a]);
   }
   throw last||new Error("drive")};
@@ -44,9 +57,9 @@ M.driveMeta=async function driveMeta(id){
     M.CFG.DRIVE_API_KEY))};
 /* Marker/caption text: retry/backoff lives in driveFetch;
    a failed download must never read as an empty lesson. */
-M.markerText=function markerText(id){
+M.markerText=function markerText(id,opts){
   return M.driveFetch("https://www.googleapis.com/drive/v3/files/"+
-    id+"?alt=media&key="+M.CFG.DRIVE_API_KEY)};
+    id+"?alt=media&key="+M.CFG.DRIVE_API_KEY,opts)};
 M.parseLine=function parseLine(f){var m=String(f.name||"").match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
   return Object.assign({},f,{num:m?+m[1]:999,
     caption:m&&m[2]?m[2]:String(f.name||"").replace(/\.[^.]+$/,""),
@@ -263,6 +276,7 @@ M.collectLessons=async function collectLessons(files,depth,state,onFolder,nameOv
       state.failedLessons.push({name:folder.name,
         status:(e&&e.status)||null});
       if(e&&e.status&&!state.failedStatus)state.failedStatus=e.status;
+      if(onFolder&&depth===0)try{onFolder(fi,[],e)}catch(e2){}
       return[]}
   }));
   perFolder.forEach(function(got){
@@ -314,8 +328,15 @@ M.paintDriveHome=function paintDriveHome(){
 M.homeVisible=function homeVisible(){
   var el=M.$("lessonsScreen");
   return !!el&&!el.classList.contains("hidden")};
-M.connect=async function connect(link,origin){
-  if(M.connecting)return;
+M.connect=function connect(link,origin){
+  /* One connect at a time: a Settings/Retry tap while a
+     connect is already running joins it instead of silently
+     doing nothing or queueing a second full read behind it. */
+  if(M.connecting&&M._connectPromise)return M._connectPromise;
+  M._connectPromise=M._connectOnce(link,origin);
+  return M._connectPromise;
+};
+M._connectOnce=async function _connectOnce(link,origin){
   var startedAt=Date.now();
   M.lastLink=link;
   if(origin&&M.setBackLabel){M.errOrigin=origin;M.setBackLabel("errBack",origin)}
@@ -340,60 +361,114 @@ M.connect=async function connect(link,origin){
   if(M.homeVisible()){
     if(!M.lessons.length)M.lessons=[M.DEFAULT_LESSON];
     M.renderLessons();}
-  try{
-    var fid=M.folderId(link);
-    /* Overall deadline: whatever stalls underneath (a marker
-       body, a folder list, the assignment read), Connecting
-       ends in the plain couldn't-connect + Retry state —
-       never an infinite spinner (Dec 21 screenshot). */
-    var work=(async function(){
-      var meta=await M.driveMeta(fid).catch(function(e){
-            if(e&&e.status)throw e;return null}),
-          top=await M.driveList(fid),state={failed:false,failedLessons:[]},
-          assignmentP=M.readAssignment(top),
-          slots=[],partial=[];
-      assignmentP.then(function(a){
-        if(a&&gen===M._connectGen){M.setAssignments(a);
-          if(M.homeVisible())M.renderLessons()}});
-      var found=await M.collectLessons(top,0,state,
-        function(fi,got){
-          if(gen!==M._connectGen)return;
-          slots[fi]=got;partial=[];
-          slots.forEach(function(g){if(g)g.forEach(function(l){
-            partial.push(l)})});
-          M.lessons=M.studentLessons(
-            [M.DEFAULT_LESSON].concat(partial));
-          if(M.homeVisible())M.renderLessons();
-        });
-      var assignment=await assignmentP;
-      return{meta:meta,top:top,state:state,found:found,
-        assignment:assignment};
-    })();
-    var got=await Promise.race([work,
-      new Promise(function(_,rej){setTimeout(function(){
-        rej(new Error("timeout"))},
-        M.connectDeadlineMs==null?25000:M.connectDeadlineMs)})]);
-    var meta=got.meta,top=got.top,state=got.state,found=got.found;
-    if(gen!==M._connectGen)return; /* disconnected meanwhile */
-    if(meta&&meta.name)M.driveFolderName=meta.name;
-    if(!found.length&&state.failed){
-      var fe=new Error("folder");
-      if(state.failedStatus)fe.status=state.failedStatus;throw fe}
-    M.setAssignments(got.assignment);M.assignmentFolderId=fid;
+  /* Progress is kept outside the work promise: whatever has
+     loaded when the deadline hits is a partial success that
+     stays on screen, never a whole-connect failure. */
+  var progress={meta:null,top:null,state:{failed:false,failedLessons:[]},
+    slots:[],done:{},partial:[],assignment:null,assignmentDone:false};
+  function applyGot(got,partial){
+    if(gen!==M._connectGen)return;
+    var top=got.top,state=got.state,found=got.found;
+    if(got.meta&&got.meta.name)M.driveFolderName=got.meta.name;
+    if(got.assignmentDone||got.assignment){
+      M.setAssignments(got.assignment);M.assignmentFolderId=M.folderId(link)}
     try{localStorage.meerlyFolder=link}catch(e){}
     M.driveConnected=true;M.driveLessonCount=found.length;
-    M.driveState=found.length?"connected":(top.length?"no-lessons":"empty");
+    M.driveState=found.length||partial?"connected":
+      (top.length?"no-lessons":"empty");
     M.lessons=M.studentLessons([M.DEFAULT_LESSON].concat(found));
     var failedNames=[];(state.failedLessons||[]).forEach(
       function(x){if(x&&x.name&&failedNames.indexOf(x.name)<0)
         failedNames.push(x.name)});
     M.failedLessons=failedNames;
-    M.driveMsg=found.length?(state.failed?
+    M.driveMsg=found.length||partial?(state.failed?
       (failedNames.length?"Couldn't load: "+
         failedNames.join(", "):
         "Some lessons couldn't load"):""):(top.length?
       "No lessons in this folder":"This folder is empty");
     M.offline=false;
+  }
+  try{
+    var fid=M.folderId(link);
+    var work=(async function(){
+      /* Folder name is decoration: read it beside the list,
+         never ahead of it, and never let it fail the connect. */
+      var metaP=M.driveMeta(fid).then(function(m){
+            progress.meta=m;return m},
+          function(e){progress.metaError=e;return null}),
+          top=await M.driveList(fid);
+      progress.top=top;
+      var assignmentP=M.readAssignment(top);
+      assignmentP.then(function(a){
+        progress.assignment=a;progress.assignmentDone=true;
+        if(gen===M._connectGen){M.setAssignments(a);
+          M.assignmentFolderId=fid;
+          if(M.homeVisible())M.renderLessons()}});
+      var found=await M.collectLessons(top,0,progress.state,
+        function(fi,got){
+          progress.done[fi]=true;progress.slots[fi]=got;
+          progress.partial=[];
+          progress.slots.forEach(function(g){if(g)g.forEach(
+            function(l){progress.partial.push(l)})});
+          if(gen!==M._connectGen)return;
+          M.lessons=M.studentLessons(
+            [M.DEFAULT_LESSON].concat(progress.partial));
+          if(M.homeVisible())M.renderLessons();
+        });
+      /* Assignment must not hold finished lessons hostage:
+         give it a short grace, then paint without it; the
+         read above still updates the card when it lands. */
+      await Promise.race([assignmentP,
+        new Promise(function(r){setTimeout(r,
+          M.assignmentGraceMs==null?2000:M.assignmentGraceMs)})]);
+      return{meta:await metaP,top:top,state:progress.state,
+        found:found,assignment:progress.assignment,
+        assignmentDone:progress.assignmentDone};
+    })();
+    var got,deadlineTimer=null;
+    try{
+      got=await Promise.race([work,
+        new Promise(function(_,rej){deadlineTimer=setTimeout(function(){
+          var e=new Error("timeout");e.connectTimeout=true;rej(e)},
+          M.connectDeadlineMs==null?25000:M.connectDeadlineMs)})]);
+    }catch(e){
+      /* Deadline with the root already read = partial success:
+         loaded lessons + Current lesson stay, unfinished
+         folders are named with Retry. Only zero progress
+         (root never read) is "Couldn't connect to Drive". */
+      if(!(e&&e.connectTimeout&&progress.top))throw e;
+      var folders=progress.top.filter(function(f){
+        return f&&f.id&&/folder/.test(f.mimeType||"")});
+      var pending=[];
+      folders.forEach(function(f,fi){
+        if(!progress.done[fi]&&
+           !progress.state.failedLessons.some(
+             function(x){return x.name===f.name}))
+          pending.push({name:f.name,status:null})});
+      got={meta:progress.meta,top:progress.top,
+        state:{failed:progress.state.failed||!!pending.length,
+          failedLessons:progress.state.failedLessons.concat(pending),
+          failedStatus:progress.state.failedStatus},
+        found:progress.partial.slice(),
+        assignment:progress.assignment,
+        assignmentDone:progress.assignmentDone,partial:true};
+      /* The same read keeps going in the background and
+         completes the list when Drive answers. */
+      work.then(function(late){
+        if(gen!==M._connectGen)return;
+        applyGot(late,false);
+        if(M.homeVisible())M.renderLessons();else M.paintDriveHome();
+      },function(){});
+    }
+    if(deadlineTimer&&typeof clearTimeout==="function")clearTimeout(deadlineTimer);
+    if(gen!==M._connectGen)return; /* disconnected meanwhile */
+    if(!got.found.length&&!got.partial&&
+       (got.state.failed||progress.metaError)){
+      var fe=new Error("folder");
+      fe.status=got.state.failedStatus||
+        (progress.metaError&&progress.metaError.status);
+      if(got.state.failed||fe.status)throw fe}
+    applyGot(got,!!got.partial);
   }catch(e){
     if(gen!==M._connectGen)return;
     M.setAssignments([]);M.assignmentFolderId=null;
@@ -408,24 +483,23 @@ M.connect=async function connect(link,origin){
        so Retry never looks like a dead tap */
     var wait=(M.minConnectMs==null?650:M.minConnectMs)-(Date.now()-startedAt);
     if(wait>0)await new Promise(function(r){setTimeout(r,wait)});
-    if(gen!==M._connectGen)return;
-    try{localStorage.meerlyFolderInfo=JSON.stringify(
-      {name:M.driveFolderName,count:M.driveLessonCount,
-       state:M.driveState})}catch(e){}
-    M.connecting=false;
-    if(M.$("connectBtn"))M.$("connectBtn").textContent="Connect";
-    if(M.$("changeFolderBtn"))M.$("changeFolderBtn").disabled=false;
-    if(M.$("folderRetryBtn"))M.$("folderRetryBtn").disabled=!M.lastLink;
-    if(M.paintConnect)M.paintConnect();
-    if(M.refreshButtons)M.refreshButtons();
+    if(gen===M._connectGen){
+      try{localStorage.meerlyFolderInfo=JSON.stringify(
+        {name:M.driveFolderName,count:M.driveLessonCount,
+         state:M.driveState})}catch(e){}
+      M.connecting=false;M._connectPromise=null;
+      if(M.$("connectBtn"))M.$("connectBtn").textContent="Connect";
+      if(M.$("changeFolderBtn"))M.$("changeFolderBtn").disabled=false;
+      if(M.$("folderRetryBtn"))M.$("folderRetryBtn").disabled=!M.lastLink;
+      if(M.paintConnect)M.paintConnect();
+      if(M.refreshButtons)M.refreshButtons();
+    }
   }
   /* lessons replace the progress line; don't yank a screen
      the user moved to while Drive was loading */
   if(gen!==M._connectGen)return;
   if(M.homeVisible()||explicit)M.renderLessons();else M.paintDriveHome();
 }
-/* Entry to student home: paint what we have instantly, then
-   refetch the Drive folder fresh in the background. */
 M.refreshLessons=function refreshLessons(){
   var link=M.lastLink||"";
   try{link=link||localStorage.meerlyFolder||""}catch(e){}
