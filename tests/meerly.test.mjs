@@ -525,7 +525,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v48/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v49/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -635,7 +635,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v48/);
+  assert.match(sw, /meerly-v49/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -650,8 +650,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=48/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=48/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=49/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=49/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -1278,8 +1278,9 @@ test("home failure vs empty: short distinct lines, Hare Rama kept", async () => 
     assert.match(js, /driveMsg="Couldn't connect to Drive"/, rel);
     assert.match(js, /"This folder is empty"/, rel);
     assert.doesNotMatch(js, /driveMsg="[^"]*(In Drive, share|Anyone with)/, rel + " no paragraph on home");
-    assert.match(js, /collectLessons/, rel + " nested folder traversal");
-    assert.match(js, /state\.failed/, rel + " unreadable subfolder != empty");
+    assert.match(js, /lessonStub/, rel + " home stubs from root list");
+    assert.match(js, /loadLesson/, rel + " lazy load on open");
+    assert.doesNotMatch(js, /collectLessons/, rel + " no home folder traversal");
     assert.match(js, /wav\|mp3\|m4a/, rel + " media by extension fallback");
   }
   for (const rel of ["index.html", TEACHER_HTML]) {
@@ -1339,8 +1340,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=48/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v48/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=49/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v49/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1389,7 +1390,8 @@ test("folder states distinct: empty / no-lessons / unreadable / network, real na
       M.driveList = async () => []; });
     assert.equal(r.M.driveMsg, "This folder is empty", rel);
     assert.equal(r.M.driveState, "empty", rel);
-    assert.equal(r.els.folderNameText.textContent, "Lesson 2", rel + " real name");
+    assert.equal(r.els.folderNameText.textContent, "Drive folder",
+      rel + " no meta read at home (v49 root-only)");
     assert.equal(r.els.folderDetail.textContent, "This folder is empty", rel);
     assert.equal(r.M.driveConnected, true, rel + " read succeeded");
     // items but no lessons
@@ -1400,8 +1402,7 @@ test("folder states distinct: empty / no-lessons / unreadable / network, real na
     assert.equal(r.M.driveState, "no-lessons", rel);
     // unreadable / not shared
     r = await run(rel, (M) => {
-      M.driveMeta = async () => { const e = new Error("folder"); e.status = 403; throw e; };
-      M.driveList = async () => []; });
+      M.driveList = async () => { const e = new Error("folder"); e.status = 403; throw e; }; });
     assert.equal(r.M.driveMsg, "Can't read this folder", rel);
     assert.equal(r.M.driveState, "unreadable", rel);
     assert.equal(r.els.folderDetail.textContent, "Can't read this folder.", rel);
@@ -1437,8 +1438,12 @@ test("folder states distinct: empty / no-lessons / unreadable / network, real na
       M.driveList = async (id) => {
         if (id === "l1") { const e = new Error("folder"); e.status = 403; throw e; }
         return tree.ml; }; });
-    assert.equal(r.M.driveState, "unreadable", rel + " unreadable subfolder");
-    assert.equal(r.M.driveMsg, "Can't read this folder", rel);
+    assert.equal(r.M.driveState, "connected",
+      rel + " unreadable lesson folder is a home stub, fails on open");
+    assert.equal(r.M.lessons.map(l => l.name).join(","),
+      "Hare Rama,Lesson 1", rel + " stub listed without reading it");
+    await assert.rejects(r.M.loadLesson(r.M.lessons[1]),
+      rel + " open surfaces the unreadable folder");
   }
   // no hardcoded folder name anywhere
   for (const rel of ["index.html", TEACHER_HTML]) {
@@ -1518,27 +1523,37 @@ test("marker download failure is never 'no lessons' (Dec 20 intermittent)", asyn
     assert.equal(r.M.lessons.map(l => l.name).join(","),
       "Hare Rama,Gajendra,Sudhamayee", rel + " flaky retry recovers");
     assert.equal(r.M.driveMsg, "", rel + " flaky no message");
-    // persistent network failure: connect error + Retry, not empty
+    // v49: home never downloads markers, so marker failure
+    // cannot break home at all; it surfaces on lesson open.
     r = await run(rel, async () => { throw new TypeError("timeout"); });
-    assert.equal(r.M.driveState, "network", rel + " marker timeout state");
-    assert.equal(r.M.driveMsg, "Couldn't connect to Drive", rel);
-    assert.notEqual(r.M.driveMsg, "No lessons in this folder", rel);
-    // persistent 403: can't read, not empty
+    assert.equal(r.M.driveState, "connected", rel + " home unaffected");
+    assert.equal(r.M.lessons.map(l => l.name).join(","),
+      "Hare Rama,Gajendra,Sudhamayee", rel + " stubs listed");
+    await assert.rejects(
+      r.M.loadLesson(r.M.lessons.find(l => l.name === "Gajendra")),
+      rel + " marker timeout rejects on open, named Retry there");
+    // persistent 403 on open: rejects, home intact
     r = await run(rel, async () =>
       ({ ok: false, status: 403, text: async () => "" }));
-    assert.equal(r.M.driveState, "unreadable", rel + " marker 403 state");
-    assert.equal(r.M.driveMsg, "Can't read this folder", rel);
-    // one lesson loads, one marker fails: partial is honest
+    assert.equal(r.M.driveState, "connected", rel + " home intact on 403");
+    await assert.rejects(
+      r.M.loadLesson(r.M.lessons.find(l => l.name === "Sudhamayee")),
+      rel + " marker 403 rejects on open");
+    // one lesson loads, one marker fails: isolation on open
     r = await run(rel, async (id) => {
       if (id === "g1") throw new TypeError("timeout"); return ok(); });
-    assert.equal(r.M.lessons.map(l => l.name).join(","),
-      "Hare Rama,Sudhamayee", rel + " partial keeps loaded lesson");
-    assert.equal(r.M.driveMsg, "Couldn't load: Gajendra", rel + " failed lesson named");
-    assert.equal(r.M.driveState, "connected", rel + " partial connected");
-    // marker downloads but is malformed, no media: genuine no-lessons
+    const sud = await r.M.loadLesson(
+      r.M.lessons.find(l => l.name === "Sudhamayee"));
+    assert.equal(sud.type, "youtube", rel + " good lesson opens");
+    await assert.rejects(
+      r.M.loadLesson(r.M.lessons.find(l => l.name === "Gajendra")),
+      rel + " failed lesson isolated");
+    // marker downloads but is malformed, no media: empty lesson
     r = await run(rel, async () => ({ ok: true, text: async () => "bad" }));
-    assert.equal(r.M.driveState, "no-lessons", rel + " malformed genuine");
-    assert.equal(r.M.driveMsg, "No lessons in this folder", rel);
+    const empty = await r.M.loadLesson(
+      r.M.lessons.find(l => l.name === "Gajendra"));
+    assert.equal(empty.lines.length, 0,
+      rel + " malformed marker = plain empty lesson on open");
     // cached no-lessons state never paints as current truth
     r = await run(rel, ok, JSON.stringify(
       { name: "Meerly Lessons", count: 0, state: "no-lessons" }));
@@ -2151,8 +2166,12 @@ test("drive reading tolerant: messy folders, bad markers, one broken lesson", as
       if (id === "broken") { const e = new Error("folder"); e.status = 403; throw e; }
       return tree[id] || [];
     };
-    const state = { failed: false };
-    const found = await M.collectLessons(tree.root, 0, state);
+    const stubs = tree.root.filter(f => f && f.id &&
+      /folder/.test(f.mimeType || "")).map(f => M.lessonStub(f));
+    const settled = await Promise.all(stubs.map(async (l) => {
+      try { return await M.loadLesson(l); } catch (e) { return null; } }));
+    const found = settled.filter(l => l && l.lines.length);
+    const state = { failed: settled.some(l => !l) };
     const byName = Object.fromEntries(found.map((l) => [l.name, l]));
     assert.equal(JSON.stringify(Object.keys(byName).sort()),
       JSON.stringify(["Bad markers", "Full only", "Good"]), rel + ": valid lessons shown");
@@ -2233,12 +2252,15 @@ test("connect never hangs: real root shape + hanging marker -> Retry", async () 
     vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
     vm.runInNewContext(read(rel), sandbox);
     M.driveList = async (id) => tree[id] || [];
+    const stubs = tree.root.filter(f => /folder/.test(f.mimeType))
+      .map(f => M.lessonStub(f));
+    assert.equal(stubs.length, 5,
+      rel + ": five stubs from root list, assignment.txt not a lesson");
+    assert.ok(stubs.every(l => !l.loaded && !l.lines.length),
+      rel + ": nothing downloaded at home");
+    const found = [];
+    for (const stub of stubs) found.push(await M.loadLesson(stub));
     const state = { failed: false };
-    const painted = [];
-    const found = await M.collectLessons(tree.root, 0, state,
-      (fi, got) => painted.push([fi, got.map((l) => l.name)]));
-    assert.equal(painted.length, 5,
-      rel + ": each folder paints progressively as it finishes");
     assert.equal(JSON.stringify(found.map((l) => [l.name, l.lines.length])),
       JSON.stringify([["Dhyana Slokam", 2], ["Gajendra", 1],
         ["Kunti Stuti", 2], ["Prahlada", 20], ["Sudhamayee", 1]]),
@@ -2270,8 +2292,8 @@ test("connect never hangs: real root shape + hanging marker -> Retry", async () 
     const src = read(rel);
     assert.match(src, /connectDeadlineMs==null\?25000/,
       rel + ": overall connect deadline");
-    assert.match(src, /Promise\.all\(folders\.map/,
-      rel + ": folders read in parallel");
+    assert.doesNotMatch(src, /collectLessons|driveMeta/,
+      rel + ": home reads root only, no traversal/meta");
   }
   // Behavioural: a driveList that never resolves still ends
   // Connecting within the deadline, with Retry state.
@@ -2296,7 +2318,6 @@ test("connect never hangs: real root shape + hanging marker -> Retry", async () 
   vm.runInNewContext(read("js/shared/full-song.js"), sb);
   vm.runInNewContext(read("js/student/lessons-drive.js"), sb);
   M2.renderLessons = function () { this.paintDriveHome(); };
-  M2.driveMeta = async () => ({ name: "Meerly Lessons" });
   M2.driveList = () => new Promise(() => {}); // hangs forever
   await M2.connect(
     "https://drive.google.com/drive/folders/Abcdefghijklmnopqrstuv",
@@ -2333,7 +2354,7 @@ test("youtube end-to-end: save local orange, push marker, student reads it", asy
     sud: [{ id: "yt1", name: "lines.txt", mimeType: "text/plain" }],
   };
   M.driveList = async (id) => tree[id] || [];
-  const found = await M.collectLessons(tree.root, 0, { failed: false });
+  const found = [await M.loadLesson(M.lessonStub(tree.root[0]))];
   assert.equal(found.length, 1, "student sees the pushed youtube lesson");
   assert.equal(found[0].name, "Sudhamayee");
   assert.equal(found[0].type, "youtube");
@@ -2351,8 +2372,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=48$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=48/, "student css versioned");
+    assert.match(m[1], /\?v=49$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=49/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -2379,7 +2400,8 @@ test("student settings show full Drive link; both real lessons collect", async (
     sud: [{ id: "yt1", name: "lines.txt", mimeType: "text/plain" }],
   };
   M.driveList = async (id) => tree[id] || [];
-  const found = await M.collectLessons(tree.root, 0, { failed: false });
+  const found = [];
+  for (const f of tree.root) found.push(await M.loadLesson(M.lessonStub(f)));
   assert.equal(JSON.stringify(found.map((l) => l.name)),
     JSON.stringify(["Prahlada Stuti - Pg 20", "Sudhamayee"]),
     "both lessons show");
@@ -2860,7 +2882,7 @@ test("playback failures surface on every path, no silent skip", () => {
       f + " no extra cache download per line");
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
-  assert.match(read("sw.js"), /meerly-v48/);
+  assert.match(read("sw.js"), /meerly-v49/);
 });
 
 test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
@@ -2910,7 +2932,7 @@ test("line delete is immediate with Undo, no inline confirm", () => {
 });
 
 test("build stamp pinned visible every screen, student + teacher", () => {
-  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v48 /,
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v49 /,
     "stamp updated with SW/script version each PR");
   for (const f of ["index.html", TEACHER_HTML]) {
     const html = read(f);
@@ -2971,7 +2993,9 @@ test("youtube canonical lines.txt only; old marker names ignored", async () => {
     x: [{ id: "old", name: "000 - youtube.txt", mimeType: "text/plain" }],
   };
   M.driveList = async (id) => tree[id] || [];
-  const found = await M.collectLessons(tree.root, 0, { failed: false });
+  const loaded = [];
+  for (const f of tree.root) loaded.push(await M.loadLesson(M.lessonStub(f)));
+  const found = loaded.filter((l) => l.lines.length);
   assert.equal(JSON.stringify(found.map((l) => [l.name, l.type])),
     JSON.stringify([["Gajendra", "youtube"]]),
     "canonical lines.txt reads; old marker name ignored");
@@ -2980,7 +3004,7 @@ test("youtube canonical lines.txt only; old marker names ignored", async () => {
     "Push writes lines.txt");
   assert.doesNotMatch(read("js/teacher/sign-in-drive.js"),
     /markerCandidates|legacy/i, "teacher read canonical only");
-  assert.match(read("sw.js"), /meerly-v48/);
+  assert.match(read("sw.js"), /meerly-v49/);
 });
 
 test("view row on every teacher-link screen; standalone student clean", () => {
@@ -3689,12 +3713,10 @@ test("current lesson: card first on home, Practice preselects range", async () =
       [{ id: "a1", name: "assignment.txt" }]))].map((x) => ({ ...x })),
       [{ lessonName: "Gajendra", start: 2, end: 4 }],
       rel + ": connected-folder root, hand-edited");
-    assert.deepEqual([...(await M.readAssignment(
+    assert.equal(await M.readAssignment(
       [{ id: "root", name: "Meerly Lessons",
-         mimeType: "application/vnd.google-apps.folder" }]))]
-        .map((x) => ({ ...x })),
-      [{ lessonName: "Gajendra", start: 2, end: 4 }],
-      rel + ": Meerly Lessons root one level down");
+         mimeType: "application/vnd.google-apps.folder" }]), null,
+      rel + ": assignment read from lessons root listing only (v49)");
     // multi read: two entries, invalid one in between skipped later
     texts.a1 = "Gajendra\n1-4\nMissing\n1-2\nHare Rama\n1\n";
     M.setAssignments(await M.readAssignment(
@@ -3958,75 +3980,12 @@ test("current lesson: teacher panel, student read-only, no date wording", () => 
     assert.match(read(rel), /assignment\.txt/, rel + " documents it");
 });
 
-test("v47: Drive throttle retry, named isolation, bounded reads", async () => {
-  // Dec 21: "Some lessons couldn't load" on v46. Parallel burst
-  // throttled by Drive; immediate retry hit the same throttle.
-  const F = (id, name) => ({ id, name,
-    mimeType: "application/vnd.google-apps.folder" });
-  const T = (id, name) => ({ id, name, mimeType: "text/plain" });
-  for (const rel of ["js/student/lessons-drive.js",
-                     "js/teacher-practice/lessons-drive.js"]) {
-    const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [],
-      $: () => null, driveRetryDelays: [0, 0, 0] };
-    let kuntiAttempts = 0, active = 0, peak = 0;
-    const sandbox = { console, setTimeout, clearTimeout,
-      location: { hash: "", pathname: "/", search: "" },
-      history: { replaceState() {} },
-      navigator: { onLine: true }, localStorage: {},
-      document: { querySelector: () => null,
-        querySelectorAll: () => [], addEventListener() {} } };
-    sandbox.window = sandbox;
-    sandbox.MeerlyStudent = M; sandbox.MeerlyTeacherPractice = M;
-    sandbox.addEventListener = () => {};
-    vm.runInNewContext(read("js/shared/helpers.js"), sandbox);
-    sandbox.MeerlyFetchTimeout = async (url) => {
-        active++; peak = Math.max(peak, active);
-        await new Promise(r => setTimeout(r, 5)); active--;
-        const id = String(url).match(/files\/([^?]+)/)[1];
-        if (id === "k2" && ++kuntiAttempts < 3)
-          return { ok: false, status: 403,
-            text: async () => "rateLimitExceeded" };
-        if (id === "g1")
-          return { ok: false, status: 403,
-            text: async () => "insufficientPermissions" };
-        return { ok: true, text: async () =>
-          id === "k2" ? "Meerly full-song lesson\n0:00.0-0:10.0\n"
-            : "https://www.youtube.com/watch?v=abcdefghijk\n0:07-0:14\n" };
-      };
-    vm.runInNewContext(read("js/shared/youtube.js"), sandbox);
-    vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
-    vm.runInNewContext(read(rel), sandbox);
-    const tree = {
-      root: [F("kun", "Kunti Stuti"), F("gaj", "Gajendra"),
-             F("pra", "Prahlada")],
-      kun: [{ id: "k1", name: "000 - full.m4a", mimeType: "audio/mp4" },
-            T("k2", "lines.txt"), T("k3", "captions.txt")],
-      gaj: [T("g1", "lines.txt"), T("g2", "captions.txt")],
-      pra: [{ id: "p1", name: "001.wav", mimeType: "audio/wav" }],
-    };
-    M.driveList = async (id) => tree[id] || [];
-    const state = { failed: false, failedLessons: [] };
-    const found = await M.collectLessons(tree.root, 0, state);
-    assert.equal(JSON.stringify(found.map(l => l.name).sort()),
-      JSON.stringify(["Kunti Stuti", "Prahlada"]),
-      rel + ": quota-throttled Kunti recovers, others load");
-    assert.equal(kuntiAttempts, 3, rel + ": backoff retries happened");
-    assert.equal(JSON.stringify(state.failedLessons.map(x => x.name)),
-      JSON.stringify(["Gajendra"]),
-      rel + ": permission failure isolated and named");
-    assert.ok(peak <= 4, rel + ": bounded Drive concurrency, peak " + peak);
-    assert.doesNotMatch(read(rel), /meerlyLessonCache|cachedLessons/,
-      rel + ": no lesson metadata cache, Drive reads stay fresh");
-  }
-});
-
-test("v48: partial connect never collapses, throttled five lessons", async () => {
-  // Dec 21 v47: lessons appearing, then "Couldn't connect to
-  // Drive" replaced them; then no lessons at all. Causes: the
-  // 25s deadline threw away progressive partial success, one
-  // read's retry budget (4x10s+backoff) exceeded the deadline,
-  // and superseded connects kept queueing stale retries in the
-  // bounded gate ahead of the live connect.
+test("v49: home root-only (2 reads), lessons load lazily on open", async () => {
+  // Dec 21 v48: stamp v48, connecting still takes forever on
+  // Krithika's laptop — her browser/IP throttled, home waited
+  // for every marker/caption download with retries. Home now
+  // paints from the root list + assignment.txt only; captions/
+  // lines load when a lesson is opened.
   const FOLDER = "https://drive.google.com/drive/folders/Abcdefghijklmnopqrstuv";
   const F = (id, name) => ({ id, name,
     mimeType: "application/vnd.google-apps.folder" });
@@ -4047,7 +4006,7 @@ test("v48: partial connect never collapses, throttled five lessons", async () =>
     const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [],
       DEFAULT_LESSON: { name: "Hare Rama", lines: [{ bundled: true }] },
       $: (id) => els[id] || null, refreshButtons() {}, setBackLabel() {},
-      show() {}, stop() {}, minConnectMs: 0, assignmentGraceMs: 10,
+      show() {}, stop() {}, minConnectMs: 0,
       driveRetryDelays: [1, 1, 1],
       renderLessons() { this.paintDriveHome(); } };
     Object.assign(M, opts || {});
@@ -4094,73 +4053,112 @@ test("v48: partial connect never collapses, throttled five lessons", async () =>
     k1: "Meerly full-song lesson\n000 - full.m4a\n0:00.00-0:04.50\n0:04.50-0:10.80\n",
     p3: "Meerly full-song lesson\n000 - full.m4a\n0:03.62-0:09.38\n0:09.91-0:15.86\n",
   };
-  function driveFetchStub(throttle) {
-    const attempts = {};
-    return async (url) => {
+  function driveFetchStub(behavior) {
+    const attempts = {}, reads = [];
+    const fn = async (url) => {
       const u = String(url);
+      reads.push(u);
       const listM = u.match(/q='([^']+)'/);
       if (listM) {
         const parent = decodeURIComponent(listM[1]);
+        if (behavior && behavior.list) {
+          const r = behavior.list(parent);
+          if (r) return r;
+        }
         const files = parent === "Abcdefghijklmnopqrstuv" ? tree.root
           : tree[parent] || [];
         return { ok: true, status: 200,
           text: async () => JSON.stringify({ files }) };
       }
       const id = u.match(/files\/([^?]+)/)[1];
-      if (!u.includes("alt=media"))
-        return { ok: true, status: 200, text: async () =>
-          JSON.stringify({ name: "Meerly Lessons" }) };
       attempts[id] = (attempts[id] || 0) + 1;
-      if (throttle && throttle(id, attempts[id]))
-        return { ok: false, status: 403,
-          text: async () => "rateLimitExceeded" };
+      if (behavior && behavior.text) {
+        const r = behavior.text(id, attempts[id]);
+        if (r) return r;
+      }
       return { ok: true, status: 200,
         text: async () => bodies[id] || "" };
     };
+    fn.reads = reads; fn.attempts = attempts;
+    return fn;
   }
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
-    // throttled Drive: every text read 403s twice, then succeeds
-    let h = harness(rel, driveFetchStub((id, n) => n < 3));
+    // Every caption/marker read hangs forever: home still
+    // completes from root + assignment only (2 reads).
+    let stub = driveFetchStub({ text: (id) =>
+      id === "asg" ? null : new Promise(() => {}) });
+    let h = harness(rel, stub);
     await h.M.connect(FOLDER, "lessonsScreen");
+    await new Promise(r => setTimeout(r, 20)); // assignment lands
     assert.equal(h.M.lessons.map(l => l.name).join(","),
       "Hare Rama,Dhyana Slokam,Gajendra,Kunti Stuti,Prahlada,Sudhamayee",
-      rel + ": throttled five lessons all load msg=" + h.M.driveMsg + " state=" + h.M.driveState);
-    assert.equal(h.M.driveMsg, "", rel + ": no failure line");
-    assert.equal(h.M.assignments.length, 1, rel + ": Current lesson read");
-    assert.equal(h.M.lessons.find(l => l.name === "Prahlada")
-      .lines[0].caption, "Yasmat", rel + ": captions attached");
-    // deadline during slow folders: partial stays, rest named
-    const slow = driveFetchStub(null);
-    h = harness(rel, async (url) => {
-      const u = String(url);
-      if (/q='(kun|pra)'/.test(u))
-        await new Promise(r => setTimeout(r, 300));
-      return slow(url);
-    }, { connectDeadlineMs: 80 });
-    await h.M.connect(FOLDER, "appSettingsScreen");
-    assert.notEqual(h.M.driveMsg, "Couldn't connect to Drive",
-      rel + ": partial never collapses to whole failure");
-    assert.match(h.M.driveMsg, /Couldn't load: .*Kunti Stuti/,
-      rel + ": unfinished named");
-    assert.ok(h.M.lessons.some(l => l.name === "Dhyana Slokam"),
-      rel + ": loaded lessons stay");
-    assert.equal(h.M.driveConnected, true, rel + ": partial connected");
-    assert.equal(h.els.driveRetryBtn.disabled, false,
-      rel + ": Retry usable after partial");
-    // background completion fills the list in
-    await new Promise(r => setTimeout(r, 500));
-    assert.equal(h.M.lessons.length, 6,
-      rel + ": background read completes all five");
-    assert.equal(h.M.driveMsg, "", rel + ": failure line clears");
-    // zero progress: root never reads -> plain couldn't-connect
+      rel + ": five lesson names from root list alone");
+    assert.equal(stub.reads.length, 2,
+      rel + ": home = root list + assignment.txt, reads=" +
+      stub.reads.length);
+    assert.ok(h.M.lessons.slice(1).every(l =>
+      l.driveFolderId && !l.loaded && !l.lines.length),
+      rel + ": stubs, nothing downloaded at home");
+    assert.equal(h.M.driveMsg, "", rel + ": no Connecting hang, no error");
+    assert.equal(h.M.driveState, "connected", rel);
+    assert.equal(h.M.assignments.length, 1,
+      rel + ": Current lesson card data read");
+    const resolved = h.sandbox.MeerlyAssignment.resolveAll(
+      h.M.assignments, h.M.lessons);
+    assert.equal(resolved.length, 1, rel + ": card resolves on stub");
+    assert.deepEqual([resolved[0].start, resolved[0].end], [1, 2],
+      rel + ": assigned range as written until opened");
+    // Opening Prahlada loads captions both scripts, line wavs.
+    stub = driveFetchStub(null);
+    h = harness(rel, stub);
+    await h.M.connect(FOLDER, "lessonsScreen");
+    await new Promise(r => setTimeout(r, 20));
+    const pra = h.M.lessons.find(l => l.name === "Prahlada");
+    await h.M.loadLesson(pra);
+    assert.equal(pra.lines.length, 2, rel + ": Prahlada lines on open");
+    assert.equal(pra.lines[0].caption, "Yasmat",
+      rel + ": English captions on open");
+    assert.equal(pra.lines[0].captionDevanagari, "यस्मात्",
+      rel + ": Devanagari captions on open");
+    assert.equal(pra.lines[0].segment, false,
+      rel + ": line wav plays itself");
+    assert.match(pra.lines[0].src, /files\/p1\?alt=media/,
+      rel + ": 001.wav src");
+    // Throttled lesson open recovers via retry (v47 behaviour,
+    // now on open instead of home).
+    stub = driveFetchStub({ text: (id, n) =>
+      id === "k1" && n < 3
+        ? { ok: false, status: 403,
+            text: async () => "rateLimitExceeded" } : null });
+    h = harness(rel, stub);
+    await h.M.connect(FOLDER, "lessonsScreen");
+    const kun = h.M.lessons.find(l => l.name === "Kunti Stuti");
+    await h.M.loadLesson(kun);
+    assert.equal(kun.lines.length, 2, rel + ": throttled open recovers");
+    assert.equal(stub.attempts.k1, 3, rel + ": backoff retries on open");
+    assert.equal(kun.lines[0].segment, true,
+      rel + ": Kunti segments of full audio");
+    // Failing lesson open rejects (named Retry in lesson-lines),
+    // home and other lessons intact.
+    stub = driveFetchStub({ text: (id) =>
+      id === "g1" ? { ok: false, status: 403,
+        text: async () => "insufficientPermissions" } : null });
+    h = harness(rel, stub);
+    await h.M.connect(FOLDER, "lessonsScreen");
+    await assert.rejects(
+      h.M.loadLesson(h.M.lessons.find(l => l.name === "Gajendra")),
+      rel + ": failing open rejects");
+    assert.equal(h.M.lessons.length, 6, rel + ": home intact");
+    assert.equal(h.M.driveMsg, "", rel + ": no home failure line");
+    // Zero progress: root never reads -> plain couldn't-connect.
     h = harness(rel, () => new Promise(() => {}),
       { connectDeadlineMs: 60 });
     await h.M.connect(FOLDER, "lessonsScreen");
     assert.equal(h.M.driveMsg, "Couldn't connect to Drive",
       rel + ": zero progress is whole failure");
     assert.equal(h.M.connecting, false, rel + ": Connecting ends");
-    // second connect tap joins the running one, no duplicate read
+    // Second connect tap joins the running one, root read once.
     let lists = 0;
     const counting = driveFetchStub(null);
     h = harness(rel, async (url) => {
@@ -4174,18 +4172,26 @@ test("v48: partial connect never collapses, throttled five lessons", async () =>
     await p1;
     assert.equal(lists, 1, rel + ": root read once");
   }
-  // retry budget arithmetic: 4x5s + 0.5+1.2+2.5 < 25s deadline
+  // Lesson-open loading state + named Retry, both pages.
+  for (const rel of ["js/student/lesson-lines.js",
+                     "js/teacher-practice/lesson-lines.js"]) {
+    const src = read(rel);
+    assert.match(src, /Loading '\+\s*esc\(target\.name\)/,
+      rel + ": plain loading state on open");
+    assert.match(src, /Couldn\\'t load '\+/, rel + ": named failure");
+    assert.match(src, /lesson-retry/, rel + ": Retry on open failure");
+    assert.match(src, /loadLesson\(target\)/, rel + ": lazy load");
+  }
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     const src = read(rel);
-    assert.match(src, /delays=\[500,1200,2500\]/, rel + " backoff");
-    assert.match(src, /cache:"no-store"\},5000/, rel + " attempt timeout");
-    assert.ok(4 * 5000 + 500 + 1200 + 2500 < 25000,
-      rel + ": one read fits the deadline");
-    assert.match(src, /ce\.cancelled=true/,
-      rel + ": superseded connect cancels queued retries");
+    assert.doesNotMatch(src, /collectLessons|driveMeta/,
+      rel + ": no home traversal/meta read");
+    assert.doesNotMatch(src, /meerlyLessonCache|cachedLessons/,
+      rel + ": no lesson metadata cache, Drive reads stay fresh");
+    assert.match(src, /delays=\[500,1200,2500\]/, rel + " backoff kept");
   }
-  assert.match(read("sw.js"), /meerly-v48/, "SW cache bumped with stamp");
+  assert.match(read("sw.js"), /meerly-v49/, "SW cache bumped with stamp");
   assert.match(read("sw.js"), /js\/teacher\/assignment\.js/,
     "SW shell complete, no mixed-version teacher page");
 });

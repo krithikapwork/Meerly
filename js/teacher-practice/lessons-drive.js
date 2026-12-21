@@ -50,11 +50,6 @@ M.driveList=async function driveList(parent){
   var j=JSON.parse(await M.driveFetch(u));
   return (Array.isArray(j.files)?j.files:[]).filter(
     function(f){return f&&f.id&&f.name})};
-M.driveMeta=async function driveMeta(id){
-  return JSON.parse(await M.driveFetch(
-    "https://www.googleapis.com/drive/v3/files/"+id+
-    "?fields=id,name,mimeType&supportsAllDrives=true&key="+
-    M.CFG.DRIVE_API_KEY))};
 /* Marker/caption text: retry/backoff lives in driveFetch;
    a failed download must never read as an empty lesson. */
 M.markerText=function markerText(id,opts){
@@ -189,7 +184,7 @@ M.studentLessons=function studentLessons(lessons){
   return (lessons||[]).map(function(l){
     return Object.assign({},l,{lines:(l.lines||[]).filter(function(x){
       return x.bundled||x.id})});
-  }).filter(function(l){return l.lines.length})};
+  }).filter(function(l){return l.lines.length||l.driveFolderId})};
 /* Teacher test mode (teacher link only; hooks absent = off):
    while it is on, the student view also shows the lessons on
    this phone, as a student would practice them. The local copy
@@ -257,12 +252,6 @@ M.readAssignment=async function readAssignment(top){
   try{
     var A=window.MeerlyAssignment;if(!A)return null;
     var file=A.findFile(top);
-    if(!file){
-      var root=(Array.isArray(top)?top:[]).filter(function(f){
-        return f&&f.id&&/folder/.test(f.mimeType||"")&&
-          String(f.name||"").trim().toLowerCase()==="meerly lessons"})[0];
-      if(root)file=A.findFile(await M.driveList(root.id));
-    }
     if(!file)return null;
     return A.parseAll(await M.markerText(file.id));
   }catch(e){return null}};
@@ -291,45 +280,35 @@ M.currentLessonCard=function currentLessonCard(list){
   });
   list.appendChild(card);
 };
-/* Lessons may sit one level deeper than expected (connected
-   folder -> Meerly Lessons -> lesson -> lines), and media may
-   sit beside subfolders: collect both. A subfolder that
-   cannot be read is unreadable, not empty. */
-M.collectLessons=async function collectLessons(files,depth,state,onFolder,nameOverride){
-  var found=[],lesson={lines:[]};
-  try{lesson=await M.lessonFromFiles(nameOverride||"Lessons",files,state)}catch(e){state.failed=true;if(e&&e.status&&!state.failedStatus)state.failedStatus=e.status}
-  if(lesson.lines.length)found.push(lesson);
-  if(depth>=2)return found;
-  var folders=(Array.isArray(files)?files:[]).filter(function(f){return f&&f.id&&/folder/.test(f.mimeType||"")});
-  /* Folders in parallel (order preserved): one slow/broken
-     lesson folder must not block every other lesson. */
-  var perFolder=await Promise.all(folders.map(async function(folder,fi){
-    var subState={failed:false,failedLessons:[]};
+/* Home paints from the ROOT LIST ONLY (v49): each lesson
+   folder is a name stub, assignment.txt fills the Current
+   lesson card, and nothing else is read. Captions/lines/
+   markers load lazily when a lesson is opened — on a
+   throttled connection home no longer waits for 15+ tiny
+   downloads with retries. A loaded lesson is kept in memory
+   for the session; a fresh connect re-reads Drive (no lesson
+   caching on the phone, Drive stays source of truth). */
+M.lessonStub=function lessonStub(folder){
+  return{name:folder.name,driveFolderId:folder.id,
+    lazy:true,loaded:false,lines:[]}};
+M.loadLesson=function loadLesson(lesson){
+  if(!lesson||!lesson.driveFolderId||lesson.loaded)
+    return Promise.resolve(lesson);
+  if(lesson._loading)return lesson._loading;
+  var state={failed:false,failedLessons:[]};
+  lesson._loading=(async function(){
     try{
-      var sub=await M.driveList(folder.id),
-          got=await M.collectLessons(sub,depth+1,subState,null,folder.name);
-      got.forEach(function(l){
-        if(l.name==="Lessons")l.name=folder.name});
-      /* Progressive paint: each finished folder renders at
-         once instead of waiting for the slowest lesson. */
-      if(subState.failed){state.failed=true;
-        state.failedLessons=(state.failedLessons||[]).concat(
-          subState.failedLessons||[]);
-        if(subState.failedStatus&&!state.failedStatus)
-          state.failedStatus=subState.failedStatus}
-      if(onFolder&&depth===0)try{onFolder(fi,got)}catch(e){}
-      return got;
-    }catch(e){state.failed=true;
-      state.failedLessons=state.failedLessons||[];
-      state.failedLessons.push({name:folder.name,
-        status:(e&&e.status)||null});
-      if(e&&e.status&&!state.failedStatus)state.failedStatus=e.status;
-      if(onFolder&&depth===0)try{onFolder(fi,[],e)}catch(e2){}
-      return[]}
-  }));
-  perFolder.forEach(function(got){
-    got.forEach(function(l){found.push(l)})});
-  return found;
+      var files=await M.driveList(lesson.driveFolderId),
+          got=await M.lessonFromFiles(lesson.name,files,state);
+      if(state.failed){
+        var e=new Error("lesson");
+        e.status=state.failedStatus||null;throw e}
+      Object.assign(lesson,got,{driveFolderId:lesson.driveFolderId,
+        lazy:true,loaded:true});
+      return lesson;
+    }finally{lesson._loading=null}
+  })();
+  return lesson._loading;
 };
 M.driveConnected=false;M.driveMsg="";M.driveState="";
 M.driveFolderName="";M.driveLessonCount=null;
@@ -351,7 +330,7 @@ M.folderDetailText=function folderDetailText(){
   return""};
 M.paintFolderCard=function paintFolderCard(){
   var n=M.$("folderNameText"),d=M.$("folderDetail");
-  if(n)n.textContent=M.driveFolderName||"No folder connected";
+  if(n)n.textContent=M.driveFolderName||(M.driveConnected?"Drive folder":"No folder connected");
   if(d)d.textContent=M.folderDetailText();
   var pill=M.$("connectedPill");
   if(pill)pill.style.display=M.driveConnected?"":"none";};
@@ -410,69 +389,48 @@ M._connectOnce=async function _connectOnce(link,origin){
   if(M.homeVisible()){
     if(!M.lessons.length)M.lessons=[M.DEFAULT_LESSON];
     M.renderLessons();}
-  /* Progress is kept outside the work promise: whatever has
-     loaded when the deadline hits is a partial success that
-     stays on screen, never a whole-connect failure. */
-  var progress={meta:null,top:null,state:{failed:false,failedLessons:[]},
-    slots:[],done:{},partial:[],assignment:null,assignmentDone:false};
-  function applyGot(got,partial){
-    if(gen!==M._connectGen)return;
-    var top=got.top,state=got.state,found=got.found;
-    if(got.meta&&got.meta.name)M.driveFolderName=got.meta.name;
-    if(got.assignmentDone||got.assignment){
-      M.setAssignments(got.assignment);M.assignmentFolderId=M.folderId(link)}
-    try{localStorage.meerlyFolder=link}catch(e){}
-    M.driveConnected=true;M.driveLessonCount=found.length;
-    M.driveState=found.length||partial?"connected":
-      (top.length?"no-lessons":"empty");
-    M.lessons=M.studentLessons([M.DEFAULT_LESSON].concat(found));
-    var failedNames=[];(state.failedLessons||[]).forEach(
-      function(x){if(x&&x.name&&failedNames.indexOf(x.name)<0)
-        failedNames.push(x.name)});
-    M.failedLessons=failedNames;
-    M.driveMsg=found.length||partial?(state.failed?
-      (failedNames.length?"Couldn't load: "+
-        failedNames.join(", "):
-        "Some lessons couldn't load"):""):(top.length?
-      "No lessons in this folder":"This folder is empty");
-    M.offline=false;
-  }
+  /* Home = root list + assignment.txt only (v49). Lesson
+     folders become name stubs; captions/lines load when a
+     lesson is opened. The assignment read runs beside the
+     paint and fills the Current lesson card when it lands —
+     it never holds home hostage. */
   try{
     var fid=M.folderId(link);
     var work=(async function(){
-      /* Folder name is decoration: read it beside the list,
-         never ahead of it, and never let it fail the connect. */
-      var metaP=M.driveMeta(fid).then(function(m){
-            progress.meta=m;return m},
-          function(e){progress.metaError=e;return null}),
-          top=await M.driveList(fid);
-      progress.top=top;
-      var assignmentP=M.readAssignment(top);
-      assignmentP.then(function(a){
-        progress.assignment=a;progress.assignmentDone=true;
-        if(gen===M._connectGen){M.setAssignments(a);
-          M.assignmentFolderId=fid;
-          if(M.homeVisible())M.renderLessons()}});
-      var found=await M.collectLessons(top,0,progress.state,
-        function(fi,got){
-          progress.done[fi]=true;progress.slots[fi]=got;
-          progress.partial=[];
-          progress.slots.forEach(function(g){if(g)g.forEach(
-            function(l){progress.partial.push(l)})});
-          if(gen!==M._connectGen)return;
-          M.lessons=M.studentLessons(
-            [M.DEFAULT_LESSON].concat(progress.partial));
-          if(M.homeVisible())M.renderLessons();
-        });
-      /* Assignment must not hold finished lessons hostage:
-         give it a short grace, then paint without it; the
-         read above still updates the card when it lands. */
-      await Promise.race([assignmentP,
-        new Promise(function(r){setTimeout(r,
-          M.assignmentGraceMs==null?2000:M.assignmentGraceMs)})]);
-      return{meta:await metaP,top:top,state:progress.state,
-        found:found,assignment:progress.assignment,
-        assignmentDone:progress.assignmentDone};
+      var top=await M.driveList(fid),lessonsTop=top;
+      var folders=top.filter(function(f){
+        return f&&f.id&&/folder/.test(f.mimeType||"")});
+      /* Parent shape: connected folder -> Meerly Lessons ->
+         lessons. One extra list, only in that shape. */
+      var ml=folders.filter(function(f){
+        return String(f.name||"").trim().toLowerCase()==="meerly lessons"})[0];
+      if(ml&&folders.length===1&&
+         !(window.MeerlyAssignment&&window.MeerlyAssignment.findFile(top))){
+        lessonsTop=await M.driveList(ml.id);
+        folders=lessonsTop.filter(function(f){
+          return f&&f.id&&/folder/.test(f.mimeType||"")});
+        M.driveFolderName="Meerly Lessons";
+      }
+      var found=folders.map(M.lessonStub);
+      /* Lesson folder itself connected: its files are the
+         lesson, loaded lazily like any other stub. */
+      if(!found.length&&lessonsTop.some(function(f){
+          return M.isMedia(f)||/^(lines|captions(-devanagari)?)\.txt$/i.test(f.name||"")})){
+        found=[{name:M.driveFolderName||"Lesson",
+          driveFolderId:fid,lazy:true,loaded:false,lines:[]}];
+      }
+      /* Paint lesson names the moment the root list lands,
+         before the Connecting indicator's minimum hold ends. */
+      if(gen===M._connectGen&&found.length){
+        M.lessons=M.studentLessons(
+          [M.DEFAULT_LESSON].concat(found));
+        if(M.homeVisible())M.renderLessons();
+      }
+      M.readAssignment(lessonsTop).then(function(a){
+        if(gen!==M._connectGen)return;
+        M.setAssignments(a);M.assignmentFolderId=fid;
+        if(M.homeVisible())M.renderLessons()});
+      return{top:lessonsTop,found:found};
     })();
     var got,deadlineTimer=null;
     try{
@@ -480,44 +438,20 @@ M._connectOnce=async function _connectOnce(link,origin){
         new Promise(function(_,rej){deadlineTimer=setTimeout(function(){
           var e=new Error("timeout");e.connectTimeout=true;rej(e)},
           M.connectDeadlineMs==null?25000:M.connectDeadlineMs)})]);
-    }catch(e){
-      /* Deadline with the root already read = partial success:
-         loaded lessons + Current lesson stay, unfinished
-         folders are named with Retry. Only zero progress
-         (root never read) is "Couldn't connect to Drive". */
-      if(!(e&&e.connectTimeout&&progress.top))throw e;
-      var folders=progress.top.filter(function(f){
-        return f&&f.id&&/folder/.test(f.mimeType||"")});
-      var pending=[];
-      folders.forEach(function(f,fi){
-        if(!progress.done[fi]&&
-           !progress.state.failedLessons.some(
-             function(x){return x.name===f.name}))
-          pending.push({name:f.name,status:null})});
-      got={meta:progress.meta,top:progress.top,
-        state:{failed:progress.state.failed||!!pending.length,
-          failedLessons:progress.state.failedLessons.concat(pending),
-          failedStatus:progress.state.failedStatus},
-        found:progress.partial.slice(),
-        assignment:progress.assignment,
-        assignmentDone:progress.assignmentDone,partial:true};
-      /* The same read keeps going in the background and
-         completes the list when Drive answers. */
-      work.then(function(late){
-        if(gen!==M._connectGen)return;
-        applyGot(late,false);
-        if(M.homeVisible())M.renderLessons();else M.paintDriveHome();
-      },function(){});
+    }finally{
+      if(deadlineTimer&&typeof clearTimeout==="function")
+        clearTimeout(deadlineTimer);
     }
-    if(deadlineTimer&&typeof clearTimeout==="function")clearTimeout(deadlineTimer);
     if(gen!==M._connectGen)return; /* disconnected meanwhile */
-    if(!got.found.length&&!got.partial&&
-       (got.state.failed||progress.metaError)){
-      var fe=new Error("folder");
-      fe.status=got.state.failedStatus||
-        (progress.metaError&&progress.metaError.status);
-      if(got.state.failed||fe.status)throw fe}
-    applyGot(got,!!got.partial);
+    try{localStorage.meerlyFolder=link}catch(e){}
+    M.driveConnected=true;M.driveLessonCount=got.found.length;
+    M.driveState=got.found.length?"connected":
+      (got.top.length?"no-lessons":"empty");
+    M.lessons=M.studentLessons([M.DEFAULT_LESSON].concat(got.found));
+    M.failedLessons=[];
+    M.driveMsg=got.found.length?"":(got.top.length?
+      "No lessons in this folder":"This folder is empty");
+    M.offline=false;
   }catch(e){
     if(gen!==M._connectGen)return;
     M.setAssignments([]);M.assignmentFolderId=null;

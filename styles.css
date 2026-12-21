@@ -412,6 +412,8 @@ body{overflow-x:hidden}
 .connect-drive-btn{margin:22px auto 0;display:block;padding:13px 26px;border-radius:999px;border:1px solid var(--maroon,#6d1220);background:var(--maroon,#6d1220);color:#fff8ea;font:inherit;font-weight:600;cursor:pointer}
 .connect-drive-btn.hidden,.drive-msg.hidden{display:none}
 .drive-msg{margin:22px 4px 0;text-align:center;font-size:14px;color:#8a6d3b}
+.lesson-loading{margin:28px 4px 0;text-align:center;font-size:15px;color:#8a6d3b}
+.lesson-retry{display:block;margin:14px auto 0}
 .settings-note{margin:4px 0 14px;text-align:center;font-size:14px;color:#8a6d3b}
 .save-drive-btn{flex:none;padding:8px 12px;border-radius:999px;border:1px solid var(--maroon,#6d1220);background:transparent;color:var(--maroon,#6d1220);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .save-drive-btn:disabled{opacity:.45}
