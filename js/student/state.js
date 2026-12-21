@@ -1,5 +1,5 @@
 // Set to the HTTPS Worker origin to enable R2 lessons.
-window.MEERLY_R2_URL=window.MEERLY_R2_URL||"";
+window.MEERLY_R2_URL=window.MEERLY_R2_URL||"https://meerly-lessons.krithika-p-work.workers.dev";
 /* Student state + screen navigation. M = window.MeerlyStudent. */
 window.MeerlyStudent=window.MeerlyStudent||{};
 (function(M){
