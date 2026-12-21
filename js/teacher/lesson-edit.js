@@ -17,8 +17,10 @@ M.paintStorage=function paintStorage(){
   else if(M.localWarn){banner.className="state-banner warn";
     M.$("tStorageBannerText").textContent=M.localWarn;}
   else banner.className="state-banner warn hidden";
+  /* the 2GB cap blocks new audio (line wavs count too);
+     YouTube lessons store no audio and stay exempt */
   M.$("recordNextBtn").disabled=pct>=100&&!(M.current&&
-    (M.current.type==="youtube"||M.current.type==="full"));
+    M.current.type==="youtube");
 }
 M.lineBlob=async function lineBlob(line){
   if(line.src)return await (await fetch(line.src)).blob();
@@ -57,10 +59,16 @@ M.openTeacherLesson=async function openTeacherLesson(i){
     M.openFullEditor(M.current);return}
   /* Drive lines need their audio fetched with her sign-in before the
      practice page can play them; bundled/recorded lines already can */
+  var fetched={};
   for(var k=0;k<M.current.lines.length;k++){
     var line=M.current.lines[k];
     if(!line.src&&line.id){
-      try{line.src=URL.createObjectURL(await M.lineBlob(line))}catch(e){}
+      /* segment lines share the full audio: fetch it once */
+      if(!fetched[line.id]){
+        try{fetched[line.id]=
+          URL.createObjectURL(await M.lineBlob(line))}catch(e){}
+      }
+      if(fetched[line.id])line.src=fetched[line.id];
     }
   }
   M.$("teacherView").classList.add("hidden");
@@ -126,7 +134,8 @@ window.__teacherReorder=function(ordered){
     var found=null;
     lesson.lines.forEach(function(l){
       if(!found&&used.indexOf(l)<0&&
-         ((o.fsEnd!=null&&l.fsStart===o.fsStart&&l.fsEnd===o.fsEnd)||
+         ((o.id&&l.id===o.id&&o.ytEnd==null&&o.segment===false)||
+          (o.fsEnd!=null&&l.fsStart===o.fsStart&&l.fsEnd===o.fsEnd)||
           (o.ytEnd!=null&&l.ytStart===o.ytStart&&l.ytEnd===o.ytEnd)||
           (o.id&&l.id===o.id&&o.ytEnd==null)||(o.src&&l.src===o.src)))found=l;
     });
@@ -169,6 +178,7 @@ window.__teacherDeleteLine=async function(idx){
   M.deletingLine=true;
   var lesson=M.current,line=lesson.lines[idx];
   var pendingBefore=(lesson.pendingDeletes||[]).slice();
+  var trashBefore=(lesson.trashAfterPush||[]).slice();
   var flags=lesson.lines.map(function(x){
     return {ytDrive:x.ytDrive,fsDrive:x.fsDrive,unsynced:x.unsynced}});
   var lessonFlags={unsynced:lesson.unsynced};
@@ -180,6 +190,7 @@ window.__teacherDeleteLine=async function(idx){
         var f=flags[i<idx?i:i-1];if(!f)return;
         x.ytDrive=f.ytDrive;x.fsDrive=f.fsDrive;x.unsynced=f.unsynced});
       lesson.pendingDeletes=pendingBefore;
+      lesson.trashAfterPush=trashBefore;
       lesson.unsynced=lessonFlags.unsynced;
       if(M.dirtyLesson===lesson&&!lesson.unsynced)M.dirtyLesson=null;
       await M.saveLocal();
@@ -187,6 +198,12 @@ window.__teacherDeleteLine=async function(idx){
     });
   }
   if(M.current.type==="youtube"||M.current.type==="full"){
+    /* a deleted line wav goes to Drive Trash on Push, after
+       the new manifest/captions are written; Undo un-queues.
+       Caption pair deletes with the line, both scripts. */
+    if(M.current.type==="full"&&line.segment===false&&line.id&&
+       M.queueTrashAfterPush)
+      M.queueTrashAfterPush(M.current,line.id);
     M.current.lines.splice(idx,1);
     M.current.lines.forEach(function(l,i){l.num=i+1});
     M.current.lines.forEach(function(x){

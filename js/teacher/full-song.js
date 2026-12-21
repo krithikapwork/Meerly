@@ -1,13 +1,22 @@
 /* Teacher: full-song editor. Upload (Voice Memos via Files) or
-   record the whole song once, split it into lines at pauses or
-   every N seconds, drag cut handles, merge / split again, hear
-   each line, caption it, Save lesson. Drive keeps markers, not
-   clips: 000 - full.<ext> + 000 - lines.txt. */
+   record the whole song once — the original is never trimmed —
+   paste the captions, Split into N lines (caption count is the
+   target; strongest pauses; tight trim, no silence at line
+   ends), merge / split / delete to fix, hear each line, Save
+   lesson. Save cuts tight line wavs (001.wav…) from the
+   original, local-first; Push writes original + lines.txt +
+   captions.txt (+ Devanagari) + line wavs. No manual boundary
+   nudging UI. On-phone splitting is pause detection + caption
+   count; no aligner model is bundled in the app. */
 (function (M) {
   var FS = window.MeerlyFullSong;
   var lesson = null, blob = null, levels = [], peaks = [], dur = 0;
   var lines = [], saving = false, previewInt = null, raf = null, rec = null,
-      recChunks = [], recStream = null;
+      recChunks = [], recStream = null, decodedBuf = null;
+  /* captions beyond the line count, both scripts, and Drive
+     line wavs this edit replaces/deletes (trashed on Push,
+     after the new files are written; Undo un-queues) */
+  var extraCaps = [], extraDev = [], pendingTrash = [];
   (M.SCREENS=M.SCREENS||[]).push("tFullScreen");
 
   function msg(t) {
@@ -16,6 +25,16 @@
     e.classList.toggle("hidden", !t);
   }
   function audio() { return M.$("fsAudio"); }
+  function pasteCaps() {
+    return window.MeerlyCaptions.parse(
+      M.$("fsCaptionsPaste").value);
+  }
+  function syncPaste() {
+    var all = lines.map(function (l) { return l.caption || "" })
+      .concat(extraCaps);
+    M.$("fsCaptionsPaste").value =
+      window.MeerlyCaptions.serialize(all).replace(/\n$/, "");
+  }
   function paint() {
     var has = !!blob && dur > 0;
     M.$("fsSplitRow").classList.toggle("hidden", !has);
@@ -24,44 +43,24 @@
     M.$("fsSaveBtn").disabled = saving || !has || !lines.length;
     M.$("fsSaveBtn").textContent = saving ? "Saving…" : "Save lesson";
     M.$("fsRecordBtn").textContent = rec ? "■ Stop" : "● Record";
+    var n = pasteCaps().length;
+    M.$("fsSplitCaptionsBtn").disabled = saving || !has || !n;
+    M.$("fsSplitCaptionsBtn").textContent =
+      n ? "Split into " + n + " lines" : "Split into lines";
     paintWave();
   }
   function paintWave() {
     var w = M.$("fsWave");
     if (!w) return;
     var pos = dur && audio() ? audio().currentTime / dur * 100 : 0;
+    /* line boundaries are shown, never dragged: no manual
+       boundary nudging — merge/split/delete are the fixes */
     w.innerHTML = waveBars(peaks.length ? peaks : null) +
       '<span class="playhead" id="fsPlayhead" style="left:' + pos + '%"></span>' +
-      lines.slice(1).map(function (l, i) {
-        return '<span class="fs-cut" data-cut="' + i + '" style="left:' +
-          (dur ? l.fsStart / dur * 100 : 0) + '%" ' +
-          'aria-label="Drag to move cut ' + (i + 1) + '"></span>';
+      lines.slice(1).map(function (l) {
+        return '<span class="fs-cut-mark" style="left:' +
+          (dur ? l.fsStart / dur * 100 : 0) + '%"></span>';
       }).join("");
-    w.querySelectorAll(".fs-cut").forEach(function (h) {
-      h.addEventListener("pointerdown", function (e) {
-        e.preventDefault();
-        try { h.setPointerCapture(e.pointerId) } catch (err) {}
-        var move = function (ev) {
-          var r = w.getBoundingClientRect();
-          var t = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * dur;
-          var i = +h.dataset.cut;
-          var lo = lines[i].fsStart + 0.4, hi = lines[i + 1].fsEnd - 0.4;
-          t = Math.min(hi, Math.max(lo, t));
-          lines[i].fsEnd = t; lines[i].dur = t - lines[i].fsStart;
-          lines[i + 1].fsStart = t;
-          lines[i + 1].dur = lines[i + 1].fsEnd - t;
-          h.style.left = (t / dur * 100) + "%";
-          paintTimes();
-        };
-        var up = function () {
-          h.removeEventListener("pointermove", move);
-          h.removeEventListener("pointerup", up);
-          renderLines();
-        };
-        h.addEventListener("pointermove", move);
-        h.addEventListener("pointerup", up);
-      });
-    });
   }
   function paintTimes() {
     document.querySelectorAll("#fsLines .yt-times").forEach(function (el, i) {
@@ -87,23 +86,31 @@
         '<button type="button" data-act="delete">Delete</button></div>';
       d.querySelector(".yt-caption").addEventListener("input", function () {
         line.caption = this.value;
+        syncPaste(); paint();
       });
       d.querySelectorAll("[data-act]").forEach(function (b) {
         b.onclick = function () {
           if (b.dataset.act === "hear") hear(line);
           else if (b.dataset.act === "merge") {
-            lines = FS.mergeWithPrevious(lines, i); renderLines(); paint();
+            /* merged wav regenerates from the original on Save;
+               the absorbed line's old wav trashes on Push */
+            if (lines[i].driveId) pendingTrash.push(lines[i].driveId);
+            lines = FS.mergeWithPrevious(lines, i);
+            syncPaste(); renderLines(); paint();
           } else if (b.dataset.act === "split") {
             var at = audio().currentTime;
             lines = FS.splitLine(lines, i,
               at > line.fsStart && at < line.fsEnd ? at : null);
-            renderLines(); paint();
+            syncPaste(); renderLines(); paint();
           } else if (b.dataset.act === "delete") {
             var gone = lines.splice(i, 1)[0];
-            renderLines(); paint();
+            if (gone.driveId) pendingTrash.push(gone.driveId);
+            syncPaste(); renderLines(); paint();
             M.showUndo("Deleted Line " + (i + 1), function () {
               lines.splice(Math.min(i, lines.length), 0, gone);
-              renderLines(); paint();
+              pendingTrash = pendingTrash.filter(function (id) {
+                return id !== gone.driveId });
+              syncPaste(); renderLines(); paint();
             });
           }
         };
@@ -167,6 +174,7 @@
     try {
       if (!M.actx) M.actx = new (window.AudioContext || window.webkitAudioContext)();
       var buf = await M.actx.decodeAudioData(await b.arrayBuffer());
+      decodedBuf = buf;
       dur = buf.duration; lesson.fullDur = dur;
       var d = buf.getChannelData(0), win = Math.floor(buf.sampleRate / 10);
       levels = [];
@@ -197,26 +205,83 @@
     }
     paint();
   }
+  function keepCaptions(newLines) {
+    /* captions pasted before the audio arrived live only in
+       the paste box until lines exist — never overwrite them */
+    var pasted = pasteCaps();
+    var keep = lines.length ?
+      lines.map(function (l) { return l.caption || "" })
+        .concat(extraCaps) :
+      (pasted.length ? pasted : extraCaps),
+        keepDev = lines.map(function (l) {
+          return l.captionDevanagari || "" }).concat(extraDev);
+    lines = newLines;
+    lines.forEach(function (l, i) {
+      l.caption = keep[i] || "";
+      l.captionDevanagari = keepDev[i] || "";
+    });
+    extraCaps = keep.slice(lines.length);
+    extraDev = keepDev.slice(lines.length);
+    syncPaste();
+  }
   function applyPauses() {
     var minPause = +M.$("fsPauseSel").value || 2;
-    var keep = lines.map(function (l) { return l.caption });
-    lines = FS.splitPauses(levels, 0.1, dur, minPause);
-    lines.forEach(function (l, i) { l.caption = keep[i] || "" });
+    keepCaptions(FS.splitPauses(levels, 0.1, dur, minPause));
   }
   function applyEvery() {
     var every = +M.$("fsEverySel").value || 45;
-    var keep = lines.map(function (l) { return l.caption });
-    lines = FS.splitEvery(dur, every);
-    lines.forEach(function (l, i) { l.caption = keep[i] || "" });
+    keepCaptions(FS.splitEvery(dur, every));
+  }
+  /* The minimal flow: paste captions, Split into N lines.
+     Caption count is the target, strongest pauses win, lines
+     are tight-trimmed; a mismatch is said plainly with the
+     counts and the lines found stay for merge/split/delete. */
+  function splitIntoCaptions() {
+    var caps = pasteCaps();
+    if (!caps.length || !dur) { paint(); return }
+    var keepDev = lines.map(function (l) {
+          return l.captionDevanagari || "" }).concat(extraDev);
+    var oldIds = lines.map(function (l) { return l.driveId })
+      .filter(Boolean);
+    var r = FS.splitByCaptions(levels, 0.1, dur, caps.length);
+    if (!r.lines.length) {
+      msg("Couldn't find lines in this audio.");
+      return;
+    }
+    /* re-split is fresh from the main audio: every old line
+       wav is replaced, trashed on Push after the new write */
+    oldIds.forEach(function (id) { pendingTrash.push(id) });
+    lines = r.lines;
+    lines.forEach(function (l, i) {
+      l.caption = caps[i] || "";
+      l.captionDevanagari = keepDev[i] || "";
+    });
+    extraCaps = caps.slice(lines.length);
+    extraDev = keepDev.slice(lines.length);
+    syncPaste();
+    msg(r.ok ? "" :
+      "Found " + r.found + " lines, " + r.target +
+      " captions. Split or merge lines to fix.");
+    renderLines(); paint();
   }
   M.openFullEditor = async function (l) {
     lesson = l; M.current = l;
     lines = (l.lines || []).map(function (x) {
       return { fsStart: x.fsStart, fsEnd: x.fsEnd,
-               caption: x.caption || "", dur: x.fsEnd - x.fsStart };
+               caption: x.caption || "",
+               captionDevanagari: x.captionDevanagari || "",
+               dur: (x.fsEnd || 0) - (x.fsStart || 0),
+               /* a line wav of its own, vs a legacy segment */
+               driveId: x.segment === false ? (x.id || null) : null,
+               origName: x.name || "", origSize: x.size || 0,
+               origSrc: x.src || null, origBlob: x.blob || null,
+               origStart: x.fsStart, origEnd: x.fsEnd };
     });
+    extraCaps = (l.extraCaptions || []).slice();
+    extraDev = (l.extraCaptionsDevanagari || []).slice();
+    pendingTrash = [];
     blob = l.fullBlob || null; dur = l.fullDur || 0;
-    levels = []; peaks = [];
+    levels = []; peaks = []; decodedBuf = null;
     if (window.__studentStop) window.__studentStop();
     M.$("studentView").classList.add("hidden");
     M.$("teacherView").classList.remove("hidden");
@@ -224,7 +289,10 @@
     M.$("fsLessonTitle").textContent = l.name;
     M.$("fsSpeed").value = 1; paintSpeed();
     msg("");
+    syncPaste();
     renderLines(); paint();
+    if (!blob && !l.fullId && lines.length)
+      msg("Full recording isn't here. Captions can still be edited.");
     if (blob) { var keep = lines; await setSource(blob, l.fullName);
       if (keep.length) { lines = keep; renderLines(); } }
     else if (l.fullId && M.token) {
@@ -260,6 +328,8 @@
     var f = this.files && this.files[0];
     this.value = "";
     if (!f) return;
+    lines.forEach(function (l) {
+      if (l.driveId) pendingTrash.push(l.driveId) });
     lines = [];
     setSource(f, f.name);
   });
@@ -277,6 +347,8 @@
       rec = null;
       if (recStream) { recStream.getTracks().forEach(function (t) { t.stop() });
         recStream = null; }
+      lines.forEach(function (l) {
+        if (l.driveId) pendingTrash.push(l.driveId) });
       lines = [];
       setSource(b, "000 - full" + (/wav/.test(type) ? ".wav" : ".m4a"));
       paint();
@@ -284,6 +356,10 @@
     rec.start(200);
     paint();
   };
+  M.$("fsSplitCaptionsBtn").onclick = function () {
+    splitIntoCaptions();
+  };
+  M.$("fsCaptionsPaste").addEventListener("input", paint);
   M.$("fsPauseSel").addEventListener("change", function () {
     if (dur) { applyPauses(); renderLines(); }
   });
@@ -309,9 +385,13 @@
     M.stopFullEditor();
     if (lesson && !lesson.bundled) M.deleteLesson(lesson);
   };
-  /* Drive: 000 - full.<ext> original + 000 - lines.txt markers.
-     Original uploaded once (again only if replaced); markers
-     created or updated in place. Students read the same files. */
+  /* Drive: original (000 - full.<ext>, untouched) + lines.txt
+     (times only) + captions.txt (words only) + Devanagari when
+     present + tight line wavs (001.wav…). A legacy
+     000 - lines.txt is trashed only after the new files are
+     written. A legacy segment lesson pushed before the editor
+     has cut wavs migrates its manifest/captions and keeps
+     playing as segments until Save cuts the wavs. */
   M.saveFullToDrive = async function (l) {
     if (!M.token) return false;
     await M.ensureLessonFolder(l);
@@ -319,52 +399,100 @@
       var name = "000 - full" + (l.fullExt || ".m4a");
       var up = await M.uploadFile(l, l.fullBlob, name,
         l.fullMime || "audio/mp4");
-      if (l.fullId && l.fullId !== up.id) {
-        try { await M.trashDriveFile(l.fullId) }
-        catch (e) {}
-      }
+      if (l.fullId && l.fullId !== up.id)
+        M.queueTrashAfterPush(l, l.fullId);
       l.fullId = up.id; l.fullName = name;
       if (up.size) l.fullSize = +up.size;
       l.fullDirty = false;
     }
-    var text = FS.serialize(l);
-    if (l.linesFileId) {
-      var r = await fetch("https://www.googleapis.com/upload/drive/v3/files/" +
-        l.linesFileId + "?uploadType=media",
-        { method: "PATCH",
-          headers: { Authorization: "Bearer " + M.token,
-                     "Content-Type": "text/plain" },
-          body: text });
-      if (!r.ok) throw new Error("upload");
-    } else {
-      var form = new FormData();
-      form.append("metadata", new Blob([JSON.stringify(
-        { name: "000 - lines.txt", mimeType: "text/plain",
-          parents: [l.id] })], { type: "application/json" }));
-      form.append("file", new Blob([text], { type: "text/plain" }));
-      var r2 = await fetch(
-        "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
-        { method: "POST", headers: { Authorization: "Bearer " + M.token },
-          body: form });
-      if (!r2.ok) throw new Error("upload");
-      l.linesFileId = (await r2.json()).id;
+    for (var i = 0; i < l.lines.length; i++) {
+      var x = l.lines[i];
+      x.num = i + 1;
+      if (x.segment !== false) continue;
+      if (x.blob && (x.unsyncedAudio || !x.id)) {
+        var wavName = FS.lineWavName(i);
+        var wup = await M.uploadFile(l, x.blob, wavName,
+          "audio/wav");
+        if (x.id && x.id !== wup.id)
+          M.queueTrashAfterPush(l, x.id);
+        x.id = wup.id; x.name = wavName;
+        if (wup.size) x.size = +wup.size;
+        x.unsyncedAudio = false;
+      }
+      x.fsDrive = true;
     }
-    l.lines.forEach(function (x) { x.id = l.fullId; x.fsDrive = true });
+    l.linesFileId = await M.writeTextFile(l, l.linesFileId,
+      "lines.txt", FS.serialize(l));
+    await M.writeCaptionsFile(l);
+    await M.writeCaptionsDevanagariFile(l);
+    l.captionsDirty = false;
+    /* reorder: line wavs take their new plain numbers */
+    for (var j = 0; j < l.lines.length; j++) {
+      var y = l.lines[j];
+      if (y.segment !== false || !y.id) continue;
+      var want = FS.lineWavName(j);
+      if (y.name === want) continue;
+      await M.api("files/" + y.id, { method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: want }) });
+      y.name = want;
+    }
+    if (l.legacyLinesFileId) {
+      M.queueTrashAfterPush(l, l.legacyLinesFileId);
+      l.legacyLinesFileId = null;
+    }
+    l.lines.forEach(function (x) { x.fsDrive = true });
     return true;
   };
   M.$("fsSaveBtn").onclick = async function () {
     if (!lesson || saving || !blob || !lines.length) return;
+    if (M.usedBytes && M.capBytes &&
+        M.usedBytes() >= M.capBytes()) {
+      msg("Storage full — recording paused");
+      return;
+    }
     saving = true; paint(); msg("");
     try {
       lesson.type = "full";
+      /* tight-trim every line to its voice, then cut its wav
+         from the decoded original; unchanged lines keep their
+         Drive wav. The original itself is never altered. */
       lesson.lines = lines.map(function (l, i) {
-        return { num: i + 1, caption: l.caption || "",
-          fsStart: l.fsStart, fsEnd: l.fsEnd, dur: l.fsEnd - l.fsStart,
-          size: 0, mimeType: lesson.fullMime || "audio/mp4",
-          id: lesson.fullId || null, src: lesson.fullSrc || null,
-          fsDrive: false, unsynced: true };
+        var t = levels.length ?
+          FS.tightTrim(levels, 0.1, l.fsStart, l.fsEnd) :
+          { fsStart: l.fsStart, fsEnd: l.fsEnd,
+            dur: l.fsEnd - l.fsStart };
+        var unchanged = l.driveId &&
+          Math.abs(t.fsStart - (l.origStart || 0)) < 0.005 &&
+          Math.abs(t.fsEnd - (l.origEnd || 0)) < 0.005;
+        var base = { num: i + 1, caption: l.caption || "",
+          captionDevanagari: l.captionDevanagari || "",
+          fsStart: t.fsStart, fsEnd: t.fsEnd, dur: t.dur,
+          segment: false, mimeType: "audio/wav" };
+        if (unchanged) {
+          return Object.assign(base, { id: l.driveId,
+            name: l.origName || FS.lineWavName(i),
+            size: l.origSize || 0, src: l.origSrc,
+            blob: l.origBlob, fsDrive: true,
+            unsyncedAudio: false, unsynced: true });
+        }
+        if (!decodedBuf) throw new Error("audio not decoded");
+        var wav = M.encodeWavSegment(decodedBuf,
+          t.fsStart, t.fsEnd);
+        return Object.assign(base, { id: l.driveId || null,
+          name: FS.lineWavName(i), size: wav.size,
+          src: URL.createObjectURL(wav), blob: wav,
+          fsDrive: false, unsyncedAudio: true,
+          unsynced: true });
       });
-      /* local only, even signed in; Push to Drive syncs original+markers */
+      lesson.extraCaptions = extraCaps.slice();
+      lesson.extraCaptionsDevanagari = extraDev.slice();
+      pendingTrash.forEach(function (id) {
+        M.queueTrashAfterPush(lesson, id) });
+      pendingTrash = [];
+      lesson.captionsDirty = true;
+      /* local only, even signed in; Push to Drive syncs
+         original + lines.txt + captions + line wavs */
       if (M.markUnsynced) M.markUnsynced(lesson);
       await M.saveLocal();
       saving = false; paint();

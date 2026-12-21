@@ -488,7 +488,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v44/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v45/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -598,7 +598,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v44/);
+  assert.match(sw, /meerly-v45/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -613,8 +613,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=44/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=33/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=45/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=45/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -734,11 +734,18 @@ test("YouTube lessons: markers only, one type per lesson", () => {
     { ytStart: 64, ytEnd: 80.4, caption: "" },
   ]};
   const text = YT.serialize(lesson);
-  assert.match(text, /^Meerly YouTube lesson\nhttps:\/\/www\.youtube\.com\/watch\?v=dQw4w9WgXcQ\n0:00-0:42 hare rama\n1:04-1:20\n$/);
+  assert.match(text, /^Meerly YouTube lesson\nhttps:\/\/www\.youtube\.com\/watch\?v=dQw4w9WgXcQ\n0:00\.00-0:42\.00\n1:04\.00-1:20\.40\n$/,
+    "lines.txt is link + hundredths times only, no caption words");
   const parsed = YT.parseMarkers(text);
   assert.equal(parsed.youtubeId, "dQw4w9WgXcQ");
   assert.equal(JSON.stringify(parsed.lines.map((l) => [l.ytStart, l.ytEnd, l.caption])),
-    JSON.stringify([[0, 42, "hare rama"], [64, 80, ""]]));
+    JSON.stringify([[0, 42, ""], [64, 80.4, ""]]));
+  // legacy marker: whole seconds + embedded captions still read
+  const legacy = YT.parseMarkers(
+    "Meerly YouTube lesson\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ\n0:00-0:42 hare rama\n1:04-1:20\n");
+  assert.equal(JSON.stringify(legacy.lines.map((l) => [l.ytStart, l.ytEnd, l.caption])),
+    JSON.stringify([[0, 42, "hare rama"], [64, 80, ""]]),
+    "legacy embedded captions are a fallback");
   assert.equal(YT.parseMarkers("hello\n"), null);
   assert.equal(YT.snapRate(0.3), 0.25);
   assert.equal(YT.snapRate(1.9), 2);
@@ -762,9 +769,10 @@ test("YouTube lessons: markers only, one type per lesson", () => {
   assert.match(editor, /YT\.insertCut\(lesson\.lines, nowT\(\), duration\(\), skipIntro\(\)\)/);
   assert.match(editor, /setPhase\(l\.lines && l\.lines\.length \? "review" : "setup"\)/,
     "existing lesson opens in Review, lines preserved");
-  assert.match(editor, /markerName\(l\.name\)/, "Drive marker named after lesson");
-  assert.match(editor, /local only, even signed in/);
-  assert.match(editor, /markerName\(l\.name\)/, "Drive marker named after lesson");
+  assert.match(editor, /"lines\.txt", YT\.serialize\(l\)/,
+    "Push writes lines.txt");
+  assert.match(editor, /queueTrashAfterPush\(l, l\.ytFileId\)/,
+    "legacy marker trashed after the new write");
   assert.match(editor, /local only, even signed in/);
   // local persistence of type/markers across reload
   const local = read("js/teacher/local-store.js");
@@ -805,8 +813,9 @@ test("YouTube practice playback + student view guard", () => {
                      "js/teacher-practice/lessons-drive.js"]) {
     const t = read(rel);
     assert.match(t, /markerCandidates\(files,name\)/, rel + " lesson-named marker, legacy fallback");
-    assert.match(t, /type:"youtube",youtubeId:parsed\.youtubeId/, rel);
-    assert.match(t, /Object\.assign\(\{\},l,\{num:i\+1,id:yt\.id\}\)/, rel);
+    assert.match(t, /type:"youtube",/, rel);
+    assert.match(t, /youtubeId:parsed\.youtubeId/, rel);
+    assert.match(t, /id:yt\.id/, rel + " legacy lines carry Drive id");
   }
   const sandbox = { window: { MeerlyStudent: { CFG: {} } }, console };
   vm.runInNewContext(read("js/student/lessons-drive.js"), sandbox);
@@ -1292,8 +1301,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=33/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v44/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=45/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v45/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1630,24 +1639,33 @@ test("teacher sign-in cache behaviour: valid / expired / 401 / sign-out", async 
   assert.equal(M.shown, null, "student view not yanked");
 });
 
-test("full-song markers: serialize/parse round-trip, tenths kept", () => {
+test("full-song lines.txt: hundredths times only, legacy tenths read", () => {
   const sandbox = { window: {} };
   vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
   const FS = sandbox.window.MeerlyFullSong;
-  const text = FS.serialize({ lines: [
-    { fsStart: 0, fsEnd: 42.5, caption: "hare rama" },
+  const text = FS.serialize({ fullName: "000 - full.m4a", lines: [
+    { fsStart: 3.24, fsEnd: 42.5, caption: "hare rama" },
     { fsStart: 44, fsEnd: 80.2, caption: "" }] });
-  assert.match(text, /^Meerly full-song lesson\n0:00\.0-0:42\.5 hare rama\n0:44\.0-1:20\.2\n$/);
+  assert.match(text, /^Meerly full-song lesson\n000 - full\.m4a\n0:03\.24-0:42\.50\n0:44\.00-1:20\.20\n$/,
+    "header, source name, hundredths times only — no caption words");
   const parsed = FS.parseMarkers(text);
   assert.equal(JSON.stringify(parsed.map(l => [l.fsStart, l.fsEnd, l.caption])),
+    JSON.stringify([[3.24, 42.5, ""], [44, 80.2, ""]]));
+  assert.equal(FS.parseManifest(text).source, "000 - full.m4a");
+  // legacy 000 - lines.txt: tenths + embedded captions still read
+  const legacy = FS.parseMarkers(
+    "Meerly full-song lesson\n0:00.0-0:42.5 hare rama\n0:44.0-1:20.2\n");
+  assert.equal(JSON.stringify(legacy.map(l => [l.fsStart, l.fsEnd, l.caption])),
     JSON.stringify([[0, 42.5, "hare rama"], [44, 80.2, ""]]));
   assert.equal(FS.parseMarkers("hello\n"), null);
   assert.ok(FS.isFullFile({ name: "000 - full.m4a" }));
-  assert.ok(FS.isLinesFile({ name: "000 - lines.txt" }));
+  assert.ok(FS.isLinesFile({ name: "lines.txt" }));
+  assert.ok(FS.isLegacyLinesFile({ name: "000 - lines.txt" }));
+  assert.ok(!FS.isLinesFile({ name: "000 - lines.txt" }));
   assert.ok(!FS.isFullFile({ name: "001.wav" }));
 });
 
-test("full-song split: pauses, every N, merge, split again, cut drag bounds", () => {
+test("full-song split: pauses, every N, merge, split again, tight ends", () => {
   const sandbox = { window: {} };
   vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
   const FS = sandbox.window.MeerlyFullSong;
@@ -1661,7 +1679,8 @@ test("full-song split: pauses, every N, merge, split again, cut drag bounds", ()
   push(0.5, 10); push(0.001, 3); push(0.5, 10); push(0.001, 0.5); push(0.5, 10);
   lines = FS.splitPauses(levels, 0.1, 33.5, 2);
   assert.equal(lines.length, 2, "only the >=2s pause cuts");
-  assert.ok(Math.abs(lines[0].fsEnd - 11.5) < 0.2, "cut mid-pause");
+  assert.ok(lines[0].fsEnd < 10.3 && lines[1].fsStart > 12.7,
+    "tight trim: pause is a gap between lines, no silence at ends");
   assert.equal(FS.splitPauses(levels, 0.1, 33.5, 4).length, 1,
     "adjustable: 4s minimum finds no cut");
   // merge + split again
@@ -1727,11 +1746,18 @@ test("full-song teacher: type, editor controls, save anytime, local persist", ()
   const editor = read("js/teacher/full-song.js");
   assert.match(editor, /splitPauses\(levels, 0\.1, dur, minPause\)/);
   assert.match(editor, /splitEvery\(dur, every\)/);
-  assert.match(editor, /fs-cut/, "drag cut handles");
+  assert.match(editor, /splitByCaptions\(levels, 0\.1, dur, caps\.length\)/,
+    "caption count is the split target");
+  assert.match(editor, /fs-cut-mark/, "boundaries shown");
+  assert.doesNotMatch(editor, /fs-cut"|setPointerCapture/,
+    "no drag cut handles / manual nudging");
   assert.match(editor, /mergeWithPrevious/);
   assert.match(editor, /▶ Hear line/);
   assert.match(editor, /"000 - full" \+ \(l\.fullExt/);
-  assert.match(editor, /"000 - lines\.txt"/);
+  assert.match(editor, /"lines\.txt", FS\.serialize\(l\)/,
+    "Push writes lines.txt");
+  assert.match(editor, /queueTrashAfterPush\(l, l\.legacyLinesFileId\)/,
+    "legacy manifest trashed after the new write");
   // visible moving playhead + current-line highlight in editor
   assert.match(read("css/teacher.css"), /\.fs-wave \.playhead\{opacity:1/,
     "editor playhead must not inherit opacity:0");
@@ -1807,6 +1833,8 @@ test("local-first: Save never writes Drive; Push syncs pending changes", async (
               MeerlyCaptionText: (l) => l.caption || "",
               MeerlyCaptions: {
                 serialize: (c) => c.join("\n") + "\n",
+                hasDevanagari: () => false,
+                ofLessonDevanagari: () => [],
                 ofLesson: (l) => l.lines.map((x) => x.caption || "")
                   .concat(l.extraCaptions || []) } },
     URL, Blob, FormData,
@@ -1876,6 +1904,8 @@ test("rename lesson: local-first, orange until Push renames Drive folder", async
               MeerlyCaptionText: (l) => l.caption || "",
               MeerlyCaptions: {
                 serialize: (c) => c.join("\n") + "\n",
+                hasDevanagari: () => false,
+                ofLessonDevanagari: () => [],
                 ofLesson: (l) => l.lines.map((x) => x.caption || "")
                   .concat(l.extraCaptions || []) } },
     URL, Blob, FormData,
@@ -1901,7 +1931,8 @@ test("rename lesson: local-first, orange until Push renames Drive folder", async
 
   const bundled = { name: "Hare Rama", bundled: true, lines: [] };
   const lesson = { name: "Lesson 1", driveName: "Lesson 1", id: "folder-1",
-    type: "youtube", youtubeId: "abc", ytFileId: "yt-1",
+    type: "youtube", youtubeId: "abc", linesFileId: "lines-1",
+    captionsFileId: "caps-1",
     lines: [{ caption: "a", ytDrive: true }] };
   const other = { name: "Lesson 2", lines: [] };
   M.tLessons = [bundled, lesson, other];
@@ -2100,7 +2131,8 @@ test("drive reading tolerant: messy folders, bad markers, one broken lesson", as
   vm.runInNewContext(read("js/shared/youtube.js"), s2);
   const yt = s2.window.MeerlyYouTube.parseMarkers(
     "https://www.youtube.com/watch?v=abcdefghijk\n1:00-2:00 two\njunk\n0:00-1:00 one\n2:00-2:00 zero\n");
-  assert.equal(JSON.stringify(yt.lines.map((l) => l.caption)), JSON.stringify(["one", "two"]));
+  assert.equal(JSON.stringify(yt.lines.map((l) => l.caption)), JSON.stringify(["two", "one"]),
+    "file order is lesson order (reorder round-trips), never re-sorted");
   // teacher load: missing mimeType + one unreadable folder break nothing
   const lessons = read("js/teacher/sign-in-drive.js");
   assert.match(lessons, /one unreadable lesson must not break the others/);
@@ -2151,8 +2183,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=44$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=44/, "student css versioned");
+    assert.match(m[1], /\?v=45$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=45/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -2482,13 +2514,21 @@ test("duplicate names: Create blocked; offline conflict never overwrites Drive",
                 querySelector: () => el() },
     window: { MEERLY_BUNDLED: { name: "Hare Rama", lines: [] },
               MEERLY_CONFIG: { GOOGLE_CLIENT_ID: "x" },
-              MeerlyYouTube: { parseMarkers: () => null },
+              MeerlyYouTube: { parseMarkers: () => null,
+                markerCandidates: () => [] },
               MeerlyCaptionText: (l) => l.caption || "",
               MeerlyCaptions: { isFile: () => false,
+                isDevanagariFile: () => false,
+                parse: () => [], apply: () => [],
+                applyDevanagari: () => [],
+                hasDevanagari: () => false,
                 serialize: (c) => c.join("\n") + "\n",
+                ofLessonDevanagari: () => [],
                 ofLesson: (l) => l.lines.map((x) => x.caption || "") },
               MeerlyFullSong: { isFullFile: () => false,
                                 isLinesFile: () => false,
+                                isLegacyLinesFile: () => false,
+                                parseManifest: () => null,
                                 parseMarkers: () => null } },
     fetch: async () => ({ ok: true,
       json: async () => ({ id: "up-1", size: 1 }) }),
@@ -2652,7 +2692,7 @@ test("playback failures surface on every path, no silent skip", () => {
       f + " no extra cache download per line");
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
-  assert.match(read("sw.js"), /meerly-v44/);
+  assert.match(read("sw.js"), /meerly-v45/);
 });
 
 test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
@@ -2702,7 +2742,7 @@ test("line delete is immediate with Undo, no inline confirm", () => {
 });
 
 test("build stamp pinned visible every screen, student + teacher", () => {
-  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v44 /,
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v45 /,
     "stamp updated with SW/script version each PR");
   for (const f of ["index.html", TEACHER_HTML]) {
     const html = read(f);
@@ -2742,7 +2782,7 @@ test("native YouTube controls disabled while lines play, student + teacher", () 
     "shield follows app Playing state (Play on, Stop/end off)");
 });
 
-test("youtube marker named after lesson; rename+migration on Push", async () => {
+test("youtube legacy marker reads; migration to lines.txt on Push", async () => {
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
   const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [], $: () => null };
@@ -2755,9 +2795,12 @@ test("youtube marker named after lesson; rename+migration on Push", async () => 
   const cands = YT.markerCandidates([
     { id: "n", name: "notes.txt" }, { id: "o", name: "000 - youtube.txt" },
     { id: "l", name: "000 - lines.txt" }, { id: "g", name: "Gajendra.txt" },
+    { id: "m", name: "lines.txt" }, { id: "c", name: "captions.txt" },
+    { id: "d", name: "captions-devanagari.txt" },
   ], "Gajendra");
-  assert.equal(JSON.stringify(cands.map((f) => f.id)), JSON.stringify(["g", "o", "n"]),
-    "lesson-named first, legacy second, any txt last, full-song excluded");
+  assert.equal(JSON.stringify(cands.map((f) => f.id)),
+    JSON.stringify(["m", "g", "o", "n"]),
+    "lines.txt first, legacy next, any txt last; captions/full-song excluded");
   // student reads lesson-named and any-.txt markers (content must parse)
   vm.runInNewContext(read("js/shared/full-song.js"), s);
   const marker = YT.serialize({ youtubeId: "SoeO0lfM2sk",
@@ -2778,16 +2821,19 @@ test("youtube marker named after lesson; rename+migration on Push", async () => 
   assert.equal(JSON.stringify(found.map((l) => [l.name, l.type])),
     JSON.stringify([["Gajendra", "youtube"], ["Other", "youtube"]]),
     "bad lesson-named falls through to legacy; any txt marker reads");
-  // Push renames the same marker file (migration + lesson rename)
+  // Push migrates: lines.txt + captions.txt written, old
+  // marker trashed only after the successful write
   const editor = read("js/teacher/youtube-lesson.js");
-  assert.match(editor, /l\.ytFileName !== marker[\s\S]{0,240}JSON\.stringify\(\{ name: marker \}\)/,
-    "existing marker renamed in place on Push");
-  assert.match(editor, /name: marker, mimeType: "text\/plain", parents: \[l\.id\]/,
-    "new marker created lesson-named");
+  assert.match(editor, /writeTextFile\(l, l\.linesFileId,\s*"lines\.txt", YT\.serialize\(l\)\)/,
+    "Push writes lines.txt");
+  assert.ok(editor.indexOf("writeCaptionsFile(l)") <
+            editor.indexOf("queueTrashAfterPush(l, l.ytFileId)"),
+    "captions written before legacy marker is queued for Trash");
   const load = read("js/teacher/sign-in-drive.js");
-  assert.match(load, /markerCandidates\(fs,folders\[i\]\.name\)/);
-  assert.match(load, /ytFileName:ytFile\.name/, "teacher remembers marker name");
-  assert.match(read("sw.js"), /meerly-v44/);
+  assert.match(load, /markerCandidates\(\s*fs,folders\[i\]\.name\)/);
+  assert.match(load, /ytFileName=ytFiles\[yi\]\.name/,
+    "teacher remembers legacy marker name for migration");
+  assert.match(read("sw.js"), /meerly-v45/);
 });
 
 test("view row on every teacher-link screen; standalone student clean", () => {
@@ -2878,14 +2924,16 @@ test("captions.txt: parse, priority, paste, push migration", () => {
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js",
                      "js/teacher/sign-in-drive.js"])
-    assert.match(read(rel), /MeerlyCaptions\.apply/, rel + " reads captions.txt");
-  assert.match(read("js/shared/youtube.js"), /captions\\\.txt/,
-    "captions.txt never a YouTube marker/line");
+    assert.match(read(rel), /(MeerlyCaptions|CAP)\.apply\(/, rel + " reads captions.txt");
+  assert.match(read("js/shared/youtube.js"),
+    /captions\(-devanagari\)\?\\.txt/,
+    "captions files never a YouTube marker/line");
   // teacher Captions page: paste-all, count, individual edit, save local
   const cap = read("js/teacher/captions.js");
   assert.match(cap, /captionsPaste/, "paste-all textarea");
   assert.match(cap, /captions, "\+n\+" lines/, "plain mismatch count");
-  assert.match(cap, /Caption "\+\(i\+1\)/, "individual caption inputs");
+  assert.match(cap, /"Caption","captionsPaste"/, "individual caption inputs");
+  assert.match(cap, /"Devanagari caption"/, "individual Devanagari inputs");
   assert.match(cap, /captionsDirty=true/, "save marks unsynced");
   assert.match(cap, /markUnsynced/, "save local-first orange");
   assert.match(read("teacher-596998.html"), /id="captionsBtn"[^>]*>Captions</,
@@ -2898,8 +2946,7 @@ test("captions.txt: parse, priority, paste, push migration", () => {
   assert.ok(save.indexOf("await M.writeCaptionsFile(l)") <
             save.indexOf("await M.renumberFiles(l)"),
     "captions written before plain renaming");
-  assert.match(save, /uploadFile\(l,blob,"captions\.txt","text\/plain"\)/,
-    "creates captions.txt");
+  assert.match(save, /writeTextFile\(l,l\.captionsFileId,\s*"captions\.txt"/, "creates/updates captions.txt");
   assert.match(save, /uploadType=media/, "updates captions.txt in place");
   assert.match(read("js/teacher/lesson-edit.js"),
     /return String\(i\+1\)\.padStart\(3,"0"\)\+ext;/,
@@ -2909,4 +2956,780 @@ test("captions.txt: parse, priority, paste, push migration", () => {
   assert.match(read("js/teacher/local-store.js"), /extraCaptions/,
     "extra captions survive reload on phone");
   assert.match(read("docs/features/line-by-line-lessons.md"), /captions\.txt/);
+});
+
+/* ---- v45: captions separate, lines.txt, line wavs, Devanagari ---- */
+
+function v45Sandbox(extra = {}) {
+  const s = {
+    console, setTimeout, URL, Blob, FormData,
+    location: { hash: "", pathname: "/", search: "" },
+    history: { replaceState() {} },
+    navigator: { onLine: true },
+    localStorage: {},
+    document: {
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      addEventListener() {},
+      createElement: () => ({
+        className: "", textContent: "",
+        classList: { add() {}, remove() {}, toggle() {} },
+        setAttribute() {},
+      }),
+    },
+    ...extra,
+  };
+  s.window = s.window || {};
+  s.window.addEventListener = () => {};
+  return s;
+}
+function v45LoadShared(s) {
+  vm.runInNewContext(read("js/shared/helpers.js"), s);
+  vm.runInNewContext(read("js/shared/youtube.js"), s);
+  vm.runInNewContext(read("js/shared/full-song.js"), s);
+}
+
+test("v45 lines.txt: hundredths times only, legacy read, order kept", () => {
+  const s = v45Sandbox(); v45LoadShared(s);
+  const FS = s.window.MeerlyFullSong, YT = s.window.MeerlyYouTube;
+  // full-song: header, source, hundredths, gaps, no words
+  const full = FS.serialize({ fullName: "000 - full.m4a", lines: [
+    { fsStart: 3.24, fsEnd: 7.81, caption: "words stay out" },
+    { fsStart: 9.1, fsEnd: 14.02, caption: "these too" }] });
+  assert.equal(full,
+    "Meerly full-song lesson\n000 - full.m4a\n0:03.24-0:07.81\n0:09.10-0:14.02\n");
+  assert.equal(FS.parseManifest(full).source, "000 - full.m4a");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(FS.parseMarkers(full).map(
+      (l) => [l.fsStart, l.fsEnd]))),
+    [[3.24, 7.81], [9.1, 14.02]], "gaps round-trip");
+  // legacy tenths + embedded captions
+  const legacyFull = FS.parseMarkers(
+    "Meerly full-song lesson\n0:00.0-0:42.5 hare rama\n");
+  assert.equal(legacyFull[0].caption, "hare rama");
+  assert.equal(FS.parseManifest(
+    "Meerly YouTube lesson\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ\n0:15.00-0:29.00\n"),
+    null, "youtube manifest is not full-song");
+  // youtube: link + hundredths only
+  const yt = YT.serialize({ youtubeId: "dQw4w9WgXcQ", lines: [
+    { ytStart: 15, ytEnd: 29, caption: "words stay out" }] });
+  assert.equal(yt,
+    "Meerly YouTube lesson\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ\n0:15.00-0:29.00\n");
+  assert.equal(YT.parseMarkers(yt).lines[0].caption, "");
+  // file order is lesson order for both manifest types
+  const reordered = FS.parseMarkers(
+    "Meerly full-song lesson\n000 - full.m4a\n0:20.00-0:24.00\n0:03.00-0:07.00\n");
+  assert.deepEqual(JSON.parse(JSON.stringify(
+    reordered.map((l) => l.fsStart))), [20, 3],
+    "reorder round-trips, never re-sorted");
+});
+
+test("v45 Prahlada precedence: 20 line wavs win over 5-verse legacy", async () => {
+  const fmt = (sec) => Math.floor(sec / 60) + ":" +
+    String((sec % 60).toFixed(2)).padStart(5, "0");
+  const texts = {
+    oldlines: "Meerly full-song lesson\n" +
+      [0, 1, 2, 3, 4].map((i) =>
+        `0:${String(i * 10).padStart(2, "0")}.0-0:${String(i * 10 + 8).padStart(2, "0")}.0 verse ${i + 1}`).join("\n") + "\n",
+    lines1: "Meerly full-song lesson\n000 - full.m4a\n" +
+      Array.from({ length: 20 }, (_, i) =>
+        `${fmt(i * 10 + 0.24)}-${fmt(i * 10 + 4.81)}`).join("\n") + "\n",
+    caps1: Array.from({ length: 20 }, (_, i) =>
+      "caption " + (i + 1)).join("\n") + "\n",
+    dev1: Array.from({ length: 20 }, (_, i) =>
+      "देवनागरी " + (i + 1)).join("\n") + "\n",
+  };
+  const files = [
+    { id: "full1", name: "000 - full.m4a", mimeType: "audio/mp4", size: 9999 },
+    { id: "oldlines", name: "000 - lines.txt", mimeType: "text/plain" },
+    { id: "lines1", name: "lines.txt", mimeType: "text/plain" },
+    { id: "caps1", name: "captions.txt", mimeType: "text/plain" },
+    { id: "dev1", name: "captions-devanagari.txt", mimeType: "text/plain" },
+    ...Array.from({ length: 20 }, (_, i) => ({
+      id: "wav" + String(i + 1).padStart(3, "0"),
+      name: String(i + 1).padStart(3, "0") + ".wav",
+      mimeType: "audio/wav", size: 100 })),
+  ];
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [], $: () => null };
+    const s = v45Sandbox({
+      fetch: async (u) => {
+        const id = String(u).match(/files\/(\w+)\?/)[1];
+        return { ok: true, text: async () => texts[id] || "" };
+      },
+    });
+    s.window.MeerlyStudent = M; s.window.MeerlyTeacherPractice = M;
+    v45LoadShared(s);
+    vm.runInNewContext(read(rel), s);
+    const lesson = await M.lessonFromFiles("Prahlada Stuti", files, {});
+    assert.equal(lesson.type, "full", rel);
+    assert.equal(lesson.lines.length, 20,
+      rel + ": 20 line wavs, NOT 5 legacy verses");
+    assert.equal(lesson.lines[0].caption, "caption 1", rel);
+    assert.equal(lesson.lines[19].caption, "caption 20", rel);
+    assert.equal(lesson.lines[0].captionDevanagari, "देवनागरी 1", rel);
+    assert.equal(lesson.lines[0].segment, false,
+      rel + ": plays the line wav, not a full-audio segment");
+    assert.match(lesson.lines[0].src, /wav001\?alt=media/, rel);
+    assert.equal(lesson.lines[0].fsStart, 0.24,
+      rel + ": tight time from lines.txt");
+    assert.equal(lesson.fullId, "full1", rel + ": original kept");
+    assert.equal(lesson.legacyLinesFileId, "oldlines",
+      rel + ": legacy manifest remembered for Push migration");
+    assert.equal(M.studentLessons([lesson]).length, 1, rel);
+    assert.equal(s.window.MeerlyFullSong.isSegment(lesson.lines[0]),
+      false, rel + ": playback treats it as a wav line");
+  }
+});
+
+test("v45 Devanagari toggle: presence, absence, mismatch fallback", () => {
+  const s = v45Sandbox(); v45LoadShared(s);
+  const CAP = s.window.MeerlyCaptions, SC = s.window.MeerlyScript;
+  const lesson = { lines: [
+    { caption: "one", captionDevanagari: "एक", num: 1 },
+    { caption: "two", captionDevanagari: "", num: 2 },
+    { caption: "", captionDevanagari: "", num: 3 }] };
+  assert.equal(CAP.hasDevanagari(lesson), true);
+  assert.equal(CAP.hasDevanagari({ lines: [{ caption: "x" }] }), false);
+  assert.equal(SC.text(lesson.lines[0], 0, "devanagari"), "एक");
+  assert.equal(SC.text(lesson.lines[1], 1, "devanagari"), "two",
+    "missing Devanagari falls back to English");
+  assert.equal(SC.text(lesson.lines[2], 2, "devanagari"), "",
+    "both missing = number only");
+  assert.equal(SC.text(lesson.lines[0], 0, "english"), "one");
+  assert.equal(SC.get(), "english", "default English");
+  SC.set("devanagari");
+  assert.equal(SC.get(), "devanagari", "choice remembered");
+  assert.equal(s.localStorage.meerlyCaptionScript, "devanagari");
+  // paint: toggle only when Devanagari exists
+  const els = {};
+  const mk = () => ({ textContent: "", onclick: null,
+    _cls: new Set(),
+    classList: { toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); },
+                 _s: new Set() },
+    setAttribute() {} });
+  // classList toggle needs its own set per element
+  const mkEl = () => { const set = new Set(); return {
+    textContent: "", onclick: null,
+    classList: { toggle(c, on) { on ? set.add(c) : set.delete(c); },
+                 contains: (c) => set.has(c) },
+    setAttribute() {} }; };
+  const M = { $: (id) => (els[id] ||= mkEl()), current: lesson };
+  lesson.lines.forEach((l) => {
+    l.el = { querySelector: () => null,
+             insertBefore() {}, appendChild() {} };
+  });
+  SC.paint(M, true);
+  assert.equal(els.scriptToggle.classList.contains("hidden"), false,
+    "toggle shown when Devanagari exists");
+  assert.equal(M.captionScript, "devanagari", "remembered choice used");
+  M.current = { lines: [{ caption: "x", num: 1,
+    el: { querySelector: () => null, appendChild() {} } }] };
+  SC.paint(M, true);
+  assert.equal(els.scriptToggle.classList.contains("hidden"), true,
+    "toggle absent without Devanagari");
+  assert.equal(M.captionScript, "english",
+    "English shown regardless of stored choice");
+  // markup + quiet pill on both practice pages, under the title
+  for (const rel of ["index.html", TEACHER_HTML]) {
+    const html = read(rel);
+    assert.match(html, /id="scriptToggle" class="script-toggle hidden"/, rel);
+    assert.match(html, /id="scriptEnglish"[^>]*>English</, rel);
+    assert.match(html, /id="scriptDevanagari"[^>]*>देवनागरी</, rel);
+    assert.ok(html.indexOf('id="lessonTitle"') <
+              html.indexOf('id="scriptToggle"') &&
+              html.indexOf('id="scriptToggle"') <
+              html.indexOf('id="lines"'), rel + " toggle under title");
+  }
+  for (const rel of ["styles.css", "css/teacher.css"])
+    assert.match(read(rel), /\.script-toggle\{[^}]*border-radius:999px/,
+      rel + " quiet pill");
+  assert.match(read("js/teacher-practice/lesson-lines.js"),
+    /MeerlyScript\.paint\(M,!M\.teacherMode\)/,
+    "student view in teacher link gets toggle; teacher page English");
+});
+
+test("v45 tight-trim caption-count split, merge and split lines", () => {
+  const s = v45Sandbox(); v45LoadShared(s);
+  const FS = s.window.MeerlyFullSong;
+  // voice 2s, weak internal pause 0.4s, voice, strong pause 1.6s,
+  // voice, strong pause 1.2s, voice — 3 captions
+  const levels = [];
+  const push = (v, secs) => { for (let i = 0; i < secs * 10; i++) levels.push(v); };
+  push(0.001, 1);      // leading silence
+  push(0.5, 2); push(0.001, 0.4); push(0.5, 2);   // line 1 + breath
+  push(0.001, 1.6);                              // pause
+  push(0.5, 3);                                  // line 2
+  push(0.001, 1.2);                              // pause
+  push(0.5, 2); push(0.001, 1);                  // line 3 + tail
+  const dur = levels.length / 10;
+  const r = FS.splitByCaptions(levels, 0.1, dur, 3);
+  assert.equal(r.ok, true);
+  assert.equal(r.found, 3, "strongest pauses win, breath ignored");
+  assert.ok(Math.abs(r.lines[0].fsStart - 0.92) < 0.05,
+    "tight start, small cushion, leading silence excluded");
+  assert.ok(r.lines[0].fsEnd > 5.3 && r.lines[0].fsEnd < 5.6,
+    "line 1 ends at voice, pause is a gap: " + r.lines[0].fsEnd);
+  assert.ok(r.lines[1].fsStart > 6.8 && r.lines[1].fsStart < 7.1,
+    "line 2 starts at voice after the pause");
+  assert.ok(r.lines[2].fsEnd < dur - 0.8, "tail silence excluded");
+  // mismatch: more captions than clear pauses
+  const bad = FS.splitByCaptions(levels, 0.1, dur, 6);
+  assert.equal(bad.ok, false);
+  assert.equal(bad.found, 4, "every clear pause used, still short");
+  assert.equal(bad.target, 6);
+  // merge joins both scripts, spans both, ends stay tight
+  const lines = [
+    { fsStart: 1, fsEnd: 3, caption: "one", captionDevanagari: "एक" },
+    { fsStart: 4, fsEnd: 6, caption: "two", captionDevanagari: "दो" },
+    { fsStart: 7, fsEnd: 9, caption: "three", captionDevanagari: "तीन" }];
+  const merged = FS.mergeWithPrevious(lines, 1);
+  assert.equal(merged.length, 2);
+  assert.deepEqual([merged[0].fsStart, merged[0].fsEnd], [1, 6]);
+  assert.equal(merged[0].caption, "one two");
+  assert.equal(merged[0].captionDevanagari, "एक दो");
+  const split = FS.splitLine(merged, 0, 3.5);
+  assert.equal(split[0].caption, "one two",
+    "caption pair stays with first part");
+  assert.equal(split[1].caption, "");
+  assert.equal(split[1].captionDevanagari, "");
+});
+
+test("v45 line wav naming and 16-bit PCM encode header", async () => {
+  const s = v45Sandbox(); v45LoadShared(s);
+  const FS = s.window.MeerlyFullSong;
+  assert.equal(FS.lineWavName(0), "001.wav");
+  assert.equal(FS.lineWavName(19), "020.wav");
+  const els = {};
+  s.window.MEERLY_BUNDLED = { name: "Hare Rama", lines: [] };
+  s.window.MEERLY_CONFIG = {};
+  s.Audio = class {};
+  s.document.getElementById = (id) => (els[id] ||= {});
+  vm.runInNewContext(read("js/teacher/state.js"), s);
+  const M = s.window.MeerlyTeacher;
+  M.$ = (id) => (els[id] ||= {});
+  vm.runInNewContext(read("js/teacher/save-upload.js"), s);
+  const bytes = M.wavBytes(new Float32Array([0, 0.5, -0.5, 1]), 16000);
+  const head = String.fromCharCode(...bytes.slice(0, 4));
+  assert.equal(head, "RIFF");
+  assert.equal(String.fromCharCode(...bytes.slice(8, 12)), "WAVE");
+  assert.equal(String.fromCharCode(...bytes.slice(36, 40)), "data");
+  const v = new DataView(bytes.buffer);
+  assert.equal(v.getUint16(20, true), 1, "PCM");
+  assert.equal(v.getUint16(22, true), 1, "mono");
+  assert.equal(v.getUint32(24, true), 16000, "sample rate");
+  assert.equal(v.getUint16(34, true), 16, "16-bit");
+  assert.equal(bytes.length, 44 + 8);
+  // segment cut from a stereo buffer mixes to mono, exact bounds
+  const buf = { sampleRate: 10, length: 100, numberOfChannels: 2,
+    getChannelData: (c) => new Float32Array(100).fill(c ? 0.2 : 0.4) };
+  const blob = M.encodeWavSegment(buf, 1, 3);
+  assert.equal(blob.type, "audio/wav");
+  assert.equal(blob.size, 44 + 20 * 2, "2s at 10Hz mono 16-bit");
+  const out = new DataView(await blob.arrayBuffer());
+  assert.ok(Math.abs(out.getInt16(44, true) / 32767 - 0.3) < 0.01,
+    "stereo mixed to mono");
+});
+
+test("v45 migration Push: new files first, legacy trashed after", async () => {
+  const els = {};
+  const s = v45Sandbox();
+  s.window.MEERLY_BUNDLED = { name: "Hare Rama", lines: [] };
+  s.window.MEERLY_CONFIG = {};
+  s.Audio = class {};
+  s.document.getElementById = (id) => (els[id] ||= {});
+  v45LoadShared(s);
+  vm.runInNewContext(read("js/teacher/state.js"), s);
+  const M = s.window.MeerlyTeacher;
+  M.$ = (id) => (els[id] ||= {});
+  M.token = "signed-in"; M.rootId = "root";
+  M.tLessons = []; M.saveLocal = async () => true;
+  M.pendingLessonDeletes = () => [];
+  const events = [];
+  let failCaptions = false;
+  M.uploadFile = async (l, file, name) => {
+    events.push("upload:" + name);
+    return { id: "new-" + name, size: file.size || 1 };
+  };
+  s.fetch = async (u, opts) => {
+    events.push("patch:" + String(u).match(/files\/([\w-]+)\?/)[1]);
+    return { ok: true, json: async () => ({}) };
+  };
+  M.api = async (path, opts) => {
+    events.push("api:" + path + ":" +
+      (opts && opts.body ? JSON.parse(opts.body).trashed : ""));
+    return {};
+  };
+  vm.runInNewContext(read("js/teacher/save-upload.js"), s);
+  // save-upload defines the real upload/api; stub them after load
+  M.uploadFile = async (l, file, name) => {
+    events.push("upload:" + name);
+    return { id: "new-" + name, size: file.size || 1 };
+  };
+  M.api = async (path, opts) => {
+    events.push("api:" + path + ":" +
+      (opts && opts.body ? JSON.parse(opts.body).trashed : ""));
+    return {};
+  };
+  // pull the real Push bodies out of their editor files
+  const ytSrc = read("js/teacher/youtube-lesson.js");
+  const ytBody = ytSrc.slice(ytSrc.indexOf("M.saveYouTubeToDrive"),
+    ytSrc.indexOf('M.$("ytSaveBtn").onclick'));
+  const fsSrc = read("js/teacher/full-song.js");
+  const fsBody = fsSrc.slice(fsSrc.indexOf("M.saveFullToDrive"),
+    fsSrc.indexOf('M.$("fsSaveBtn").onclick'));
+  vm.runInNewContext(
+    "(function(M){var YT=window.MeerlyYouTube;" + ytBody +
+    "})(window.MeerlyTeacher)", s);
+  vm.runInNewContext(
+    "(function(M){var FS=window.MeerlyFullSong;" + fsBody +
+    "})(window.MeerlyTeacher)", s);
+  const realWriteCaptions = M.writeCaptionsFile;
+  M.writeCaptionsFile = async (l) => {
+    if (failCaptions) throw new Error("captions");
+    return realWriteCaptions(l);
+  };
+
+  // YouTube legacy marker -> lines.txt + captions, then Trash
+  const ytLesson = { name: "Sudhamayee", type: "youtube",
+    id: "folder-yt", driveName: "Sudhamayee",
+    youtubeId: "dQw4w9WgXcQ", ytFileId: "old-yt-marker",
+    ytFileName: "Sudhamayee.txt", unsynced: true,
+    lines: [{ ytStart: 15, ytEnd: 29, caption: "one",
+              captionDevanagari: "एक", ytDrive: false }] };
+  M.tLessons = [ytLesson];
+  await M.pushLessonToDrive(ytLesson);
+  assert.deepEqual(events, [
+    "upload:lines.txt", "upload:captions.txt",
+    "upload:captions-devanagari.txt",
+    "api:files/old-yt-marker:true"],
+    "new files written before legacy marker trashed");
+  assert.equal(ytLesson.ytFileId, null);
+  assert.ok(ytLesson.linesFileId && ytLesson.captionsFileId);
+  assert.equal(M.lessonNeedsDrive(ytLesson), false);
+
+  // failed captions write: legacy marker is NOT trashed
+  events.length = 0; failCaptions = true;
+  const yt2 = { name: "Other", type: "youtube", id: "folder-2",
+    driveName: "Other", youtubeId: "dQw4w9WgXcQ",
+    ytFileId: "old-marker-2", unsynced: true,
+    lines: [{ ytStart: 0, ytEnd: 5, caption: "x", ytDrive: false }] };
+  M.tLessons = [yt2];
+  await assert.rejects(() => M.pushLessonToDrive(yt2));
+  assert.ok(!events.some((e) => e.includes("old-marker-2")),
+    "failed Push keeps the legacy marker students read");
+  failCaptions = false;
+
+  // Full-song: original + line wavs + lines.txt + captions,
+  // replaced wav and legacy manifest trashed after
+  events.length = 0;
+  const full = { name: "Prahlada Stuti", type: "full",
+    id: "folder-full", driveName: "Prahlada Stuti",
+    fullId: "full1", fullName: "000 - full.m4a",
+    legacyLinesFileId: "oldlines", unsynced: true,
+    lines: [
+      { num: 1, caption: "one", captionDevanagari: "एक",
+        fsStart: 0.24, fsEnd: 4.81, segment: false,
+        id: "wav-old-1", name: "001.wav", blob: new Blob(["x"]),
+        unsyncedAudio: true, fsDrive: false },
+      { num: 2, caption: "two", captionDevanagari: "",
+        fsStart: 10.24, fsEnd: 14.81, segment: false,
+        id: null, name: "002.wav", blob: new Blob(["y"]),
+        unsyncedAudio: true, fsDrive: false }] };
+  M.tLessons = [full];
+  await M.pushLessonToDrive(full);
+  assert.deepEqual(events, [
+    "upload:001.wav", "upload:002.wav", "upload:lines.txt",
+    "upload:captions.txt", "upload:captions-devanagari.txt",
+    "api:files/wav-old-1:true", "api:files/oldlines:true"],
+    "wavs + manifest + captions first, trash after");
+  assert.equal(full.legacyLinesFileId, null);
+  assert.equal(M.lessonNeedsDrive(full), false);
+});
+
+test("v45 captions page all types, editor flow, aligner note", () => {
+  const cap = read("js/teacher/captions.js");
+  assert.doesNotMatch(cap, /type==="youtube"\|type==="full"/,
+    "captions page no longer line-by-line only");
+  assert.match(cap, /captionsPasteDevanagari/, "Devanagari paste");
+  assert.match(cap, /applyDevanagari/, "both scripts saved");
+  assert.match(cap, /Devanagari captions, "\+n\+" lines/,
+    "plain Devanagari mismatch");
+  assert.match(cap, /show=!!\(M\.current&&!M\.current\.bundled\)/,
+    "Captions entry for every type");
+  const html = read(TEACHER_HTML);
+  for (const id of ["fsCaptionsPaste", "fsSplitCaptionsBtn",
+                    "captionsPasteDevanagari"])
+    assert.ok(html.includes(`id="${id}"`), "missing " + id);
+  const editor = read("js/teacher/full-song.js");
+  assert.match(editor, /"Split into " \+ n \+ " lines"/);
+  assert.match(editor, /Found " \+ r\.found \+ " lines, " \+ r\.target/,
+    "plain mismatch message with counts");
+  assert.match(editor, /encodeWavSegment\(decodedBuf/,
+    "Save cuts line wavs from the original");
+  assert.match(editor, /queueTrashAfterPush\(lesson, id\)/);
+  assert.doesNotMatch(editor, /fs-cut"|drag.*cut|nudge/i,
+    "no manual nudging UI");
+  // aligner stays offline; no model bundled or downloaded
+  for (const rel of ["docs/features/full-song-lessons.md", "docs/SPEC.md"])
+    assert.match(read(rel), /No aligner model|no model is bundled/i, rel);
+  for (const rel of studentFiles.concat(teacherFiles))
+    assert.doesNotMatch(read(rel), /\.onnx|vedic-aligner|aligner.*download/i,
+      rel + " must not bundle/download a model");
+});
+
+/* ---- current lesson (assignment.txt) ---- */
+
+function assignmentEl() {
+  const el = {
+    className: "", innerHTML: "", textContent: "", value: "",
+    disabled: false, hidden: false, children: [], style: {},
+    _attrs: {}, _q: {},
+    classList: { add() {}, remove() {},
+      toggle(c, on) { el._cls = el._cls || new Set();
+        on ? el._cls.add(c) : el._cls.delete(c); },
+      contains(c) { return !!(el._cls && el._cls.has(c)); } },
+    setAttribute(k, v) { el._attrs[k] = v; },
+    getAttribute(k) { return el._attrs[k]; },
+    appendChild(c) { el.children.push(c); return c; },
+    querySelector(sel) { return el._q[sel] ||= assignmentEl(); },
+    addEventListener() {}, remove() {}, focus() {}, select() {},
+  };
+  return el;
+}
+
+test("current lesson: assignment.txt parse, resolve, clamp, ignore", () => {
+  const s = v45Sandbox(); v45LoadShared(s);
+  const A = s.window.MeerlyAssignment;
+  assert.deepEqual({ ...A.parse("Gajendra\n1-8\n") },
+    { lessonName: "Gajendra", start: 1, end: 8 });
+  assert.equal(A.serialize({ lessonName: "Gajendra", start: 1, end: 8 }),
+    "Gajendra\n1-8\n", "two plain lines, root file shape");
+  // hand-edited in Drive: CRLF, spaces, en dash, blank lines
+  assert.deepEqual({ ...A.parse("\r\n  Gajendra \r\n Lines 2 \u2013 5 \r\n\r\n") },
+    { lessonName: "Gajendra", start: 2, end: 5 },
+    "offline-edited file reads tolerantly");
+  assert.deepEqual({ ...A.parse("Gajendra\n5\n") },
+    { lessonName: "Gajendra", start: 5, end: 5 }, "single line = 5-5");
+  assert.equal(A.label(5, 5), "Line 5");
+  assert.equal(A.label(1, 8), "Lines 1\u20138");
+  for (const bad of ["", "Gajendra\n", "Gajendra\nsoon\n",
+                     "Gajendra\n8-1\n", "Gajendra\n0-4\n",
+                     "\n1-8\n", "Gajendra\n1-8-9\n", null])
+    assert.equal(A.parse(bad), null, "malformed ignored: " + JSON.stringify(bad));
+  const lessons = [
+    { name: "Hare Rama", lines: [{ caption: "hare", num: 1 }] },
+    { name: "Gajendra", lines: Array.from({ length: 20 }, (_, i) => (
+      { caption: "cap " + (i + 1), captionDevanagari: "देव " + (i + 1),
+        num: i + 1 })) },
+  ];
+  const r = A.resolve(A.parse("gajendra\n3-99\n"), lessons);
+  assert.equal(r.index, 1, "name match case-insensitive");
+  assert.deepEqual([r.start, r.end], [3, 20],
+    "range past the end clamps to the lesson's lines");
+  assert.equal(A.resolve(A.parse("Gajendra\n21-30\n"), lessons), null,
+    "range wholly past the end = no assignment");
+  assert.equal(A.resolve(A.parse("Missing\n1-8\n"), lessons), null,
+    "missing lesson = no assignment");
+  assert.equal(A.resolve(null, lessons), null);
+  assert.equal(A.snippet(lessons[1], 3), "cap 3",
+    "snippet is the first caption of the range");
+  s.localStorage.meerlyCaptionScript = "devanagari";
+  assert.equal(A.snippet(lessons[1], 3), "देव 3",
+    "snippet follows the chosen script");
+  assert.ok(A.isFile({ name: "assignment.txt" }));
+  assert.ok(!A.isFile({ name: "captions.txt" }));
+  // assignment.txt is never a YouTube marker or a lesson line
+  const yt = s.window.MeerlyYouTube;
+  assert.deepEqual(
+    yt.markerCandidates([{ id: "a", name: "assignment.txt" }], "Gajendra"),
+    [], "assignment.txt never guessed as a YouTube lesson");
+});
+
+test("current lesson: card first on home, Practice preselects range", async () => {
+  for (const [rel, isTeacherPage] of [
+    ["js/student/lessons-drive.js", false],
+    ["js/teacher-practice/lessons-drive.js", true],
+  ]) {
+    const s = v45Sandbox();
+    s.document.createElement = () => assignmentEl();
+    const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [], $: () => null,
+      picked: 0 };
+    s.window.MeerlyStudent = M; s.window.MeerlyTeacherPractice = M;
+    v45LoadShared(s);
+    vm.runInNewContext(read(rel), s);
+    M.lessons = [
+      { name: "Hare Rama", lines: [{ caption: "hare", num: 1 }] },
+      { name: "Gajendra", lines: Array.from({ length: 10 }, (_, i) => (
+        { caption: "cap " + (i + 1), num: i + 1 })) },
+    ];
+    const opened = [];
+    M.openLesson = (...args) => opened.push(args);
+    // no assignment = home unchanged, no card
+    for (const a of [null, { lessonName: "Missing", start: 1, end: 8 },
+                     { lessonName: "Gajendra", start: 99, end: 100 }]) {
+      M.assignment = a;
+      const list = assignmentEl();
+      M.currentLessonCard(list);
+      assert.equal(list.children.length, 0, rel + ": no card for " + a);
+    }
+    M.assignment = { lessonName: "Gajendra", start: 1, end: 8 };
+    const list = assignmentEl();
+    M.currentLessonCard(list);
+    assert.equal(list.children.length, 1, rel + ": one card, first");
+    const card = list.children[0];
+    assert.match(card.innerHTML, /Current lesson/, rel);
+    assert.match(card.innerHTML, /Gajendra/, rel);
+    assert.match(card.innerHTML, /Lines 1\u20138/, rel);
+    assert.match(card.innerHTML, /cap 1/, rel + ": first caption snippet");
+    assert.match(card.innerHTML, />Practice</, rel);
+    card.querySelector(".current-practice").onclick();
+    assert.equal(M.picked, 1, rel);
+    const range = opened[0][opened[0].length - 1];
+    assert.deepEqual({ ...range }, { start: 1, end: 8 },
+      rel + ": Practice opens with the range preselected");
+    if (isTeacherPage)
+      assert.deepEqual(opened[0].slice(0, 3), [1, false, null],
+        "teacher-practice student view opens as a student");
+    // reading: root file, Meerly Lessons one level down, absent, broken
+    const texts = { a1: "Gajendra\r\n2 \u2013 4\r\n" };
+    M.markerText = async (id) => texts[id];
+    M.driveList = async () => [{ id: "a1", name: "assignment.txt" }];
+    assert.deepEqual({ ...(await M.readAssignment(
+      [{ id: "a1", name: "assignment.txt" }])) },
+      { lessonName: "Gajendra", start: 2, end: 4 },
+      rel + ": connected-folder root, hand-edited");
+    assert.deepEqual({ ...(await M.readAssignment(
+      [{ id: "root", name: "Meerly Lessons",
+         mimeType: "application/vnd.google-apps.folder" }])) },
+      { lessonName: "Gajendra", start: 2, end: 4 },
+      rel + ": Meerly Lessons root one level down");
+    M.driveList = async () => [];
+    assert.equal(await M.readAssignment([]), null,
+      rel + ": no assignment.txt = no card");
+    M.markerText = async () => { throw new Error("net"); };
+    assert.equal(await M.readAssignment(
+      [{ id: "a1", name: "assignment.txt" }]), null,
+      rel + ": failed download never breaks home");
+  }
+});
+
+test("current lesson: range preselection, all lesson types", () => {
+  const mkLines = (extra) => Array.from({ length: 4 }, (_, i) => (
+    { caption: "cap " + (i + 1), captionDevanagari: "देव " + (i + 1),
+      num: i + 1, id: "line" + i, src: "https://x/" + i, ...extra(i) }));
+  const kinds = [
+    { name: "Plain", lines: mkLines(() => ({})) },
+    { name: "Song", type: "full",
+      lines: mkLines((i) => ({ fsStart: i * 5, fsEnd: i * 5 + 4,
+                               segment: false })) },
+    { name: "Video", type: "youtube", youtubeId: "dQw4w9WgXcQ",
+      lines: mkLines((i) => ({ ytStart: i * 5, ytEnd: i * 5 + 4 })) },
+  ];
+  for (const [rel, isTeacherPage] of [
+    ["js/student/lesson-lines.js", false],
+    ["js/teacher-practice/lesson-lines.js", true],
+  ]) {
+    for (const kind of kinds) {
+      const s = v45Sandbox();
+      s.document.createElement = () => assignmentEl();
+      s.localStorage.meerlyCaptionScript = "devanagari";
+      const els = {};
+      const lesson = JSON.parse(JSON.stringify(kind));
+      const M = { CFG: {}, lessons: [lesson], picked: 0,
+        $: (id) => (els[id] ||= assignmentEl()),
+        stop() {}, show() {}, paintWave() {}, updateCount() {},
+        ytClose() {}, ytOpen() {}, primeSelected() {}, primeAll() {} };
+      s.window.MeerlyStudent = M; s.window.MeerlyTeacherPractice = M;
+      v45LoadShared(s);
+      vm.runInNewContext(read(rel), s);
+      M.loadLine = () => {};
+      if (isTeacherPage) M.openLesson(0, false, null, { start: 2, end: 3 });
+      else M.openLesson(0, { start: 2, end: 3 });
+      assert.deepEqual(lesson.lines.map((l) => l.sel),
+        [false, true, true, false],
+        rel + " " + kind.name + ": only the range starts selected");
+      assert.deepEqual(
+        lesson.lines.map((l) => l.el.getAttribute("aria-pressed")),
+        ["false", "true", "true", "false"], rel + " " + kind.name);
+      assert.ok(lesson.lines[1].el.className.includes("selected") &&
+                !lesson.lines[0].el.className.includes("selected"),
+        rel + " " + kind.name + ": selected styling matches");
+      assert.deepEqual(lesson.lines.map((l) => [l.start, l.end]),
+        [[0, 1], [0, 1], [0, 1], [0, 1]],
+        rel + " " + kind.name + ": portions start whole");
+      // no range = the normal page, everything selected
+      if (isTeacherPage) M.openLesson(0, false, null);
+      else M.openLesson(0);
+      assert.deepEqual(lesson.lines.map((l) => l.sel),
+        [true, true, true, true], rel + " " + kind.name + ": no range");
+    }
+  }
+  // select/clear all and long-press handlers are untouched paths
+  for (const rel of ["js/student/controls-settings.js",
+                     "js/teacher-practice/navigation-settings.js"]) {
+    assert.match(read(rel), /\$\("selectAll"\)\.onclick/, rel);
+    assert.match(read(rel), /\$\("clearAll"\)\.onclick/, rel);
+  }
+});
+
+test("current lesson: teacher Save local-first, Push write/clear order", async () => {
+  const els = {};
+  const s = v45Sandbox();
+  s.window.MEERLY_BUNDLED = { name: "Hare Rama", lines: [] };
+  s.window.MEERLY_CONFIG = {};
+  s.Audio = class {};
+  const store = {};
+  s.localStorage = { getItem: (k) => store[k] ?? null,
+    setItem: (k, v) => { store[k] = v; },
+    removeItem: (k) => { delete store[k]; } };
+  s.document.createElement = () => assignmentEl();
+  s.document.getElementById = (id) => (els[id] ||= assignmentEl());
+  v45LoadShared(s);
+  vm.runInNewContext(read("js/teacher/state.js"), s);
+  const M = s.window.MeerlyTeacher;
+  M.$ = (id) => (els[id] ||= assignmentEl());
+  M.token = "signed-in"; M.rootId = "root-folder";
+  M.saveLocal = async () => true;
+  M.pendingLessonDeletes = () => [];
+  const events = [];
+  let failCaptions = false;
+  s.fetch = async (u, opts) => {
+    const url = String(u);
+    if (url.includes("uploadType=multipart")) {
+      const meta = JSON.parse(await opts.body.get("metadata").text());
+      const body = await opts.body.get("file").text();
+      events.push("create:" + meta.name + ":parents=" +
+        meta.parents.join(",") + ":" + JSON.stringify(body));
+      return { ok: true, json: async () => ({ id: "assignment-1" }) };
+    }
+    const id = url.match(/files\/([\w-]+)\?/)[1];
+    events.push("patch:" + id);
+    if (failCaptions && id === "cap1")
+      return { ok: false, json: async () => ({}) };
+    return { ok: true, json: async () => ({}) };
+  };
+  vm.runInNewContext(read("js/teacher/save-upload.js"), s);
+  M.api = async (path, opts) => {
+    events.push("api:" + path + ":" +
+      (opts && opts.body ? JSON.parse(opts.body).trashed : ""));
+    return {};
+  };
+  vm.runInNewContext(read("js/teacher/assignment.js"), s);
+  const lesson = { name: "Gajendra", id: "folder-g",
+    driveName: "Gajendra", captionsFileId: "cap1", unsynced: true,
+    lines: [{ id: "l1", caption: "one", num: 1 }] };
+  M.tLessons = [lesson];
+  // Save: local only, no Drive write, Push offered
+  M.paintAssignment();
+  els.currentLessonSel.value = "0";
+  els.currentFrom.value = "1"; els.currentTo.value = "8";
+  els.currentSaveBtn.onclick();
+  assert.deepEqual({ ...M.assignment },
+    { lessonName: "Gajendra", start: 1, end: 1 },
+    "range clamps to the lesson's lines on Save");
+  assert.equal(M.assignmentDirty, true);
+  assert.deepEqual(events, [], "Save writes nothing to Drive");
+  assert.equal(JSON.parse(store.meerlyAssignment).dirty, true,
+    "pending assignment survives reload on this phone");
+  assert.equal(els.currentPushBtn.classList.contains("hidden"), false,
+    "Push to Drive offered while pending");
+  // lesson Push: lesson files first, assignment.txt last, in root
+  M.assignment = { lessonName: "Gajendra", start: 1, end: 8 };
+  M.assignmentDirty = true; M.assignmentFileIds = [];
+  await M.pushLessonToDrive(lesson);
+  assert.deepEqual(events, [
+    "patch:cap1",
+    'create:assignment.txt:parents=root-folder:"Gajendra\\n1-8\\n"'],
+    "assignment written after the lesson, in the root folder");
+  assert.equal(M.assignmentDirty, false);
+  assert.deepEqual([...M.assignmentFileIds], ["assignment-1"]);
+  // failed lesson Push never writes the assignment
+  events.length = 0; failCaptions = true;
+  lesson.unsynced = true;
+  M.assignment = { lessonName: "Gajendra", start: 2, end: 8 };
+  M.assignmentDirty = true;
+  await assert.rejects(() => M.pushLessonToDrive(lesson));
+  assert.deepEqual(events, ["patch:cap1"],
+    "no assignment write when the lesson Push fails");
+  assert.equal(M.assignmentDirty, true, "still queued for next Push");
+  failCaptions = false;
+  // update in place, duplicate hand-made copy trashed after
+  events.length = 0;
+  M.assignmentFileIds = ["assignment-1", "assignment-dupe"];
+  await M.writeAssignmentToDrive();
+  assert.deepEqual(events,
+    ["patch:assignment-1", "api:files/assignment-dupe:true"],
+    "kept file written first, duplicate trashed after");
+  assert.deepEqual([...M.assignmentFileIds], ["assignment-1"]);
+  // clear: local first, Push trashes (recoverable), never deletes
+  events.length = 0;
+  els.currentClearBtn.onclick();
+  assert.equal(M.assignment, null);
+  assert.equal(M.assignmentDirty, true);
+  assert.deepEqual(events, [], "Clear writes nothing until Push");
+  await M.writeAssignmentToDrive();
+  assert.deepEqual(events, ["api:files/assignment-1:true"],
+    "clear trashes assignment.txt on Push");
+  assert.equal(M.assignmentDirty, false);
+  assert.deepEqual([...M.assignmentFileIds], []);
+  // existing file read back when Drive connects (hand-edited)
+  s.fetch = async () => ({ ok: true,
+    text: async () => "Gajendra\r\n3 \u2013 6\r\n" });
+  await M.readDriveAssignment(
+    [{ id: "assignment-9", name: "assignment.txt" },
+     { id: "folder-g", name: "Gajendra",
+       mimeType: "application/vnd.google-apps.folder" }]);
+  assert.deepEqual({ ...M.assignment },
+    { lessonName: "Gajendra", start: 3, end: 6 },
+    "existing assignment read back into the teacher panel");
+  assert.deepEqual([...M.assignmentFileIds], ["assignment-9"]);
+  // a pending local change wins over the Drive copy until Push
+  M.assignment = { lessonName: "Gajendra", start: 1, end: 2 };
+  M.assignmentDirty = true;
+  await M.readDriveAssignment(
+    [{ id: "assignment-10", name: "assignment.txt" }]);
+  assert.deepEqual({ ...M.assignment },
+    { lessonName: "Gajendra", start: 1, end: 2 },
+    "local-first: pending Save is not overwritten by Drive");
+  assert.deepEqual([...M.assignmentFileIds], ["assignment-10"],
+    "file id still refreshes so Push updates the right file");
+});
+
+test("current lesson: teacher panel, student read-only, no date wording", () => {
+  const teacher = read(TEACHER_HTML), student = read("index.html");
+  for (const id of ["currentLessonBtn", "currentLessonPanel",
+                    "currentLessonSel", "currentFrom", "currentTo",
+                    "currentSaveBtn", "currentPushBtn",
+                    "currentClearBtn", "currentStatus"])
+    assert.ok(teacher.includes(`id="${id}"`), "teacher panel: " + id);
+  assert.match(teacher, /id="currentLessonBtn"[^>]*>Current lesson</);
+  assert.ok(teacher.indexOf('id="teacherLessonList"') <
+            teacher.indexOf('id="currentLessonBtn"'),
+    "clean top: lessons first, current-lesson entry below");
+  assert.ok(teacher.indexOf('id="currentStatus"') >
+            teacher.indexOf('id="currentSaveBtn"'),
+    "helper/status words at the bottom of the panel");
+  assert.ok(teacher.includes("js/teacher/assignment.js"));
+  assert.doesNotMatch(student,
+    /currentLesson|assignment\.js|Current lesson/,
+    "student page has no assignment controls");
+  for (const rel of studentFiles)
+    assert.doesNotMatch(read(rel), /writeAssignment|currentSaveBtn/,
+      rel + ": student build is read-only for the assignment");
+  for (const rel of ["index.html", TEACHER_HTML,
+                     "js/teacher/assignment.js",
+                     "js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js",
+                     "js/shared/helpers.js"])
+    assert.doesNotMatch(read(rel), /\bdue\b|next class/i,
+      rel + ": no date/class wording");
+  for (const rel of ["styles.css", "css/teacher.css"])
+    assert.match(read(rel), /\.current-lesson\{[^}]*border-radius:16px/,
+      rel + ": card style");
+  for (const rel of ["docs/features/student-view.md",
+                     "docs/features/teacher-view.md",
+                     "docs/features/google-drive.md", "docs/SPEC.md"])
+    assert.match(read(rel), /assignment\.txt/, rel + " documents it");
 });

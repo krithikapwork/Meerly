@@ -63,10 +63,16 @@ would — on the same practice page, not a separate preview.
   paused"; YouTube lessons exempt). Used bytes count bundled + local
   + Drive line sizes.
 - **Reorder**: drag a line's grip (or arrow keys on it); lines
-  renumber in the app immediately. Nothing is written to Drive on
-  the move; **Push to Drive** then renames files to `001, 002, …`
-  (or rewrites the YouTube marker file). Saving without sign-in
-  prompts sign-in ("Sign in to push to Drive.").
+  renumber in the app immediately, caption pair (English +
+  Devanagari) moving with the line. Nothing is written to
+  Drive on the move; **Push to Drive** then renames files to
+  `001, 002, …` and rewrites `lines.txt` + captions in the new
+  order. Saving without sign-in prompts sign-in ("Sign in to
+  push to Drive.").
+- **Captions** (quiet button in every teacher lesson): paste-all
+  + per-line editing in English and Devanagari, plain mismatch
+  count, Save local-first; Push writes `captions.txt` (+
+  `captions-devanagari.txt` when present).
 - **Delete lesson**: trash in the list or **Delete lesson** in an
   editor deletes immediately — no Delete/Keep confirmation —
   built-in never deletable. A "Deleted <name>" **Undo** bar shows
@@ -90,7 +96,7 @@ would — on the same practice page, not a separate preview.
   absolute stacking). The row reserves its strip, so headers,
   gear, back, titles, and Mirabai never sit under it. The
   standalone student page has no label or switch at all.
-- **Build stamp**: tiny "Meerly v42 · Dec 20, 9:52 AM" pinned in
+- **Build stamp**: tiny "Meerly v45 · Dec 21, 12:05 AM" pinned in
   the gold bottom border on every screen (student + teacher),
   visible without scrolling; a strip is reserved above it so
   pinned transport/controls never sit under it. Updated on every
@@ -170,3 +176,39 @@ would — on the same practice page, not a separate preview.
   push normally; renaming via the pencil clears the conflict and
   Push then creates its own folder. A lesson already tracked to
   its Drive folder (same folder id) updates normally.
+
+## Current lesson (Dec 21, 2026)
+
+- On **Your lessons**, below the lesson list and **+ New
+  lesson**, a quiet **Current lesson** button (it carries the
+  current value, e.g. "Current lesson · Gajendra · Lines
+  1–8") opens a small panel: lesson picker (lessons with
+  lines, with line counts), **Lines** from–to number fields,
+  **Save**, **Clear**, and — only while a change is pending —
+  **Push to Drive**. Status/helper words sit at the bottom of
+  the panel; the top of the screen stays clean.
+- **Save** and **Clear** are local-first on this phone
+  (`localStorage.meerlyAssignment`), even signed in; nothing
+  is written to Drive. The range clamps to the lesson's line
+  count on Save; an impossible range disables Save with a
+  plain line-count note. **Push to Drive** writes
+  `assignment.txt` (lesson name, then `1-8`) in the Meerly
+  Lessons root folder — creating it, or updating it in place;
+  hand-made duplicates are trashed only after the kept file
+  is written. Clear + Push trashes `assignment.txt`
+  (recoverable, never a permanent delete). Pushing any lesson
+  also flushes a pending current-lesson change, after that
+  lesson's own files are safely in Drive; a failed lesson
+  Push never writes it, and a failed assignment write stays
+  queued ("Not pushed yet") for the next Push.
+- The existing `assignment.txt` is read back into the panel
+  whenever Drive connects, so a file edited by hand in Drive
+  shows here; a pending local Save/Clear wins over the Drive
+  copy until Push (only the Drive file id refreshes). A
+  malformed Drive file reads as no current lesson, with a
+  plain note; Save replaces it, Clear + Push trashes it.
+  Renaming the assigned lesson updates the assignment (and
+  marks it pending); deleting it clears it locally, and Undo
+  restores both. One assignment, same for all students; no
+  accounts, no dates. Student view shows the card exactly as
+  students see it (see [student view](student-view.md)).

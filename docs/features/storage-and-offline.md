@@ -14,7 +14,7 @@ and neither the phone nor Drive fills up silently.
 | Built-in Hare Rama | `assets/lessons/hare-rama/line-*.mp3` in the repo | Always present; sizes in `assets/bundled-lesson.js` |
 | Teacher lessons (incl. audio blobs) | IndexedDB `meerly-teacher`, store `kv`, key `lessons` | Recordings, new lessons, deletes, reorders survive reload |
 | Published lessons | Google Drive `Meerly Lessons/<Lesson>/…` | See [google drive](google-drive.md) |
-| Student folder link, speed, mode, your-turn volume | `localStorage` (`meerlyFolder`, `meerlySpeed`, `meerlyMode`, `meerlyYourTurnVolume`) | The only localStorage keys |
+| Student folder link, speed, mode, your-turn volume, caption script | `localStorage` (`meerlyFolder`, `meerlySpeed`, `meerlyMode`, `meerlyYourTurnVolume`, `meerlyCaptionScript`) | The only localStorage keys |
 | App shell + bundled lesson | Service-worker cache `meerly-vNN` | Versioned; old caches deleted on activate |
 | Drive line audio (student offline) | Cache `meerly-audio` | Drive lines only, capped (below) |
 | Test mode, Google token, playback state | Memory only | Gone on reload, by design |
@@ -22,10 +22,15 @@ and neither the phone nor Drive fills up silently.
 ## Teacher phone storage (IndexedDB)
 
 - Serialised per lesson: name, Drive id, bundled flag, type,
-  YouTube id / marker file id; per line: caption, size, duration,
-  file name, MIME type, Drive id, number, bundled flag, YouTube
-  start/end + drive flag, and the audio **blob itself** for lines
-  not in Drive. Blob URLs are recreated on load.
+  YouTube id, `lines.txt` / legacy manifest / captions /
+  Devanagari file ids, extra captions of both scripts,
+  trash-after-Push queue, full-audio fields + blob; per line:
+  caption pair (English + Devanagari), size, duration, file
+  name, MIME type, Drive id, number, bundled flag, YouTube /
+  full-song times + drive flags, segment flag, and the audio
+  **blob itself** for lines not in Drive or changed since Push
+  (a changed line wav keeps its old Drive id until Push
+  replaces it). Blob URLs are recreated on load.
 - Saving waits for the initial load, so a slow load can never
   overwrite newer work. A failed save warns in plain words:
   "Couldn't save on this phone. Keep this page open." and lines

@@ -56,6 +56,7 @@ M.disconnectDrive=function disconnectDrive(){
   M.lastLink="";M.driveConnected=false;M.driveMsg="";M.offline=false;
   M.driveState="";M.driveFolderName="";M.driveLessonCount=null;
   if(M.paintFolderCard)M.paintFolderCard();
+  M.assignment=null;M.assignmentFolderId=null;
   M.lessons=[M.DEFAULT_LESSON];M.picked=0;
   M.$("folder2").value="";if(M.$("folder"))M.$("folder").value="";
   M.renderLessons();

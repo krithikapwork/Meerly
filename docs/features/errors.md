@@ -27,6 +27,8 @@ glance and know the one thing to tap next.
 | Push to Drive failure | "Couldn't push to Drive. Try again." | Phone copy safe and still orange; retry Push |
 | Phone storage failure | "Couldn't save on this phone. Keep this page open." + red not-saved icons | Keep page open; free space |
 | Storage 80% / full | "Storage almost full" / "Storage full — recording paused" | Delete lessons; YouTube still allowed |
+| Full-song split mismatch | "Found 18 lines, 20 captions. Split or merge lines to fix." | Split/merge/delete lines, or fix the pasted captions and split again |
+| Captions count mismatch | "12 captions, 10 lines" (Captions page) | Extra captions are kept; add lines or trim captions |
 | Google sign-in problems | "Couldn't reach Google. Try again." / "Sign-in didn't finish. Try again." / "Couldn't open your Drive. Try again." | Try again; phone lessons unaffected |
 | Push to Drive signed out | "Sign in to push to Drive." | Sign in; local changes are kept |
 

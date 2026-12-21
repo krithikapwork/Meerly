@@ -34,6 +34,9 @@ few words — the app should feel finished, never like a prototype.
   No diya, flowers, arch, or gopuram.
 - **Minimal words.** No phrases, captions, or helper text beyond the
   exact labels in these specs. No "demo"/"pilot" wording anywhere.
+  The one added control is the quiet English | देवनागरी pill
+  toggle under the lesson title, only when Devanagari captions
+  exist — small, quiet, never a banner.
 - Home is icon-only where the design says so (home and gear icons, no
   words). Play / Stop / Settings are the three big bottom buttons on
   the practice page.

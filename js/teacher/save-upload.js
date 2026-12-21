@@ -1,4 +1,7 @@
-/* Teacher: trim/encode WAV. Save is local only; Push to Drive uploads. */
+/* Teacher: trim/encode WAV. Save is local only; Push to Drive
+   uploads original + lines.txt + captions.txt (+ Devanagari)
+   + tight line wavs, migrating legacy manifests and trashing
+   the old marker only after the new files are written. */
 (function(M){
 /* save: trim, encode WAV, keep on this phone (never auto-push) */
 M.wavBlob=function wavBlob(buf){
@@ -12,6 +15,35 @@ M.wavBlob=function wavBlob(buf){
   for(var i=0;i<d.length;i++)
     v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);
   return new Blob([b],{type:"audio/wav"});
+}
+/* 16-bit PCM WAV bytes for one channel of samples. Pure, so
+   tests can check the RIFF header without a browser. */
+M.wavBytes=function wavBytes(samples,sampleRate){
+  var b=new ArrayBuffer(44+samples.length*2),v=new DataView(b);
+  function ws(o,t){for(var i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))}
+  ws(0,"RIFF");v.setUint32(4,36+samples.length*2,true);ws(8,"WAVEfmt ");
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sampleRate,true);v.setUint32(28,sampleRate*2,true);
+  v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,"data");
+  v.setUint32(40,samples.length*2,true);
+  for(var i=0;i<samples.length;i++)
+    v.setInt16(44+i*2,Math.max(-1,Math.min(1,samples[i]))*32767,true);
+  return new Uint8Array(b);
+}
+/* Cut one tight line wav from the decoded full recording.
+   The original is only read, never altered. Stereo sources
+   are mixed to mono so no voice is lost. */
+M.encodeWavSegment=function encodeWavSegment(buf,startSec,endSec){
+  var rate=buf.sampleRate,
+      a=Math.max(0,Math.floor(startSec*rate)),
+      b=Math.min(buf.length,Math.ceil(endSec*rate));
+  if(b<=a)b=Math.min(buf.length,a+1);
+  var chans=buf.numberOfChannels||1,out=new Float32Array(b-a);
+  for(var c=0;c<chans;c++){
+    var d=buf.getChannelData(c);
+    for(var i=a;i<b;i++)out[i-a]+=d[i]/chans;
+  }
+  return new Blob([M.wavBytes(out,rate)],{type:"audio/wav"});
 }
 M.trimmedFile=async function trimmedFile(){
   var r=await M.decodePeaks(M.blob),buf=r.buf;
@@ -80,21 +112,32 @@ M.uploadLine=async function uploadLine(lesson,file,name){
    Push to Drive writes to Drive (incl. pending deletes/reorder). */
 M.lessonNeedsDrive=function lessonNeedsDrive(l){
   if(!l)return false;
-  if(l.unsynced||(l.pendingDeletes&&l.pendingDeletes.length))return true;
+  if(l.unsynced||(l.pendingDeletes&&l.pendingDeletes.length)||
+     (l.trashAfterPush&&l.trashAfterPush.length))return true;
   if(l.id&&l.driveName&&l.name!==l.driveName)return true;
   if(l.bundled)return false;
+  var CAP=window.MeerlyCaptions;
+  var hasCaps=l.lines.some(function(x){
+      return window.MeerlyCaptionText(x,(x.num||1)-1)})||
+    (l.extraCaptions&&l.extraCaptions.length);
+  var hasDev=CAP&&CAP.hasDevanagari(l);
   if(l.type==="youtube")return !!(l.youtubeId&&l.lines.length&&
-    (!l.ytFileId||l.lines.some(function(x){return !x.ytDrive})||
-     (l.ytFileName&&window.MeerlyYouTube&&
-      l.ytFileName!==window.MeerlyYouTube.markerName(l.name))));
+    (!l.linesFileId||l.ytFileId||l.captionsDirty||
+     l.lines.some(function(x){return !x.ytDrive})||
+     (hasCaps&&!l.captionsFileId)||
+     (hasDev&&!l.captionsDevFileId)));
   if(l.type==="full")return !!(l.lines.length&&
     (!l.fullId||l.fullDirty||!l.linesFileId||
-     l.lines.some(function(x){return !x.fsDrive})));
+     l.legacyLinesFileId||l.captionsDirty||
+     l.lines.some(function(x){
+       return !x.fsDrive||x.unsyncedAudio||
+         (x.segment===false&&!x.id)})||
+     (hasCaps&&!l.captionsFileId)||
+     (hasDev&&!l.captionsDevFileId)));
   if(l.captionsDirty)return true;
   /* legacy filename captions / no captions.txt yet: next Push migrates */
-  if(l.id&&l.lines.length&&!l.captionsFileId&&
-     (l.lines.some(function(x){return window.MeerlyCaptionText(x,(x.num||1)-1)})||
-      (l.extraCaptions&&l.extraCaptions.length)))return true;
+  if(l.id&&l.lines.length&&!l.captionsFileId&&hasCaps)return true;
+  if(hasDev&&!l.captionsDevFileId)return true;
   return !l.id||l.lines.some(function(x){return !x.bundled&&!x.id});
 };
 M.savingToDrive=false;
@@ -112,24 +155,58 @@ M.flushPendingLessonDeletes=async function flushPendingLessonDeletes(exceptId){
   }
   M.setPendingLessonDeletes(keep);
 };
-/* captions.txt write: create or update in place. Called before
-   plain renaming, so a failed write keeps legacy filenames —
-   and their captions — exactly as they were. */
-M.writeCaptionsFile=async function writeCaptionsFile(l){
+/* Small text file write: create or update in place. */
+M.writeTextFile=async function writeTextFile(l,existingId,name,text){
   await M.ensureLessonFolder(l);
-  var text=window.MeerlyCaptions.serialize(
-    window.MeerlyCaptions.ofLesson(l));
   var blob=new Blob([text],{type:"text/plain"});
-  if(l.captionsFileId){
+  if(existingId){
     var r=await fetch("https://www.googleapis.com/upload/drive/v3/files/"+
-      l.captionsFileId+"?uploadType=media&fields=id,size",
+      existingId+"?uploadType=media&fields=id,size",
       {method:"PATCH",headers:{Authorization:"Bearer "+M.token,
         "Content-Type":"text/plain"},body:blob});
-    if(!r.ok)throw new Error("captions");
-    return await r.json();
+    if(!r.ok)throw new Error("text file");
+    return existingId;
   }
-  var up=await M.uploadFile(l,blob,"captions.txt","text/plain");
-  l.captionsFileId=up.id;return up;
+  var up=await M.uploadFile(l,blob,name,"text/plain");
+  return up.id;
+};
+/* captions.txt write. Called before plain renaming, so a
+   failed write keeps legacy filenames — and their captions —
+   exactly as they were. */
+M.writeCaptionsFile=async function writeCaptionsFile(l){
+  l.captionsFileId=await M.writeTextFile(l,l.captionsFileId,
+    "captions.txt",window.MeerlyCaptions.serialize(
+      window.MeerlyCaptions.ofLesson(l)));
+  return l.captionsFileId;
+};
+/* captions-devanagari.txt: written when Devanagari captions
+   exist, or to clear a file that is already there. */
+M.writeCaptionsDevanagariFile=
+async function writeCaptionsDevanagariFile(l){
+  if(!window.MeerlyCaptions.hasDevanagari(l)&&
+     !l.captionsDevFileId)return null;
+  l.captionsDevFileId=await M.writeTextFile(l,
+    l.captionsDevFileId,"captions-devanagari.txt",
+    window.MeerlyCaptions.serialize(
+      window.MeerlyCaptions.ofLessonDevanagari(l)));
+  return l.captionsDevFileId;
+};
+/* Queue a Drive file to trash only after this Push's writes
+   succeed (legacy manifests, replaced/deleted line wavs).
+   A failed Push never trashes the only copy students read. */
+M.queueTrashAfterPush=function queueTrashAfterPush(l,id){
+  if(!l||!id)return;
+  l.trashAfterPush=l.trashAfterPush||[];
+  if(l.trashAfterPush.indexOf(id)<0)l.trashAfterPush.push(id);
+};
+M.flushTrashAfterPush=async function flushTrashAfterPush(l){
+  if(!l||!l.trashAfterPush||!l.trashAfterPush.length)return;
+  var keep=[];
+  for(var i=0;i<l.trashAfterPush.length;i++){
+    try{await M.trashDriveFile(l.trashAfterPush[i])}
+    catch(e){keep.push(l.trashAfterPush[i])}
+  }
+  l.trashAfterPush=keep;
 };
 M.saveLessonToDrive=async function saveLessonToDrive(l){
   if(!l||M.savingToDrive)return false;
@@ -174,15 +251,23 @@ M.saveLessonToDrive=async function saveLessonToDrive(l){
       /* captions first, plain rename second: failure keeps names */
       if(l.lines.length||(l.extraCaptions&&l.extraCaptions.length))
         await M.writeCaptionsFile(l);
+      await M.writeCaptionsDevanagariFile(l);
       l.captionsDirty=false;
       if(M.renumberFiles)await M.renumberFiles(l);
     }
+    /* new files are safely written: now the old manifest /
+       replaced line wavs may go to Drive Trash */
+    await M.flushTrashAfterPush(l);
     if(l.id)l.driveName=l.name;
     l.nameConflict=false;
     l.unsynced=false;
     l.lines.forEach(function(x){x.unsynced=false});
     if(M.dirtyLesson===l)M.dirtyLesson=null;
     await M.saveLocal();
+    /* current lesson goes last, after the lesson itself is
+       safely in Drive; a failed lesson Push never writes it,
+       and a failed assignment write stays queued, dirty */
+    if(M.writeAssignmentToDrive)await M.writeAssignmentToDrive();
     return true;
   }finally{M.savingToDrive=false}
 };
@@ -194,13 +279,21 @@ M.$("saveBtn").onclick=async function(){
   M.paintRecordButtons();
   try{
     var t=await M.trimmedFile(),caption=M.$("reviewLabel").value.trim();
+    var captionDev="";
+    if(M.editIdx!=null&&M.current.lines[M.editIdx])
+      captionDev=M.current.lines[M.editIdx].captionDevanagari||"";
     if(!caption&&M.editIdx==null&&M.current.extraCaptions&&
-       M.current.extraCaptions.length)
+       M.current.extraCaptions.length){
       caption=M.current.extraCaptions.shift();
+      if(M.current.extraCaptionsDevanagari&&
+         M.current.extraCaptionsDevanagari.length)
+        captionDev=M.current.extraCaptionsDevanagari.shift();
+    }
     var num=(M.editIdx==null?M.current.lines.length:M.editIdx)+1;
     var name=String(num).padStart(3,"0")+".wav";
     var old=M.editIdx==null?null:M.current.lines[M.editIdx];
-    var line={caption:caption,size:t.file.size,dur:t.dur,name:name,
+    var line={caption:caption,captionDevanagari:captionDev,
+      size:t.file.size,dur:t.dur,name:name,
       mimeType:"audio/wav",src:URL.createObjectURL(t.file),blob:t.file,peaks:null};
     /* local only, even signed in: old Drive file is deleted on Push */
     line.unsynced=true;

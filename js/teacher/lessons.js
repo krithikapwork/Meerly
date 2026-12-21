@@ -3,6 +3,7 @@
 /* ---- lessons ---- */
 M.renderTeacherLessons=function renderTeacherLessons(){
   M.show("tLessonsScreen");M.paintStorage();
+  if(M.paintAssignment)M.paintAssignment();
   var ds=M.$("tDriveStatus");if(ds)ds.textContent=M.driveStatus();
   var so=M.$("signOutBtn");if(so)so.classList.toggle("hidden",!M.token);
   var list=M.$("teacherLessonList");list.innerHTML="";
@@ -111,9 +112,14 @@ M.renameLesson=async function renameLesson(l,newName){
   if(!M.canRename(l))return{ok:false,error:"This lesson can't be renamed."};
   if(!name)return{ok:false,error:"Name can't be empty."};
   if(name===l.name)return{ok:true};
+  var oldName=l.name;
   if(M.lessonNameTaken(name,l))
     return{ok:false,error:"A lesson with that name already exists."};
   l.name=name;
+  if(M.assignment&&String(M.assignment.lessonName||"")
+      .trim().toLowerCase()===oldName.trim().toLowerCase()){
+    M.assignment.lessonName=name;M.assignmentDirty=true;
+    if(M.persistAssignment)M.persistAssignment()}
   l.nameConflict=false;
   /* orange until Push; lines keep their own saved state */
   l.unsynced=true;
@@ -149,6 +155,13 @@ M.deleteLesson=async function deleteLesson(l){
   var i=M.tLessons.indexOf(l);
   var wasCurrent=M.current===l,wasPicked=M.picked;
   var pendingBefore=M.pendingLessonDeletes?M.pendingLessonDeletes().slice():null;
+  var assignmentBefore=M.assignment?Object.assign({},M.assignment):null,
+      assignmentDirtyBefore=!!M.assignmentDirty;
+  if(M.assignment&&String(M.assignment.lessonName||"")
+      .trim().toLowerCase()===String(l.name||"").trim().toLowerCase()){
+    M.assignment=null;
+    M.assignmentDirty=!!(M.assignmentFileIds&&M.assignmentFileIds.length);
+    if(M.persistAssignment)M.persistAssignment()}
   if(i>=0)M.tLessons.splice(i,1);
   if(M.current===l)M.current=null;
   if(M.picked>=M.tLessons.length)M.picked=Math.max(0,M.tLessons.length-1);
@@ -166,6 +179,9 @@ M.deleteLesson=async function deleteLesson(l){
     M.tLessons.splice(Math.min(i<0?M.tLessons.length:i,M.tLessons.length),0,l);
     if(pendingBefore&&M.setPendingLessonDeletes)
       M.setPendingLessonDeletes(pendingBefore);
+    M.assignment=assignmentBefore;
+    M.assignmentDirty=assignmentDirtyBefore;
+    if(M.persistAssignment)M.persistAssignment();
     if(wasCurrent)M.current=l;
     M.picked=wasPicked;
     await M.saveLocal();

@@ -480,3 +480,35 @@ body{overflow-x:hidden}
   box-shadow:0 0 0 2px rgba(217,164,65,.75)}
 .line.caption-line.waiting{box-shadow:0 0 0 2px rgba(156,43,46,.55)}
 .line.caption-line::after{left:10px;right:10px;bottom:2px}
+
+/* English | Devanagari caption toggle: quiet pill under the
+   lesson title, only when Devanagari captions exist. */
+.script-toggle{display:flex;gap:2px;width:fit-content;margin:2px auto 6px;
+  padding:2px;border:1.5px solid var(--line,#d9b98a);border-radius:999px;
+  background:rgba(255,253,246,.7)}
+.script-toggle.hidden{display:none}
+.script-toggle button{border:none;background:transparent;color:var(--ink-dim);
+  font:inherit;font-size:13px;font-weight:600;padding:5px 14px;
+  border-radius:999px;cursor:pointer;min-height:32px}
+.script-toggle button.is-picked{background:var(--marigold-soft,#f6e7c3);
+  color:var(--ink)}
+
+/* Current lesson card: first on home, library after it. */
+.current-lesson{background:var(--card-picked);
+  border:1.5px solid var(--maroon);border-radius:16px;
+  padding:14px 16px;box-shadow:0 8px 20px rgba(109,18,32,.16),
+  inset 0 0 0 1.5px rgba(217,164,65,.75)}
+.current-eyebrow{font-size:12px;font-weight:800;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--maroon-deep)}
+.current-name{font-family:"Cormorant Garamond","Newsreader",Georgia,serif;
+  font-size:24px;line-height:1.2;margin-top:3px;overflow-wrap:anywhere}
+.current-range{font-size:19px;color:var(--ink-dim);white-space:nowrap}
+.current-snippet{font-family:"Newsreader",Georgia,serif;font-style:italic;
+  font-size:15px;line-height:1.35;color:#8a3324;margin-top:3px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;overflow-wrap:anywhere}
+.current-practice{margin-top:11px;min-height:44px;padding:0 26px;
+  border:none;border-radius:999px;background:var(--btn);color:#fffaf0;
+  font:inherit;font-size:16px;font-weight:700;cursor:pointer;
+  box-shadow:0 8px 18px rgba(92,15,28,.30);transition:transform .12s}
+.current-practice:active{transform:scale(.98)}

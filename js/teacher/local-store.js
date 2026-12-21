@@ -31,19 +31,28 @@ function serialize(){
           fullExt:l.fullExt||null,fullMime:l.fullMime||null,
           fullSize:l.fullSize||0,fullDur:l.fullDur||0,
           fullDirty:!!l.fullDirty,linesFileId:l.linesFileId||null,
+          legacyLinesFileId:l.legacyLinesFileId||null,
           captionsFileId:l.captionsFileId||null,extraCaptions:l.extraCaptions||[],
+          captionsDevFileId:l.captionsDevFileId||null,
+          extraCaptionsDevanagari:l.extraCaptionsDevanagari||[],
+          trashAfterPush:l.trashAfterPush||[],
           captionsDirty:!!l.captionsDirty,
           unsynced:!!l.unsynced,nameConflict:!!l.nameConflict,
           pendingDeletes:l.pendingDeletes||[],
           fullBlob:(!l.fullId||l.fullDirty)&&l.fullBlob?l.fullBlob:null,
       lines:l.lines.map(function(x){
-        return{caption:x.caption||"",size:x.size||0,dur:x.dur||0,
+        return{caption:x.caption||"",
+          captionDevanagari:x.captionDevanagari||"",
+          size:x.size||0,dur:x.dur||0,
           name:x.name||"",mimeType:x.mimeType||"",id:x.id||null,
           num:x.num||0,bundled:!!x.bundled,ytStart:x.ytStart||0,ytEnd:x.ytEnd||0,
           ytDrive:!!x.ytDrive,fsStart:x.fsStart,fsEnd:x.fsEnd,
-          fsDrive:!!x.fsDrive,unsynced:!!x.unsynced,
+          fsDrive:!!x.fsDrive,segment:x.segment,
+          unsynced:!!x.unsynced,unsyncedAudio:!!x.unsyncedAudio,
           src:x.bundled?x.src:null,
-          blob:(!x.id&&x.blob)?x.blob:null};
+          /* a changed line wav keeps its old Drive id until
+             Push, so its new blob must persist too */
+          blob:(x.blob&&(!x.id||x.unsyncedAudio))?x.blob:null};
       })};
   });
 }
@@ -71,25 +80,33 @@ M.loadLocal=function loadLocal(){
           fullExt:l.fullExt||null,fullMime:l.fullMime||null,
           fullSize:l.fullSize||0,fullDur:l.fullDur||0,
           fullDirty:!!l.fullDirty,linesFileId:l.linesFileId||null,
+          legacyLinesFileId:l.legacyLinesFileId||null,
           captionsFileId:l.captionsFileId||null,extraCaptions:l.extraCaptions||[],
+          captionsDevFileId:l.captionsDevFileId||null,
+          extraCaptionsDevanagari:l.extraCaptionsDevanagari||[],
+          trashAfterPush:l.trashAfterPush||[],
           captionsDirty:!!l.captionsDirty,
           unsynced:!!l.unsynced,nameConflict:!!l.nameConflict,
           pendingDeletes:l.pendingDeletes||[],
           fullBlob:l.fullBlob||null,
           lines:(l.lines||[]).map(function(x){
-            var line={caption:x.caption||"",size:x.size||0,dur:x.dur||0,
+            var line={caption:x.caption||"",
+              captionDevanagari:x.captionDevanagari||"",
+              size:x.size||0,dur:x.dur||0,
               name:x.name||"",mimeType:x.mimeType||"",id:x.id||null,
               num:x.num||0,bundled:!!x.bundled,src:x.src||null,
               ytStart:x.ytStart||0,ytEnd:x.ytEnd||0,ytDrive:!!x.ytDrive,
               fsStart:x.fsStart,fsEnd:x.fsEnd,fsDrive:!!x.fsDrive,
-              unsynced:!!x.unsynced,
+              segment:x.segment,
+              unsynced:!!x.unsynced,unsyncedAudio:!!x.unsyncedAudio,
               blob:x.blob||null};
             if(line.blob)line.src=URL.createObjectURL(line.blob);
             return line;
           })};
         if(lesson.fullBlob){
           lesson.fullSrc=URL.createObjectURL(lesson.fullBlob);
-          lesson.lines.forEach(function(x){if(!x.src)x.src=lesson.fullSrc});
+          lesson.lines.forEach(function(x){
+            if(!x.src&&x.segment!==false)x.src=lesson.fullSrc});
         }
         return lesson;
       });

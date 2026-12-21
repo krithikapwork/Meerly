@@ -64,15 +64,32 @@ controls — and none of that code is even shipped on this page.
   [test mode](test-mode.md), teacher link only.
 - If the folder contains subfolders, each subfolder is a lesson; if
   it contains files directly, they form one lesson named "Lessons".
-  Stray non-media files are ignored. A folder containing
-  a lesson-named `.txt` marker (older: `000 - youtube.txt`)
-  is a YouTube lesson (see
-  [youtube lessons](youtube-lessons.md)).
+  Stray non-media files are ignored. Lesson type is read by
+  precedence (see [full-song lessons](full-song-lessons.md)):
+  `lines.txt` with a YouTube link is a YouTube lesson; numbered
+  line wavs + full recording/manifest is a full-song lesson
+  playing the line wavs (Prahlada: 20 wavs win over the old
+  5-verse `000 - lines.txt`); full + manifest alone is legacy
+  segments; a legacy `<Lesson>.txt` / `000 - youtube.txt`
+  marker is a YouTube lesson; plain media is line-by-line.
 - Line order comes from plain numbered file names (`001.wav`,
-  `002.wav`); captions come from `captions.txt` in the lesson
-  folder (one caption per line, blank = no caption), with legacy
-  `001 - caption.wav` filename captions as fallback only.
-  Unnumbered media sorts last.
+  `002.wav`) and manifest file order; captions come from
+  `captions.txt` (words only, one per line, blank = no
+  caption) for every type, with legacy embedded/filename
+  captions as fallback only. Unnumbered media sorts last.
+  `captions.txt` / `captions-devanagari.txt` / `lines.txt` are
+  never audio lines.
+- **English | देवनागरी toggle:** when `captions-devanagari.txt`
+  has captions, a quiet pill toggle sits under the lesson
+  title (student page and student view in the teacher link;
+  the teacher's own waveform page stays English). Default
+  English; the choice is remembered (`localStorage`
+  `meerlyCaptionScript`); a lesson without Devanagari shows no
+  toggle and English regardless of the stored choice. A
+  missing/blank Devanagari line falls back to the English
+  caption if present, else the number alone. Select,
+  highlight and long-press work the same in both scripts —
+  only the caption text swaps.
 - **Captions-only is the default (Dec 20, 2026).** Student
   practice only (standalone student page and student view inside
   the teacher link; the teacher's own lesson page keeps waveform
@@ -98,7 +115,7 @@ controls — and none of that code is even shipped on this page.
 ## Data
 
 - `localStorage`: `meerlyFolder`, `meerlySpeed`, `meerlyMode`,
-  `meerlyYourTurnVolume` only.
+  `meerlyYourTurnVolume`, `meerlyCaptionScript` only.
 - Drive audio is cached for offline practice (see
   [storage and offline](storage-and-offline.md)); phone audio never is.
 
@@ -130,3 +147,34 @@ controls — and none of that code is even shipped on this page.
   playback settings Back → practice; app settings Back/Done →
   where it was opened from; connect Back → previous; folder-error
   Back → previous; empty Home → Lessons. No dead ends.
+
+## Current lesson (Dec 21, 2026)
+
+- One current lesson for everyone, read from `assignment.txt` in
+  the root of the connected folder (the Meerly Lessons folder
+  itself, or that folder one level down when its parent was
+  connected) — never inside a lesson folder. Plain text, two
+  lines: lesson name, then a line range (`1-8`, or one line
+  `5`). No accounts, no dates. Reading is tolerant (CRLF, stray
+  spaces/blank lines, hyphen or en dash, optional "Lines"
+  before the range, extra lines ignored) so the file can be
+  edited by hand in Drive.
+- When it resolves, home shows a **Current lesson** card first,
+  library after it: "Current lesson", "<lesson> · Lines 1–8"
+  (or "Line 5"), the first caption of the range as a snippet
+  (in the student's chosen script; blank caption = no snippet),
+  and a **Practice** button. Practice opens the normal practice
+  page with only lines 1–8 selected; select/clear all,
+  portions, modes, speed, long-press and the Devanagari toggle
+  behave exactly as usual, for line-by-line, full-song and
+  YouTube lessons alike. Opening the lesson from the library
+  still selects everything.
+- No `assignment.txt`, a malformed file, a lesson that is not
+  on home, a range wholly past the lesson's end, or a failed
+  download: no card, home exactly as before, never an error.
+  A range reaching past the end clamps to the lesson's lines.
+  The card is read fresh with the folder on every home entry
+  (always-latest rule); disconnecting removes it. Student
+  view inside the teacher link shows the same card (test mode
+  resolves it against the preview lessons). The student page
+  is read-only here: no assignment controls or writing code.

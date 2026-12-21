@@ -41,64 +41,138 @@ M.parseLine=function parseLine(f){var m=String(f.name||"").match(/^(\d+)\s*-?\s*
     src:"https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media&key="+M.CFG.DRIVE_API_KEY})}
 M.isMedia=function isMedia(f){return /audio|video/.test(f.mimeType||"")||/\.(wav|mp3|m4a|aac|ogg|opus|flac|mp4|mov|webm)$/i.test(f.name||"")}
 M.byNum=function byNum(a,b){return a.num-b.num||String(a.name||"").localeCompare(String(b.name||""))}
-M.isYouTubeFile=function isYouTubeFile(f){return /\.txt$/i.test(f.name||"")&&!/^000\s*-\s*lines\.txt$/i.test(f.name||"")}
-/* A folder with a lesson-named .txt marker (older folders:
-   000 - youtube.txt) is a YouTube lesson: link +
-   markers only, lines play from the embedded player. Its lines
-   carry the Drive file id, so the student guard keeps them;
-   a phone-only YouTube lesson has no id and is dropped. */
+M.isYouTubeFile=function isYouTubeFile(f){return /\.txt$/i.test(f.name||"")&&!/^000\s*-\s*lines\.txt$/i.test(f.name||"")&&!/^captions(-devanagari)?\.txt$/i.test(f.name||"")&&!/^assignment\.txt$/i.test(f.name||"")}
+/* One lesson folder -> one lesson. Captions are separate for
+   every type: captions.txt (words only) wins over legacy
+   embedded/filename captions; captions-devanagari.txt is the
+   same order in Devanagari. Times live only in lines.txt
+   (hundredths); legacy manifests (000 - lines.txt, <Lesson>.txt,
+   000 - youtube.txt) still read and migrate on Push.
+   Precedence, so a folder mid-migration reads as the newest
+   complete lesson:
+   1. lines.txt that parses as YouTube -> YouTube lesson.
+   2. Numbered line wavs + full audio and/or a manifest
+      -> full-song lesson playing the line
+      wavs (Prahlada: 20 line wavs win over the old 5-verse
+      000 - lines.txt segments; the full audio stays for
+      re-splitting in the editor).
+   3. Full audio + manifest, no line wavs -> full-song
+      segments of the original (legacy shape).
+   4. Legacy YouTube marker -> YouTube lesson.
+   5. Plain numbered media -> line-by-line lesson.
+   captions.txt / captions-devanagari.txt / lines.txt are
+   never audio lines and never guessed as the wrong type:
+   lines.txt is told apart by its content. Files produced
+   offline by an aligner tool read unchanged. */
 M.lessonFromFiles=async function lessonFromFiles(name,files,state){
   var markerFailed=null;
   files=(Array.isArray(files)?files:[]).filter(function(f){return f&&f.id&&f.name});
-  var FS=window.MeerlyFullSong||{isFullFile:function(){return false},isLinesFile:function(){return false}};
-  var fullFile=files.filter(function(f){return FS.isFullFile(f)})[0],
-      linesFile=files.filter(function(f){return FS.isLinesFile(f)})[0];
-  if(fullFile&&linesFile){
-    try{
-        var parsedFull=FS.parseMarkers(await M.markerText(linesFile.id));
-        if(parsedFull){
-          var src="https://www.googleapis.com/drive/v3/files/"+fullFile.id+
-            "?alt=media&key="+M.CFG.DRIVE_API_KEY;
-          return{name:name,type:"full",fullId:fullFile.id,
-            fullName:fullFile.name,fullMime:fullFile.mimeType,
-            fullSize:+fullFile.size||0,linesFileId:linesFile.id,
-            fullDur:parsedFull.reduce(function(a,x){
-              return Math.max(a,x.fsEnd)},0),
-            lines:parsedFull.map(function(x,i){
-              return{num:i+1,caption:x.caption,fsStart:x.fsStart,
-                fsEnd:x.fsEnd,dur:x.dur,id:fullFile.id,src:src,
-                mimeType:fullFile.mimeType,size:0,fsDrive:true}})};
-        }
-    }catch(e){markerFailed=e}
-    /* markers unreadable/malformed: use whatever media is here */
+  var FS=window.MeerlyFullSong||{isFullFile:function(){return false},
+    isLinesFile:function(){return false},
+    isLegacyLinesFile:function(){return false}};
+  var CAP=window.MeerlyCaptions||{isFile:function(){return false},
+    isDevanagariFile:function(){return false},
+    parse:function(){return[]},apply:function(){return[]},
+    applyDevanagari:function(){return[]}};
+  function first(pred){return files.filter(pred)[0]||null}
+  var fullFile=first(function(f){return FS.isFullFile(f)}),
+      linesFile=first(function(f){return FS.isLinesFile(f)}),
+      legacyLinesFile=first(function(f){return FS.isLegacyLinesFile(f)}),
+      capFile=first(function(f){return CAP.isFile(f)}),
+      capDevFile=first(function(f){return CAP.isDevanagariFile(f)});
+  var mediaLines=files.filter(function(f){
+    return M.isMedia(f)&&!FS.isFullFile(f)}).map(M.parseLine).sort(M.byNum);
+  async function textOf(file){
+    if(!file)return null;
+    try{return await M.markerText(file.id)}
+    catch(e){markerFailed=markerFailed||e;return null}
   }
-  var yts=window.MeerlyYouTube?window.MeerlyYouTube.markerCandidates(files,name):[];
+  var linesText=await textOf(linesFile),
+      legacyText=await textOf(legacyLinesFile),
+      capsText=await textOf(capFile),
+      capsDevText=await textOf(capDevFile);
+  var caps=capsText==null?null:CAP.parse(capsText),
+      capsDev=capsDevText==null?null:CAP.parse(capsDevText);
+  function applyCaps(lesson){
+    if(caps){lesson.captionsFileId=capFile.id;
+      lesson.extraCaptions=CAP.apply(lesson.lines,caps)}
+    if(capsDev){lesson.captionsDevFileId=capDevFile.id;
+      lesson.extraCaptionsDevanagari=
+        CAP.applyDevanagari(lesson.lines,capsDev)}
+    return lesson;
+  }
+  function fullBase(){
+    return{name:name,type:"full",
+      fullId:fullFile?fullFile.id:null,
+      fullName:fullFile?fullFile.name:null,
+      fullMime:fullFile?fullFile.mimeType:null,
+      fullSize:fullFile?(+fullFile.size||0):0,
+      linesFileId:linesFile?linesFile.id:null,
+      legacyLinesFileId:legacyLinesFile?legacyLinesFile.id:null};
+  }
+  /* 1 · lines.txt as a YouTube manifest */
+  var ytParsed=linesText&&window.MeerlyYouTube?
+    window.MeerlyYouTube.parseMarkers(linesText):null;
+  if(ytParsed){
+    return applyCaps({name:name,type:"youtube",
+      youtubeId:ytParsed.youtubeId,
+      linesFileId:linesFile.id,
+      lines:ytParsed.lines.map(function(l,i){
+        return Object.assign({},l,{num:i+1,id:linesFile.id,
+          ytDrive:true})})});
+  }
+  var fullParsed=(linesText&&FS.parseManifest?
+      FS.parseManifest(linesText):null)||
+    (legacyText&&FS.parseManifest?FS.parseManifest(legacyText):null);
+  /* 2 · line wavs win: students play the tight clips */
+  if(mediaLines.length&&(fullFile||fullParsed)){
+    var wavLesson=fullBase();
+    wavLesson.fullDur=fullParsed?fullParsed.lines.reduce(
+      function(a,x){return Math.max(a,x.fsEnd)},0):0;
+    wavLesson.lines=mediaLines.map(function(l,i){
+      var t=fullParsed&&fullParsed.lines[i];
+      return Object.assign({},l,{num:i+1,segment:false,
+        fsStart:t?t.fsStart:undefined,fsEnd:t?t.fsEnd:undefined,
+        dur:t?t.dur:(l.dur||0),fsDrive:true,
+        caption:(t&&t.caption)||l.caption});
+    });
+    return applyCaps(wavLesson);
+  }
+  /* 3 · legacy full-song segments of the original */
+  if(fullFile&&fullParsed){
+    var src="https://www.googleapis.com/drive/v3/files/"+fullFile.id+
+      "?alt=media&key="+M.CFG.DRIVE_API_KEY;
+    var segLesson=fullBase();
+    segLesson.fullDur=fullParsed.lines.reduce(function(a,x){
+      return Math.max(a,x.fsEnd)},0);
+    segLesson.lines=fullParsed.lines.map(function(x,i){
+      return{num:i+1,caption:x.caption,fsStart:x.fsStart,
+        fsEnd:x.fsEnd,dur:x.dur,id:fullFile.id,src:src,
+        mimeType:fullFile.mimeType,size:0,fsDrive:true,
+        segment:true}});
+    return applyCaps(segLesson);
+  }
+  /* 4 · legacy YouTube marker (<Lesson>.txt / 000 - youtube.txt
+     / any .txt whose content parses as one) */
+  var yts=window.MeerlyYouTube?
+    window.MeerlyYouTube.markerCandidates(files,name).filter(
+      function(f){return !linesFile||f.id!==linesFile.id}):[];
   for(var yi=0;yi<yts.length;yi++){
-    var yt=yts[yi];
-    try{
-        var parsed=window.MeerlyYouTube.parseMarkers(
-          await M.markerText(yt.id));
-        if(parsed)return{name:name,type:"youtube",youtubeId:parsed.youtubeId,
-          lines:parsed.lines.map(function(l,i){
-            return Object.assign({},l,{num:i+1,id:yt.id})})};
-    }catch(e){markerFailed=e}
-    /* try the next .txt; unreadable markers fall back to media */
+    var yt=yts[yi],ytText=await textOf(yt);
+    if(ytText==null)continue;
+    var parsed=window.MeerlyYouTube.parseMarkers(ytText);
+    if(parsed)return applyCaps({name:name,type:"youtube",
+      youtubeId:parsed.youtubeId,ytFileId:yt.id,
+      ytFileName:yt.name,
+      lines:parsed.lines.map(function(l,i){
+        return Object.assign({},l,{num:i+1,id:yt.id,
+          ytDrive:true})})});
   }
-  var media={name:name,lines:files.filter(function(f){
-    return M.isMedia(f)&&!FS.isFullFile(f)}).map(M.parseLine).sort(M.byNum)};
-  /* captions.txt is the caption source; filename captions are
-     legacy fallback only. It is never an audio line. */
-  var capFile=files.filter(function(f){
-    return window.MeerlyCaptions&&window.MeerlyCaptions.isFile(f)})[0];
-  if(capFile&&media.lines.length){
-    try{
-      var caps=window.MeerlyCaptions.parse(await M.markerText(capFile.id));
-      media.captionsFileId=capFile.id;
-      media.extraCaptions=window.MeerlyCaptions.apply(media.lines,caps);
-    }catch(e){markerFailed=markerFailed||e}
-  }
-  /* Nothing usable AND a marker download failed: that is a
-     load failure (Retry), not an empty folder. A marker that
+  /* 5 · plain media lines (a lone full file is not a line) */
+  var media={name:name,lines:mediaLines};
+  applyCaps(media);
+  /* Nothing usable AND a download failed: that is a load
+     failure (Retry), not an empty folder. A file that
      downloaded but did not parse stays tolerant/no-lessons. */
   if(!media.lines.length&&markerFailed&&state){
     state.failed=true;
@@ -116,6 +190,44 @@ M.studentLessons=function studentLessons(lessons){
       return x.bundled||x.id})});
   }).filter(function(l){return l.lines.length})};
 
+/* Current lesson (assignment.txt in the root of the connected
+   folder — the Meerly Lessons folder itself, or that folder
+   one level down when its parent was connected): read-only
+   here, same for everyone. Missing, malformed or pointing at
+   a lesson that is not on home = no card, home unchanged;
+   a range reaching past the lesson's end clamps. A failed
+   download is also just no card — it never breaks home. */
+M.assignment=null;M.assignmentFolderId=null;
+M.readAssignment=async function readAssignment(top){
+  try{
+    var A=window.MeerlyAssignment;if(!A)return null;
+    var file=A.findFile(top);
+    if(!file){
+      var root=(Array.isArray(top)?top:[]).filter(function(f){
+        return f&&f.id&&/folder/.test(f.mimeType||"")&&
+          String(f.name||"").trim().toLowerCase()==="meerly lessons"})[0];
+      if(root)file=A.findFile(await M.driveList(root.id));
+    }
+    if(!file)return null;
+    return A.parse(await M.markerText(file.id));
+  }catch(e){return null}};
+M.currentLessonCard=function currentLessonCard(list){
+  var A=window.MeerlyAssignment;
+  var r=A?A.resolve(M.assignment,M.lessons):null;
+  if(!r||!list)return;
+  var snippet=A.snippet(r.lesson,r.start);
+  var card=document.createElement("div");
+  card.className="current-lesson";
+  card.innerHTML='<div class="current-eyebrow">Current lesson</div>'+
+    '<div class="current-name">'+esc(r.lesson.name)+
+    ' <span class="current-range">\u00b7 '+
+    esc(A.label(r.start,r.end))+'</span></div>'+
+    (snippet?'<div class="current-snippet">'+esc(snippet)+'</div>':'')+
+    '<button class="current-practice" type="button">Practice</button>';
+  card.querySelector(".current-practice").onclick=function(){
+    M.picked=r.index;M.openLesson(r.index,{start:r.start,end:r.end})};
+  list.appendChild(card);
+};
 /* Lessons may sit one level deeper than expected (connected
    folder -> Meerly Lessons -> lesson -> lines), and media may
    sit beside subfolders: collect both. A subfolder that
@@ -191,11 +303,13 @@ M.connect=async function connect(link,origin){
     if(explicit){var et=document.querySelector("#folderErrorScreen .err-title");
       if(et)et.innerHTML=M.CFG.DRIVE_API_KEY?"Can't open<br>this folder":"Drive isn't<br>connected yet";
       M.show("folderErrorScreen");return}
+    M.assignment=null;M.assignmentFolderId=null;
     M.driveConnected=false;M.driveState="unreadable";
     M.driveMsg="Can't read this folder";
     if(!M.lessons.length)M.lessons=[M.DEFAULT_LESSON];
     M.renderLessons();return}
   var gen=(M._connectGen=(M._connectGen||0)+1);
+  if(M.folderId(link)!==M.assignmentFolderId)M.assignment=null;
   M.connecting=true;M.driveMsg="";
   if(M.paintConnect)M.paintConnect();
   if(M.$("connectBtn"))M.$("connectBtn").textContent="Connecting…";
@@ -210,12 +324,14 @@ M.connect=async function connect(link,origin){
         meta=await M.driveMeta(fid).catch(function(e){
           if(e&&e.status)throw e;return null}),
         top=await M.driveList(fid),state={failed:false},
+        assignmentP=M.readAssignment(top),
         found=await M.collectLessons(top,0,state);
     if(gen!==M._connectGen)return; /* disconnected meanwhile */
     if(meta&&meta.name)M.driveFolderName=meta.name;
     if(!found.length&&state.failed){
       var fe=new Error("folder");
       if(state.failedStatus)fe.status=state.failedStatus;throw fe}
+    M.assignment=await assignmentP;M.assignmentFolderId=fid;
     try{localStorage.meerlyFolder=link}catch(e){}
     M.driveConnected=true;M.driveLessonCount=found.length;
     M.driveState=found.length?"connected":(top.length?"no-lessons":"empty");
@@ -226,6 +342,7 @@ M.connect=async function connect(link,origin){
     M.offline=false;
   }catch(e){
     if(gen!==M._connectGen)return;
+    M.assignment=null;M.assignmentFolderId=null;
     M.driveConnected=false;M.driveLessonCount=null;
     if(e&&e.status){M.driveState="unreadable";
       M.driveMsg="Can't read this folder";M.offline=false}
@@ -265,7 +382,7 @@ M.renderLessons=function renderLessons(){
   M.lessons=M.studentLessons(M.lessons);
   M.stop();if(M.ytClose)M.ytClose();M.show("lessonsScreen");
   M.$("offlineBanner").classList.toggle("hidden",!M.offline);M.paintDriveHome();
-  var list=M.$("lessonList");list.className=M.offline?"err-lessons":"lesson-list";list.innerHTML="";
+  var list=M.$("lessonList");list.className=M.offline?"err-lessons":"lesson-list";list.innerHTML="";M.currentLessonCard(list);
   M.lessons.forEach(function(l,i){
     var b=document.createElement("button");
     b.className="lesson"+(i===M.picked&&!M.offline?" picked":"");

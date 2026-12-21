@@ -110,34 +110,53 @@ lesson, hiding the tab, and page hide all stop every YouTube player
 an unsaved lesson returns to the editor with link and lines intact
 and a controllable player — no dead end.
 
-## Data — markers, not clips
+## Data — link + times + captions, no clips
 
 - Phone: lesson type, video id, and lines (start/end seconds +
-  caption) in IndexedDB; survives reload; orange ● until saved to
-  Drive.
-- Drive: one small text file in the lesson folder,
-  `<Lesson name>.txt` (e.g. `Sudhamayee.txt`), created or
-  updated in place; older `000 - youtube.txt` markers still
-  read and are renamed to the lesson name on the next Push,
-  and renaming the lesson + Push renames folder and marker:
+  caption pair) in IndexedDB; survives reload; orange ● until
+  pushed.
+- Drive: `lines.txt` (link + times only, hundredths, gaps
+  allowed — the player jumps the pauses) + `captions.txt`
+  (words only, one per line) + optional
+  `captions-devanagari.txt` (same order):
 
   ```
   Meerly YouTube lesson
   https://www.youtube.com/watch?v=VIDEOID
-  0:00-0:42 caption words
-  1:04-1:20 more words
+  0:15.00-0:29.00
+  0:31.50-0:44.00
   ```
 
-  Plain text, readable and fixable by hand. Times are whole seconds
-  in the file. No video or audio clips are stored.
-- Students read the marker file from the folder and play portions
-  from the embedded player. A phone-only YouTube lesson never
-  appears in student view (except teacher test mode).
-- Save lesson is local only (orange ●), even signed in; explicit
-  **Push to Drive** writes/updates the marker file. Save lesson is
-  disabled until there is a video and ≥1 line.
+  Plain text, readable and fixable by hand. Caption words
+  never live in the manifest. File order is lesson order.
+  No video or audio clips are stored.
+- Legacy markers — `<Lesson name>.txt` (e.g. `Sudhamayee.txt`)
+  and older `000 - youtube.txt`, whole seconds with captions
+  embedded after the times — still read (embedded captions are
+  fallback only; `captions.txt` wins) and migrate on Push:
+  `lines.txt` + `captions.txt` are written first, then the old
+  marker goes to Drive Trash. A failed Push keeps the old
+  marker students read. Renaming the lesson + Push renames the
+  Drive folder; the manifest name no longer follows the lesson
+  name.
+- `captions.txt` / `captions-devanagari.txt` are never YouTube
+  manifests or audio lines; a full-song `lines.txt` is told
+  apart by content (no YouTube link).
+- Students read `lines.txt` + captions from the folder and
+  play portions from the embedded player, captions-only below
+  the player, with the English | देवनागरी toggle under the
+  title when Devanagari exists. A phone-only YouTube lesson
+  never appears in student view (except teacher test mode).
+- Save lesson is local only (orange ●), even signed in;
+  explicit **Push to Drive** writes the files above. Save
+  lesson is disabled until there is a video and ≥1 line.
 - Teacher reorder/delete of lines is local and unsynced until
-  **Push to Drive** rewrites the marker file.
+  **Push to Drive** rewrites `lines.txt` + captions. Split,
+  merge, extend and delete preserve both caption scripts;
+  deleting a middle line leaves the gap and it round-trips.
+- The **Captions** page (paste-all + per-line, both scripts,
+  plain mismatch count) works for YouTube lessons from the
+  practice page, as for every type.
 
 ## Acceptance checks
 
@@ -155,9 +174,10 @@ and a controllable player — no dead end.
   it back); without Undo the gap survives Save → Push → student
   view. Extend ±2/±10 moves the boundary and the neighbour;
   Merge ↑/↓ joins lines and captions.
-- Caption, Save → orange; Push writes the same markers; practise
+- Caption, Save → orange; Push writes lines.txt + captions.txt
+  (legacy marker to Trash after the write); practise
   1→2→loop, Stop, deselect, long-press Line 2; leave while
   playing → silence; reopen → Review, controllable player.
 - Player fully visible in editor and practice; expand/smaller;
-  editor speed starts at 1×; stamp v42 in the bottom border.
+  editor speed starts at 1×; stamp v45 in the bottom border.
 - iPhone embed audibility/advance needs the device check.

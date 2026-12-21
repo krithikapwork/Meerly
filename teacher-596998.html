@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="css/teacher.css?v=33">
+<link rel="stylesheet" href="css/teacher.css?v=45">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -112,6 +112,10 @@
     <div class="title-nav-row">
       <button class="back-btn" id="practiceBack" type="button" aria-label="Back — Lessons" title="Back — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
       <h2 class="app-title" id="lessonTitle"></h2>
+    </div>
+    <div id="scriptToggle" class="script-toggle hidden" role="group" aria-label="Caption language">
+      <button id="scriptEnglish" type="button" aria-pressed="true">English</button>
+      <button id="scriptDevanagari" type="button" aria-pressed="false">देवनागरी</button>
     </div>
     <div class="select-row">
       <span class="count" id="selectCount"></span>
@@ -265,6 +269,22 @@
       <span class="new-lesson-msg" id="newLessonMsg" role="status"></span>
       <button class="create-lesson-btn" id="createLessonBtn" type="button" disabled>Create</button>
     </div>
+    <button class="current-lesson-btn" id="currentLessonBtn" type="button" aria-expanded="false">Current lesson</button>
+    <div class="current-lesson-panel" id="currentLessonPanel" hidden>
+      <select id="currentLessonSel" aria-label="Current lesson"></select>
+      <div class="current-range-row">
+        <label for="currentFrom">Lines</label>
+        <input id="currentFrom" type="number" inputmode="numeric" min="1" aria-label="From line">
+        <span aria-hidden="true">–</span>
+        <input id="currentTo" type="number" inputmode="numeric" min="1" aria-label="To line">
+      </div>
+      <div class="current-actions">
+        <button class="current-save-btn" id="currentSaveBtn" type="button">Save</button>
+        <button class="save-drive-btn hidden" id="currentPushBtn" type="button">Push to Drive</button>
+        <button class="current-clear-btn" id="currentClearBtn" type="button">Clear</button>
+      </div>
+      <p class="current-status" id="currentStatus" role="status"></p>
+    </div>
     <p class="drive-status" id="tDriveStatus" role="status"></p>
     <div class="state-banner warn hidden" id="tStorageBanner" role="status">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 4 2.5 20h19Z"/><path d="M12 10v4.5M12 17.3v.1"/></svg>
@@ -351,7 +371,8 @@
       <button class="back-btn" id="tCaptionsBack" type="button" aria-label="Back — lesson" title="Back — lesson"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
     </div>
     <h2 class="app-title" id="captionsTitle">Captions</h2>
-    <textarea id="captionsPaste" class="captions-paste" rows="8" aria-label="Paste captions, one per line" placeholder="One caption per line"></textarea>
+    <textarea id="captionsPaste" class="captions-paste" rows="8" aria-label="Paste captions, one per line" placeholder="English — one caption per line"></textarea>
+    <textarea id="captionsPasteDevanagari" class="captions-paste" rows="8" aria-label="Paste Devanagari captions, one per line" placeholder="देवनागरी — one caption per line"></textarea>
     <p class="captions-count" id="captionsCount" role="status"></p>
     <div id="captionsList" class="captions-list"></div>
     <button class="done-btn" id="captionsSaveBtn" type="button">Save</button>
@@ -470,6 +491,8 @@
         <option value="90">Every 90s</option>
       </select>
     </div>
+    <textarea id="fsCaptionsPaste" class="captions-paste" rows="6" aria-label="Paste captions, one per line" placeholder="One caption per line"></textarea>
+    <button class="done-btn" id="fsSplitCaptionsBtn" type="button" disabled>Split into lines</button>
     <p class="yt-error hidden" id="fsError" role="status"></p>
     <div class="yt-lines" id="fsLines"></div>
     <button class="done-btn" id="fsSaveBtn" type="button" disabled>Save lesson</button>
@@ -487,32 +510,33 @@
   <span id="undoToastText">Deleted</span>
   <button type="button" id="undoToastBtn">Undo</button>
 </div>
-<script src="config.js?v=44"></script>
-<script src="js/teacher/config.js?v=44"></script>
-<script src="assets/mirabai.js?v=44"></script>
-<script src="assets/bundled-lesson.js?v=44"></script>
-<script src="js/shared/helpers.js?v=44"></script>
-<script src="js/shared/youtube.js?v=44"></script>
-<script src="js/shared/full-song.js?v=44"></script>
-<script src="js/teacher-practice/state.js?v=44"></script>
-<script src="js/teacher-practice/lessons-drive.js?v=44"></script>
-<script src="js/teacher-practice/waveform-controls.js?v=44"></script>
-<script src="js/teacher-practice/lesson-lines.js?v=44"></script>
-<script src="js/teacher-practice/playback.js?v=44"></script>
-<script src="js/teacher-practice/navigation-settings.js?v=44"></script>
-<script src="js/teacher/state.js?v=44"></script>
-<script src="js/teacher/local-store.js?v=44"></script>
-<script src="js/teacher/view-switch.js?v=44"></script>
-<script src="js/teacher/test-mode.js?v=44"></script>
-<script src="js/teacher/sign-in-drive.js?v=44"></script>
-<script src="js/teacher/lessons.js?v=44"></script>
-<script src="js/teacher/lesson-edit.js?v=44"></script>
-<script src="js/teacher/record.js?v=44"></script>
-<script src="js/teacher/record-trim-playback.js?v=44"></script>
-<script src="js/teacher/save-upload.js?v=44"></script>
-<script src="js/teacher/captions.js?v=44"></script>
-<script src="js/teacher-practice/youtube-playback.js?v=44"></script>
-<script src="js/teacher/youtube-lesson.js?v=44"></script>
-<script src="js/teacher/full-song.js?v=44"></script>
+<script src="config.js?v=45"></script>
+<script src="js/teacher/config.js?v=45"></script>
+<script src="assets/mirabai.js?v=45"></script>
+<script src="assets/bundled-lesson.js?v=45"></script>
+<script src="js/shared/helpers.js?v=45"></script>
+<script src="js/shared/youtube.js?v=45"></script>
+<script src="js/shared/full-song.js?v=45"></script>
+<script src="js/teacher-practice/state.js?v=45"></script>
+<script src="js/teacher-practice/lessons-drive.js?v=45"></script>
+<script src="js/teacher-practice/waveform-controls.js?v=45"></script>
+<script src="js/teacher-practice/lesson-lines.js?v=45"></script>
+<script src="js/teacher-practice/playback.js?v=45"></script>
+<script src="js/teacher-practice/navigation-settings.js?v=45"></script>
+<script src="js/teacher/state.js?v=45"></script>
+<script src="js/teacher/local-store.js?v=45"></script>
+<script src="js/teacher/view-switch.js?v=45"></script>
+<script src="js/teacher/test-mode.js?v=45"></script>
+<script src="js/teacher/sign-in-drive.js?v=45"></script>
+<script src="js/teacher/lessons.js?v=45"></script>
+<script src="js/teacher/assignment.js?v=45"></script>
+<script src="js/teacher/lesson-edit.js?v=45"></script>
+<script src="js/teacher/record.js?v=45"></script>
+<script src="js/teacher/record-trim-playback.js?v=45"></script>
+<script src="js/teacher/save-upload.js?v=45"></script>
+<script src="js/teacher/captions.js?v=45"></script>
+<script src="js/teacher-practice/youtube-playback.js?v=45"></script>
+<script src="js/teacher/youtube-lesson.js?v=45"></script>
+<script src="js/teacher/full-song.js?v=45"></script>
 </body>
 </html>
