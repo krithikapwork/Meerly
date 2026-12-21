@@ -183,6 +183,7 @@ with sync_playwright() as pw:
             assert t.evaluate('MeerlyStudent.curMedia.playbackRate===2 && MeerlyStudent.curMedia.currentTime>=0.59')
             t.wait_for_function("phase.innerText==='Your turn'")
             assert t.evaluate('MeerlyStudent.curMedia.currentTime>=0.59')
+            assert t.evaluate('MeerlyStudent.curMedia.volume > .006 && MeerlyStudent.curMedia.volume < .008')
         tap('#listView')
         assert t.is_visible('#lines') and t.is_visible('#stopBtn')
         assert t.is_visible('#lines .rail')

@@ -162,8 +162,8 @@ M.playLine=function playLine(idx,fromTimer,turn){
      line's element is silenced. */
   M.current.lines.forEach(function(l){
     if(l!==line&&l.mediaEl){l.mediaEl.onended=null;l.mediaEl.pause()}});
-  m.muted=false;m.volume=1;
   if(M.setGuide)M.setGuide(m,turn);
+  else{m.muted=false;m.volume=1}
   try{m.preservesPitch=true}catch(e){}
   m.playbackRate=(+M.$("speed").value>0?+M.$("speed").value:1);
   if(line.end-line.start<0.02999){line.start=0;line.end=1}
@@ -323,7 +323,8 @@ M.playLine=function playLine(idx,fromTimer,turn){
       if(!stallRetried){stallRetried=true;lastProgress=Date.now();
         /* one automatic reload/re-prime retry before giving up */
         try{m.load();m.currentTime=startT}catch(e){}
-        m.muted=false;m.volume=1;if(M.setGuide)M.setGuide(m,turn);tryPlay();
+        if(M.setGuide)M.setGuide(m,turn);else{m.muted=false;m.volume=1}
+        tryPlay();
       }else{M.failStop(idx,{reason:"playback stalled"},m);return}}
     if(dur){
       if(head)head.style.left=((seg?FS.segFrac(line,ct):ct/dur)*100)+"%";

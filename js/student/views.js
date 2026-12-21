@@ -14,8 +14,12 @@
   const mode=name=>document.querySelector('[data-mode="'+name+'"]');
   mode("along").lastElementChild.textContent="Recite along";
   mode("twice").lastElementChild.textContent="Repeat twice after teacher";
-  $("yourTurnVolume").step="1";
-  $("yourTurnVolume").value=4;
+  // Approximate a halving in perceived loudness per 10 dB drop.
+  // 5% on this scale is about -43 dB relative to the original.
+  const repeatPercent=5;
+  const guideGain=10**(Math.log2(repeatPercent/100)/2);
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||
+    (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   let initial="twice";
   try{initial=M.preferences.meerlyMode||initial}catch{}
   document.querySelectorAll("#modeList .mode").forEach(button=>{
@@ -45,8 +49,11 @@
   // iOS can ignore HTMLMediaElement.volume. Prepare a quiet mono WAV
   // from the loaded clip, keeping the original media and Safari tap intact.
   const probe=new Audio();
-  try{probe.volume=.04}catch{}
-  const fixedVolume=Math.abs(probe.volume-.04)>.001;
+  try{probe.volume=guideGain}catch{}
+  const fixedVolume=Math.abs(probe.volume-guideGain)>.001;
+  // Embedded YouTube has its own integer volume scale and no PCM access.
+  $("yourTurnVolume").step="1";
+  $("yourTurnVolume").value=ios||fixedVolume?0:repeatPercent;
   const guide=new Audio();
   guide.setAttribute("playsinline","");
   let source="",guideUrl="",pending=0;
@@ -68,7 +75,7 @@
         if(at+size>bytes.byteLength)break;
         if(id===0x666d7420&&size>=16)pcm=raw.getUint16(at,true)===1&&raw.getUint16(at+14,true)===16;
         if(pcm&&id===0x64617461){
-          for(let j=at;j+1<at+size;j+=2)raw.setInt16(j,raw.getInt16(j,true)*.04,true);
+          for(let j=at;j+1<at+size;j+=2)raw.setInt16(j,raw.getInt16(j,true)*guideGain,true);
           return raw;
         }
         at+=size+(size%2);
@@ -86,7 +93,7 @@
     wav.setUint32(24,rate,true);wav.setUint32(28,rate*2,true);
     wav.setUint16(32,2,true);wav.setUint16(34,16,true);
     tag(36,"data");wav.setUint32(40,samples.length*2,true);
-    for(let i=0;i<samples.length;i++)wav.setInt16(44+2*i,samples[i]*32767*.04,true);
+    for(let i=0;i<samples.length;i++)wav.setInt16(44+2*i,samples[i]*32767*guideGain,true);
     return wav;
   }
   async function prepare(media){
@@ -119,7 +126,7 @@
     return turn&&guideUrl&&source===media.src?guide:media;
   };
   M.setGuide=function(media,quiet){
-    if(!fixedVolume)media.volume=quiet ? .04 : 1;
+    if(!fixedVolume){media.volume=quiet ? guideGain : 1;media.muted=false}
     else media.muted=!!quiet&&media!==guide;
   };
 

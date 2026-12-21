@@ -527,7 +527,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
          rounds. Practice along: straight on. */
       if (md === "along" || !(segLen > 0)) { advance(); return }
       if (!phase || !phase.quiet) { playIdx(curIdx, { quiet: true, round: phase ? phase.round : 0 }); return }
-      if (md === "twice" && phase.round < 1) { playIdx(curIdx, { quiet: false, round: 1 }); return }
+      if (md === "twice" && phase.round < 1) { playIdx(curIdx, { quiet: !!M.useR2, round: 1 }); return }
       advance();
     }
     function advance() {
