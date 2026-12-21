@@ -674,7 +674,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (!line || line.inScope === false) return;
       if (!line.sel) {
         line.sel = true;
-        if (line.el) { line.el.classList.add("selected"); line.el.setAttribute("aria-pressed", "true") }
+        if (line.el) { line.el.classList.add("selected"); line.el.setAttribute(M.addTrims?"aria-checked":"aria-pressed", "true") }
         if (hooks.updateCount) hooks.updateCount();
       }
       if (window.MeerlyPlayError) window.MeerlyPlayError.clear(M);

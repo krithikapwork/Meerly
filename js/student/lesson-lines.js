@@ -60,7 +60,7 @@ M.openLesson=function openLesson(i,range){
       line.hStart=null;line.hEnd=null;line.badge=null;
       line.durEl=null;return}
     var d=document.createElement("div");d.className="line"+(line.sel?" selected":"")+(M.captionMode?" caption-line":"");
-    d.setAttribute("role","button");d.setAttribute("aria-pressed",String(line.sel));d.tabIndex=0;
+    d.setAttribute("role",M.addTrims?"checkbox":"button");d.setAttribute(M.addTrims?"aria-checked":"aria-pressed",String(line.sel));d.tabIndex=0;
     d.innerHTML=M.captionMode?
       '<span class="caption-num">'+(idx+1)+'</span>'+
       (window.MeerlyCaptionText(line,idx)?'<span class="caption-text">'+esc(window.MeerlyCaptionText(line,idx))+'</span>':'')+

@@ -37,7 +37,7 @@ M.setSel=function setSel(line,val){
   if(line.inScope===false)val=false; /* scoped out: never joins */
   line.sel=val;
   if(line.el){line.el.classList.toggle("selected",val);
-    line.el.setAttribute("aria-pressed",String(val))}
+    line.el.setAttribute(M.addTrims?"aria-checked":"aria-pressed",String(val))}
   M.updateCount();
   /* Deselecting the line that is playing (or in its repeat pause)
      skips it straight away. Any other deselection simply removes

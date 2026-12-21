@@ -135,7 +135,7 @@ with sync_playwright() as pw:
         tap('#settingsBtn')
         tap('#scriptEnglish')
         tap('#settingsDone')
-        tap('#chooseLines')
+        tap('#listView')
         tap('#clearAll')
         assert t.is_disabled('#playBtn')
         tap('#selectAll')
@@ -149,24 +149,33 @@ with sync_playwright() as pw:
             t.mouse.move(x+delta*box['width'],y,steps=5)
             t.mouse.up()
         assert t.is_disabled('#clearPortions')
-        assert t.is_visible('#focusTrim .rail')
-        drag_range('#focusTrim',0,.15)
-        drag_range('#focusTrim',1,-.25)
+        assert t.is_visible('#lines .rail')
+        drag_range('#lines',0,.15)
+        drag_range('#lines',1,-.25)
         assert t.locator('.trimmed').count()==1
         tap('#listView')
         assert t.locator('#lines .portionBar:visible').count()==9
         drag_range('#lines',.5,.1)
         assert t.evaluate('()=>{const l=MeerlyStudent.current.lines[3];return Math.abs(l.start-.25)<.02 && Math.abs(l.end-l.start-.6)<.02}')
+        assert t.get_by_role('checkbox',checked=True).count()==9
+        assert t.evaluate('''() => [...document.querySelectorAll("#lines .line")].every(row=>{
+          const caption=row.querySelector('.caption-text'),box=caption.getBoundingClientRect();
+          const bar=row.nextElementSibling;
+          return box.height>1.8*parseFloat(getComputedStyle(caption).lineHeight)
+            &&bar.matches('.portionBar')&&bar.getBoundingClientRect().top>=box.bottom-1
+            &&row.getBoundingClientRect().top+12<box.top+parseFloat(getComputedStyle(caption).lineHeight)
+        })''')
         snap('portion')
         t.locator('.line').nth(1).tap()
+        assert t.get_by_role('checkbox',checked=False).count()==1
         tap('#clearPortions')
         assert t.locator('.trimmed').count()==0 and t.locator('.line.selected').count()==8
         assert t.is_disabled('#clearPortions')
         tap('#selectAll')
-        tap('#focusView')
         if w==390:
-            drag_range('#focusTrim',0,.25)
+            drag_range('#lines',0,.25)
             t.select_option('#rate','2')
+        tap('#focusView')
         tap('#playBtn')
         t.wait_for_function('document.querySelector("audio").currentTime>0.05')
         if w==390:
@@ -178,7 +187,7 @@ with sync_playwright() as pw:
         assert t.is_visible('#lines .rail')
         drag_range('#lines',1,-.1)
         assert t.is_visible('#stopBtn')
-        tap('#chooseLines')
+        tap('#focusView')
         assert not t.is_visible('#lines .rail')
         t.select_option('#rate','0.75')
         tap('#focusView')
@@ -199,10 +208,8 @@ with sync_playwright() as pw:
             tap('button.lesson:has-text("' + lesson + '")')
             t.wait_for_selector('.lesson-retry' if lesson == 'Broken' else '.line')
             if w==390 and lesson in ('Full','Video'):
-                tap('#chooseLines')
                 drag_range('#lines',1,-.3)
                 assert t.locator('.trimmed').count()==1
-                tap('#chooseLines')
             if lesson == 'Full':
                 tap('#playBtn')
                 t.wait_for_function('document.querySelector("audio").currentTime>0.05')

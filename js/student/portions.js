@@ -3,12 +3,12 @@
   if(!M.useR2)return;
   const $=id=>document.getElementById(id);
   const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
-  const focus=$("focusTrim");
-  let shown=null,dragging=null;
+  let dragging=null;
   function update(line){
     line.el.classList.toggle("trimmed",line.start>0||line.end<1);
     const a=Math.round(line.start*1000),b=Math.round(line.end*1000);
-    for(const bar of line.sliders){
+    const bar=line.slider;
+    if(bar){
       bar.style.setProperty("--a",a/10+"%");
       bar.style.setProperty("--b",b/10+"%");
       const [left,right]=bar.querySelectorAll("[role=slider]");
@@ -74,38 +74,22 @@
   }
   M.revealPortion=function(line){
     const screen=$("practiceScreen");
-    if(dragging||!screen.classList.contains("editing")||screen.classList.contains("single"))return;
-    const list=$("lines"),bar=line.sliders?.[0];
+    if(dragging||!screen.classList.contains("listMode"))return;
+    const list=$("lines"),bar=line.slider;
     if(!bar)return;
     const bottom=bar.getBoundingClientRect().bottom-list.getBoundingClientRect().bottom;
     if(bottom>0)list.scrollBy({top:bottom,behavior:"smooth"});
   };
   M.addTrims=function(){
-    dragging=null;shown=null;
-    focus.replaceChildren();
+    dragging=null;
     M.current.lines.forEach((line,index)=>{
-      line.sliders=[];
+      line.slider=null;
       if(!line.el||line.inScope===false)return;
       const bar=slider(line,index);
       line.el.after(bar);
-      line.sliders.push(bar);update(line);
+      line.slider=bar;update(line);
     });
   };
-  M.showTrim=function(line,index){
-    if(dragging?.bar.parentElement===focus)return;
-    if(shown!==line){
-      shown=line;
-      focus.replaceChildren();
-      if(line?.sliders?.length){
-        if(!line.sliders[1])line.sliders.push(slider(line,index));
-        focus.append(line.sliders[1]);update(line);
-      }
-    }
-    $("focusCheck").hidden=!line;
-    $("focusCheck").setAttribute("aria-pressed",String(!!line?.sel));
-    $("focusCheck").textContent=line?.sel?"✓ Line "+(index+1):"○ Line "+(index+1);
-  };
-  $("focusCheck").onclick=()=>{if(shown)M.setSel(shown,!shown.sel)};
   $("clearPortions").textContent="Reset portions";
   $("clearPortions").onclick=()=>{
     for(const line of M.current.lines){
