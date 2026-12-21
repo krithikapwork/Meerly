@@ -29,7 +29,7 @@ try {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=57">
+<link rel="stylesheet" href="styles.css?v=58">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -150,10 +150,11 @@ try {
     <div class="lines" id="lines"></div>
     <p class="yt-error hidden" id="playError" role="status"></p>
     <div class="bottom-bar">
-      <select id="rate" class="hidden" aria-label="Playback speed">
-        <option value="0.5">0.5×</option><option value="0.75">0.75×</option>
-        <option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="2">2×</option>
-      </select>
+      <div id="rate" class="hidden" role="group" aria-label="Playback speed">
+        <button type="button" id="slower" aria-label="Decrease speed">−</button>
+        <output id="rateLabel" aria-live="polite">1×</output>
+        <button type="button" id="faster" aria-label="Increase speed">+</button>
+      </div>
       <button class="step hidden" id="previous" aria-label="Previous line">‹</button>
       <button class="step hidden" id="next" aria-label="Next line">›</button>
       <button class="big-btn primary" id="playBtn" type="button" aria-pressed="false">
@@ -247,22 +248,22 @@ try {
   <button type="button" id="resetStudent">Reset app</button>
   <form method="dialog"><button>Close</button></form>
 </dialog>
-<script src="config.js?v=57"></script>
-<script src="assets/mirabai.js?v=57"></script>
-<script src="assets/bundled-lesson.js?v=57"></script>
-<script src="js/shared/helpers.js?v=57"></script>
-<script src="js/shared/youtube.js?v=57"></script>
-<script src="js/shared/full-song.js?v=57"></script>
-<script src="js/student/state.js?v=57"></script>
-<script src="js/student/downloads.js?v=57"></script>
-<script src="js/student/lessons-drive.js?v=57"></script>
-<script src="js/student/waveform-controls.js?v=57"></script>
-<script src="js/student/lesson-lines.js?v=57"></script>
-<script src="js/student/playback.js?v=57"></script>
-<script src="js/student/controls-settings.js?v=57"></script>
-<script src="js/student/views.js?v=57"></script>
-<script src="js/student/portions.js?v=57"></script>
-<script src="js/student/connect-settings.js?v=57"></script>
-<script src="js/student/youtube-playback.js?v=57"></script>
+<script src="config.js?v=58"></script>
+<script src="assets/mirabai.js?v=58"></script>
+<script src="assets/bundled-lesson.js?v=58"></script>
+<script src="js/shared/helpers.js?v=58"></script>
+<script src="js/shared/youtube.js?v=58"></script>
+<script src="js/shared/full-song.js?v=58"></script>
+<script src="js/student/state.js?v=58"></script>
+<script src="js/student/downloads.js?v=58"></script>
+<script src="js/student/lessons-drive.js?v=58"></script>
+<script src="js/student/waveform-controls.js?v=58"></script>
+<script src="js/student/lesson-lines.js?v=58"></script>
+<script src="js/student/playback.js?v=58"></script>
+<script src="js/student/controls-settings.js?v=58"></script>
+<script src="js/student/views.js?v=58"></script>
+<script src="js/student/portions.js?v=58"></script>
+<script src="js/student/connect-settings.js?v=58"></script>
+<script src="js/student/youtube-playback.js?v=58"></script>
 </body>
 </html>

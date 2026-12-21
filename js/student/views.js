@@ -21,18 +21,23 @@
   document.querySelectorAll("#modeList .mode").forEach(button=>{
     button.setAttribute("aria-checked",String(button.dataset.mode===initial));
   });
-  const rate=$("rate");
-  rate.value=$("speed").value;
-  if(!rate.value)rate.value="1";
-  rate.onchange=()=>{
-    $("speed").value=rate.value;
-    $("speed").dispatchEvent(new Event("input"));
-  };
-  rate.onchange();
+  // Reuse the speed input so audio, YouTube and saved preferences stay in sync.
+  function setSpeed(value){
+    const speed=$("speed");
+    const rate=Math.max(.5,Math.min(2,Math.round(value*4)/4));
+    speed.value=rate;
+    $("rateLabel").textContent=rate+"×";
+    $("slower").disabled=rate===.5;
+    $("faster").disabled=rate===2;
+    speed.dispatchEvent(new Event("input"));
+  }
+  $("slower").onclick=()=>setSpeed(Number($("speed").value)-.25);
+  $("faster").onclick=()=>setSpeed(Number($("speed").value)+.25);
+  setSpeed(Number($("speed").value));
   $("restoreDefaults").onclick=()=>{
     mode("twice").click();
     $("scriptDevanagari").click();
-    rate.value="1";rate.onchange();
+    setSpeed(1);
     $("settingsDone").click();
   };
   settings.onclick=()=>{M.stop();M.show("settingsScreen")};

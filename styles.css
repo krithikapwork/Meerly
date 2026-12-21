@@ -585,7 +585,7 @@ body{overflow-x:hidden}
 .student #lessonTitle{flex:1;text-align:center;font-size:clamp(20px,6vw,26px)}
 .student #settingsBtn{flex:none}
 #views{display:flex;align-items:center;gap:20px;border-bottom:1px solid #dcccb7;flex:none}
-#views button,.step,#rate{color:#721933;background:none;border:none;min-height:44px;font:600 16px system-ui;padding:0 3px}
+#views button,.step{color:#721933;background:none;border:none;min-height:44px;font:600 16px system-ui;padding:0 3px}
 #views button[aria-pressed=true]{box-shadow:inset 0 -3px currentColor}
 #phase{text-align:center;font:700 22px/1.45 system-ui;min-height:32px;color:#761b31}
 .single #phase{margin-top:auto}
@@ -600,7 +600,7 @@ body{overflow-x:hidden}
 .student #practiceScreen .line.caption-line.playing-now{background:#721933;color:white}
 .student #practiceScreen .line.caption-line.waiting{background:#d4f2e7;color:#084b36;box-shadow:inset 4px 0 #11634c}
 .student .caption-line.playing-now .caption-num{color:white}
-.student #practiceScreen .bottom-bar{grid-template-columns:70px 44px minmax(0,1fr) 44px;gap:3px;align-items:center}
+.student #practiceScreen .bottom-bar{grid-template-columns:132px 44px minmax(0,1fr) 44px;gap:2px;align-items:center}
 #next{order:4}
 .step{font:32px Georgia,serif}
 .student #practiceScreen .big-btn{background:#721933;color:white;min-height:52px;border-radius:28px;padding:6px;flex-direction:row;gap:6px;font-size:16px}
@@ -677,3 +677,15 @@ body{overflow-x:hidden}
 .student .listMode .portionBar{padding-left:56px;padding-right:14px}
 .student .listMode .trimmed+.portionBar .rangeFill{background:#934328;height:3px}
 .student .listMode .portionBar.dragging [role=slider]{border-color:#721933;width:18px;height:18px}
+
+.student #rate{display:grid;grid-template-columns:repeat(3,44px);align-items:center;background:#f6e9d5;color:#721933;border-radius:24px;overflow:hidden}
+.student #rate button{width:44px;height:46px;padding:0;background:none;color:inherit;border:none;font:500 24px system-ui;touch-action:manipulation}
+.student #rate button:active{background:#efd6b6}
+.student #rate button:disabled{opacity:.35}
+.student #rate button:focus-visible{outline-offset:-4px}
+.student #rateLabel{text-align:center;font:650 14px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:360px){
+ .student #practiceScreen .bottom-bar{margin-inline:-6px}
+ .student #practiceScreen .big-btn{padding:0 2px;min-width:0}
+ .student #playBtn:disabled{font-size:13px}
+}

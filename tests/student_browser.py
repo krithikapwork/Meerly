@@ -174,7 +174,8 @@ with sync_playwright() as pw:
         tap('#selectAll')
         if w==390:
             drag_range('#lines',0,.25)
-            t.select_option('#rate','2')
+            for _ in range(4): tap('#faster')
+            assert t.is_disabled('#faster') and t.inner_text('#rateLabel')=='2×'
         tap('#focusView')
         tap('#playBtn')
         t.wait_for_function('document.querySelector("audio").currentTime>0.05')
@@ -189,7 +190,11 @@ with sync_playwright() as pw:
         assert t.is_visible('#stopBtn')
         tap('#focusView')
         assert not t.is_visible('#lines .rail')
-        t.select_option('#rate','0.75')
+        for _ in range(6 if w==390 else 2): tap('#slower')
+        assert t.is_disabled('#slower') and t.inner_text('#rateLabel')=='0.5×'
+        tap('#faster')
+        assert t.inner_text('#rateLabel')=='0.75×'
+        assert t.evaluate('MeerlyStudent.playing && MeerlyStudent.curMedia.playbackRate===0.75')
         tap('#focusView')
         assert t.is_visible('#focusPanel')
         snap('play')
@@ -227,6 +232,7 @@ with sync_playwright() as pw:
         tap('.current-practice')
         t.wait_for_selector('.line',state='attached')
         tap('#settingsBtn')
+        assert t.inner_text('#rateLabel')=='0.75×'
         assert t.locator('[data-mode=repeat]').get_attribute('aria-checked') == 'true'
         if w == 390:
             t.on("dialog", lambda dialog: dialog.accept())
