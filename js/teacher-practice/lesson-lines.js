@@ -28,10 +28,13 @@ M.openLesson=function openLesson(i,asTeacher,lesson,range){
     M.loadLesson(target).then(function(){
       if(gen!==M._openGen||M.current!==target)return;
       M.openLesson(i,asTeacher,target,range);
-    },function(){
+    },function(err){
       if(gen!==M._openGen||M.current!==target)return;
       lbox.innerHTML='<div class="lesson-loading">Couldn\'t load '+
         esc(target.name)+'</div>'+
+        '<div class="lesson-loading lesson-error">'+
+        esc(M.driveErrorMessage?M.driveErrorMessage(err):
+          "Wait a moment, then Retry.")+'</div>'+
         '<button class="line-retry-btn lesson-retry" type="button">Retry</button>';
       lbox.querySelector(".lesson-retry").onclick=function(){
         this.disabled=true;M.openLesson(i,asTeacher,target,range)};

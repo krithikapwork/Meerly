@@ -104,9 +104,15 @@ Meerly Lessons/
   attempt) on throttle/transient failures; a permission 403
   fails fast. Line-audio blob fetches retry the same way. A
   persistent download failure on open shows "Couldn't load
-  <name>" + Retry on that lesson only; home and other lessons
-  stay usable. The 25s connect deadline covers the root read:
-  zero progress is "Couldn't connect to Drive" + Retry. A
+  <name>" plus Google's actual error in plain words with its
+  code (v50: throttling "Google is throttling Drive requests
+  (403 rateLimitExceeded). Wait a minute, then Retry.",
+  permission, timeout, network, other HTTP distinct; see
+  errors.md) + Retry on that lesson only; home and other
+  lessons stay usable. Lesson open uses 3 attempts per read
+  under a hard 20s deadline, so Loading never spins forever.
+  The 25s connect deadline covers the root read: zero progress
+  shows the same named Drive error + Retry on home. A
   superseded connect cancels its queued retries, and a second
   Connect tap joins the running connect.
   Lesson metadata/captions are never cached on

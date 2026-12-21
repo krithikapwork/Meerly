@@ -525,7 +525,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v49/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v50/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -635,7 +635,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v49/);
+  assert.match(sw, /meerly-v50/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -650,8 +650,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=49/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=49/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=50/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=50/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -1132,7 +1132,7 @@ test("honest Drive status: read-fail and empty folder are plain", () => {
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     const js = read(rel);
-    assert.match(js, /Couldn't connect to Drive/, rel + " read-fail");
+    assert.match(js, /driveErrorMessage\(e\)/, rel + " named read-fail");
     assert.match(js, /This folder is empty/, rel + " empty");
     assert.match(js, /driveConnected=false/, rel + " fail clears connected");
     assert.match(js, /driveActions/, rel + " retry/change shown");
@@ -1275,7 +1275,7 @@ test("home failure vs empty: short distinct lines, Hare Rama kept", async () => 
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     const js = read(rel);
-    assert.match(js, /driveMsg="Couldn't connect to Drive"/, rel);
+    assert.match(js, /driveMsg=M\.driveErrorMessage\(e\)/, rel);
     assert.match(js, /"This folder is empty"/, rel);
     assert.doesNotMatch(js, /driveMsg="[^"]*(In Drive, share|Anyone with)/, rel + " no paragraph on home");
     assert.match(js, /lessonStub/, rel + " home stubs from root list");
@@ -1340,8 +1340,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=49/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v49/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=50/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v50/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1403,7 +1403,7 @@ test("folder states distinct: empty / no-lessons / unreadable / network, real na
     // unreadable / not shared
     r = await run(rel, (M) => {
       M.driveList = async () => { const e = new Error("folder"); e.status = 403; throw e; }; });
-    assert.equal(r.M.driveMsg, "Can't read this folder", rel);
+    assert.match(r.M.driveMsg, /Google refused Drive access \(403\)/, rel);
     assert.equal(r.M.driveState, "unreadable", rel);
     assert.equal(r.els.folderDetail.textContent, "Can't read this folder.", rel);
     assert.equal(r.M.driveConnected, false, rel);
@@ -1411,7 +1411,8 @@ test("folder states distinct: empty / no-lessons / unreadable / network, real na
     r = await run(rel, (M) => {
       M.driveMeta = async () => { throw new TypeError("fetch failed"); };
       M.driveList = async () => { throw new TypeError("fetch failed"); }; });
-    assert.equal(r.M.driveMsg, "Couldn't connect to Drive", rel);
+    assert.equal(r.M.driveMsg,
+      "Couldn't reach Drive (network). Check your connection, then Retry.", rel);
     assert.equal(r.M.driveState, "network", rel);
     // folder shapes: parent -> Meerly Lessons -> lesson; Meerly Lessons;
     // lesson folder itself; unreadable subfolder is failure, not empty
@@ -2323,7 +2324,8 @@ test("connect never hangs: real root shape + hanging marker -> Retry", async () 
     "https://drive.google.com/drive/folders/Abcdefghijklmnopqrstuv",
     "lessonsScreen");
   assert.equal(M2.connecting, false, "Connecting ends, never infinite");
-  assert.equal(M2.driveMsg, "Couldn't connect to Drive",
+  assert.equal(M2.driveMsg,
+    "Drive didn't answer in time (timeout). Wait a moment, then Retry.",
     "plain failure line for Retry");
   assert.equal(els.driveRetryBtn.disabled, false, "Retry usable");
 });
@@ -2372,8 +2374,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=49$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=49/, "student css versioned");
+    assert.match(m[1], /\?v=50$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=50/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -2882,7 +2884,7 @@ test("playback failures surface on every path, no silent skip", () => {
       f + " no extra cache download per line");
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
-  assert.match(read("sw.js"), /meerly-v49/);
+  assert.match(read("sw.js"), /meerly-v50/);
 });
 
 test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
@@ -2932,7 +2934,7 @@ test("line delete is immediate with Undo, no inline confirm", () => {
 });
 
 test("build stamp pinned visible every screen, student + teacher", () => {
-  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v49 /,
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v50 /,
     "stamp updated with SW/script version each PR");
   for (const f of ["index.html", TEACHER_HTML]) {
     const html = read(f);
@@ -3004,7 +3006,7 @@ test("youtube canonical lines.txt only; old marker names ignored", async () => {
     "Push writes lines.txt");
   assert.doesNotMatch(read("js/teacher/sign-in-drive.js"),
     /markerCandidates|legacy/i, "teacher read canonical only");
-  assert.match(read("sw.js"), /meerly-v49/);
+  assert.match(read("sw.js"), /meerly-v50/);
 });
 
 test("view row on every teacher-link screen; standalone student clean", () => {
@@ -3263,10 +3265,11 @@ test("v45 Devanagari toggle: presence, absence, mismatch fallback", () => {
   assert.equal(SC.text(lesson.lines[2], 2, "devanagari"), "",
     "both missing = number only");
   assert.equal(SC.text(lesson.lines[0], 0, "english"), "one");
-  assert.equal(SC.get(), "english", "default English");
+  assert.equal(SC.get(), "devanagari", "default Devanagari (v50)");
+  SC.set("english");
+  assert.equal(SC.get(), "english", "English choice remembered");
+  assert.equal(s.localStorage.meerlyCaptionScript, "english");
   SC.set("devanagari");
-  assert.equal(SC.get(), "devanagari", "choice remembered");
-  assert.equal(s.localStorage.meerlyCaptionScript, "devanagari");
   // paint: toggle only when Devanagari exists
   const els = {};
   const mk = () => ({ textContent: "", onclick: null,
@@ -3638,10 +3641,10 @@ test("current lesson: assignment.txt parse, resolve, clamp, ignore", () => {
     "resolveAll skips missing/past-end, keeps file order");
   assert.deepEqual([...A.resolveAll([], lessons)], [], "no entries = no cards");
   assert.deepEqual([...A.resolveAll(null, lessons)], []);
-  assert.equal(A.snippet(lessons[1], 3), "cap 3",
-    "snippet is the first caption of the range");
-  s.localStorage.meerlyCaptionScript = "devanagari";
   assert.equal(A.snippet(lessons[1], 3), "देव 3",
+    "snippet defaults to Devanagari (v50)");
+  s.localStorage.meerlyCaptionScript = "english";
+  assert.equal(A.snippet(lessons[1], 3), "cap 3",
     "snippet follows the chosen script");
   assert.equal(A.inScope({ start: 2, end: 3 }, 0), false);
   assert.equal(A.inScope({ start: 2, end: 3 }, 1), true);
@@ -4155,7 +4158,8 @@ test("v49: home root-only (2 reads), lessons load lazily on open", async () => {
     h = harness(rel, () => new Promise(() => {}),
       { connectDeadlineMs: 60 });
     await h.M.connect(FOLDER, "lessonsScreen");
-    assert.equal(h.M.driveMsg, "Couldn't connect to Drive",
+    assert.equal(h.M.driveMsg,
+      "Drive didn't answer in time (timeout). Wait a moment, then Retry.",
       rel + ": zero progress is whole failure");
     assert.equal(h.M.connecting, false, rel + ": Connecting ends");
     // Second connect tap joins the running one, root read once.
@@ -4191,7 +4195,74 @@ test("v49: home root-only (2 reads), lessons load lazily on open", async () => {
       rel + ": no lesson metadata cache, Drive reads stay fresh");
     assert.match(src, /delays=\[500,1200,2500\]/, rel + " backoff kept");
   }
-  assert.match(read("sw.js"), /meerly-v49/, "SW cache bumped with stamp");
+  assert.match(read("sw.js"), /meerly-v50/, "SW cache bumped with stamp");
   assert.match(read("sw.js"), /js\/teacher\/assignment\.js/,
     "SW shell complete, no mixed-version teacher page");
+});
+
+test("v50: Google throttle error shown with code, Loading deadline", async () => {
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [],
+      driveRetryDelays: [1, 1, 1], lessonDeadlineMs: 60 };
+    const sb = { console, setTimeout, clearTimeout,
+      location: { hash: "", pathname: "/", search: "" },
+      history: { replaceState() {} },
+      navigator: { onLine: true }, localStorage: {},
+      document: { querySelector: () => null,
+        querySelectorAll: () => [], addEventListener() {} } };
+    sb.window = sb; sb.MeerlyStudent = M; sb.MeerlyTeacherPractice = M;
+    sb.addEventListener = () => {};
+    vm.runInNewContext(read("js/shared/helpers.js"), sb);
+    vm.runInNewContext(read(rel), sb);
+    const body = (reason) => JSON.stringify({ error: { code: 403,
+      message: "Rate Limit Exceeded",
+      errors: [{ domain: "usageLimits", reason }] } });
+    // 403 rateLimitExceeded JSON -> throttling wording + code
+    let e = M.parseDriveError(403, body("rateLimitExceeded"));
+    assert.equal(e.kind, "throttle", rel);
+    assert.equal(M.driveErrorMessage(e),
+      "Google is throttling Drive requests (403 rateLimitExceeded). " +
+      "Wait a minute, then Retry.", rel);
+    // 429 -> throttling too
+    e = M.parseDriveError(429, body("userRateLimitExceeded"));
+    assert.match(M.driveErrorMessage(e),
+      /throttling Drive requests \(429 userRateLimitExceeded\)/, rel);
+    // permission distinct from throttling
+    e = M.parseDriveError(403, body("forbidden"));
+    assert.equal(e.kind, "permission", rel);
+    assert.match(M.driveErrorMessage(e),
+      /refused Drive access \(403 forbidden\)/, rel);
+    // timeout distinct
+    assert.match(M.driveErrorMessage(
+      Object.assign(new Error("timeout"), { kind: "timeout" })),
+      /didn't answer in time \(timeout\)/, rel);
+    // driveFetch propagates reason through retries to rejection
+    sb.MeerlyFetchTimeout = async () => ({ ok: false, status: 403,
+      text: async () => body("quotaExceeded") });
+    await assert.rejects(M.driveFetch("https://x", { attempts: 2 }),
+      (err) => err.kind === "throttle" &&
+        err.reason === "quotaExceeded", rel + ": reason propagated");
+    // lesson open deadline: hanging read -> timeout rejection (Retry)
+    sb.MeerlyFetchTimeout = () => new Promise(() => {});
+    const stub = M.lessonStub({ id: "abc", name: "Prahlada" });
+    await assert.rejects(M.loadLesson(stub),
+      (err) => err.kind === "timeout" && err.lessonTimeout,
+      rel + ": Loading never forever");
+    assert.match(M.driveErrorMessage(
+      Object.assign(new Error("timeout"), { kind: "timeout" })),
+      /then Retry\./, rel);
+  }
+  for (const rel of ["js/student/lesson-lines.js",
+                     "js/teacher-practice/lesson-lines.js"]) {
+    assert.match(read(rel), /driveErrorMessage\(err\)/,
+      rel + ": error wording on lesson-open failure");
+    assert.match(read(rel), /lesson-retry/, rel + ": Retry kept");
+  }
+  // Devanagari default selected when present; English tap sticks.
+  assert.match(read("js/shared/helpers.js"),
+    /meerlyCaptionScript==="english"\?\s*"english":"devanagari"/,
+    "Devanagari default, English only when chosen");
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v50 /);
+  assert.match(read("sw.js"), /meerly-v50/);
 });
