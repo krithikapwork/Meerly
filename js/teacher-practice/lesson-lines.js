@@ -5,6 +5,44 @@
    hidden entirely, never loaded/played. Teacher mode ignores
    range: teacher flow unchanged, every line shown. */
 M.openLesson=function openLesson(i,asTeacher,lesson,range){
+  var target=lesson||M.lessons[i];
+  /* Lazy Drive lesson (v49), student view identical to the
+     student page: load lines/captions on open, plain loading
+     state, named Retry. Teacher local lessons carry their
+     lines already and never take this path. */
+  if(target&&target.driveFolderId&&!target.loaded){
+    M.teacherMode=!!asTeacher;
+    M.openRange=M.teacherMode?null:(range||null);
+    M.current=target;
+    M.$("teacherExtras").classList.toggle("hidden",!M.teacherMode);
+    M.$("teacherViewBar").classList.toggle("hidden",!M.teacherMode);
+    M.$("practiceStudentBtn").classList.toggle("hidden",!M.teacherMode);
+    if(M.paintTestModeBar)M.paintTestModeBar();
+    var gen=(M._openGen=(M._openGen||0)+1);
+    M.$("lessonTitle").textContent=target.name;
+    M.show("practiceScreen");
+    var lbox=M.$("lines");
+    lbox.innerHTML='<div class="lesson-loading">Loading '+
+      esc(target.name)+'\u2026</div>';
+    if(M.updateCount)M.updateCount();
+    M.loadLesson(target).then(function(){
+      if(gen!==M._openGen||M.current!==target)return;
+      M.openLesson(i,asTeacher,target,range);
+    },function(){
+      if(gen!==M._openGen||M.current!==target)return;
+      lbox.innerHTML='<div class="lesson-loading">Couldn\'t load '+
+        esc(target.name)+'</div>'+
+        '<button class="line-retry-btn lesson-retry" type="button">Retry</button>';
+      lbox.querySelector(".lesson-retry").onclick=function(){
+        this.disabled=true;M.openLesson(i,asTeacher,target,range)};
+    });
+    return;
+  }
+  if(range&&target&&target.lines&&target.lines.length){
+    if(range.start>target.lines.length)range=null;
+    else range={start:range.start,
+      end:Math.min(range.end,target.lines.length)};
+  }
   M.teacherMode=!!asTeacher;
   M.openRange=M.teacherMode?null:(range||null);
   M.$("teacherExtras").classList.toggle("hidden",!M.teacherMode);
@@ -229,6 +267,8 @@ M.openLesson=function openLesson(i,asTeacher,lesson,range){
   });
   /* toggle is student-view only; the teacher waveform page
      keeps the English transcript */
+  if(!M.current.lines.length)
+    box.innerHTML='<div class="lesson-loading">No lines in this lesson yet</div>';
   if(window.MeerlyScript)window.MeerlyScript.paint(M,!M.teacherMode);
   M.updateCount();
   if(M.current.type==="youtube"){if(M.ytOpen)M.ytOpen(M.current)}

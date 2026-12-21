@@ -7,6 +7,37 @@
    long-press, script toggle — the normal practice page.
    Opening from the library (no range) shows every line. */
 M.openLesson=function openLesson(i,range){
+  var target=M.lessons[i];
+  /* Lazy Drive lesson (v49): home only read the root list, so
+     lines/captions load now, with a plain loading state and a
+     named Retry — home is never held hostage by this read. */
+  if(target&&target.driveFolderId&&!target.loaded){
+    M.openRange=range||null;M.current=target;
+    M.stop();var gen=(M._openGen=(M._openGen||0)+1);
+    M.$("lessonTitle").textContent=target.name;
+    M.show("practiceScreen");
+    var lbox=M.$("lines");
+    lbox.innerHTML='<div class="lesson-loading">Loading '+
+      esc(target.name)+'\u2026</div>';
+    if(M.updateCount)M.updateCount();
+    M.loadLesson(target).then(function(){
+      if(gen!==M._openGen||M.current!==target)return;
+      M.openLesson(i,range);
+    },function(){
+      if(gen!==M._openGen||M.current!==target)return;
+      lbox.innerHTML='<div class="lesson-loading">Couldn\'t load '+
+        esc(target.name)+'</div>'+
+        '<button class="line-retry-btn lesson-retry" type="button">Retry</button>';
+      lbox.querySelector(".lesson-retry").onclick=function(){
+        this.disabled=true;M.openLesson(i,range)};
+    });
+    return;
+  }
+  if(range&&target&&target.lines&&target.lines.length){
+    if(range.start>target.lines.length)range=null;
+    else range={start:range.start,
+      end:Math.min(range.end,target.lines.length)};
+  }
   M.openRange=range||null;
   M.stop();M._openGen=(M._openGen||0)+1;M._srcLoads={};M._loadChain=Promise.resolve();window.MeerlyPlayError.clear(M);
   M.current=M.lessons[i];M.captionMode=window.MeerlyCaptionMode(M.current.name);
@@ -150,6 +181,8 @@ M.openLesson=function openLesson(i,range){
     if(line.cv)line.cv.addEventListener("pointercancel",function(){endDrag(true)});
     if(!isYt)M.loadLine(line,idx)
   });
+  if(!M.current.lines.length)
+    box.innerHTML='<div class="lesson-loading">No lines in this lesson yet</div>';
   if(window.MeerlyScript)window.MeerlyScript.paint(M,true);
   M.updateCount();
   if(M.current.type==="youtube"){if(M.ytOpen)M.ytOpen(M.current)}

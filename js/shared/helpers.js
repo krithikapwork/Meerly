@@ -194,6 +194,12 @@ window.MeerlyAssignment={
         want.toLowerCase())idx=i});
     if(idx<0)return null;
     var lesson=lessons[idx],n=(lesson.lines||[]).length;
+    /* Lazy stub (v49 home): line count unknown until opened,
+       so the card shows the assigned range as written and
+       openLesson clamps it to the real count after loading. */
+    if(!n&&lesson.driveFolderId&&!lesson.loaded)
+      return{lesson:lesson,index:idx,
+        start:Math.max(1,+a.start||0),end:+a.end||0};
     if(!n)return null;
     var start=Math.max(1,+a.start||0),
         end=Math.min(n,+a.end||0);
