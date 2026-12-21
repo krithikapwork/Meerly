@@ -139,9 +139,30 @@ with sync_playwright() as pw:
         tap('#clearAll')
         assert t.is_disabled('#playBtn')
         tap('#selectAll')
+        if w==390:
+            tap('.trimLine')
+            t.wait_for_selector('#trimWave.drawn')
+            t.fill('#fromTime','200')
+            t.fill('#toTime','800')
+            tap('#portionPreview')
+            t.wait_for_function("portionPreview.innerText==='Stop'")
+            snap('portion')
+            tap('#portionApply')
+            assert t.locator('.trimmed').count()==1
+            tap('.trimLine')
+            tap('#portionReset')
+            tap('#portionCancel')
+            assert t.evaluate('MeerlyStudent.current.lines[3].start')==.2
+            t.select_option('#rate','2')
         tap('#chooseLines')
+        if w==390:
+            assert '✂' in t.inner_text('#lineNo')
         tap('#playBtn')
         t.wait_for_function('document.querySelector("audio").currentTime>0.05')
+        if w==390:
+            assert t.evaluate('MeerlyStudent.curMedia.playbackRate===2 && MeerlyStudent.curMedia.currentTime>=0.59')
+            t.wait_for_function("phase.innerText==='Your turn'")
+            assert t.evaluate('MeerlyStudent.curMedia.currentTime>=0.59')
         tap('#listView')
         assert t.is_visible('#lines') and t.is_visible('#stopBtn')
         t.select_option('#rate','0.75')
@@ -162,6 +183,14 @@ with sync_playwright() as pw:
         for lesson in ['Full', 'Broken', 'Video']:
             tap('button.lesson:has-text("' + lesson + '")')
             t.wait_for_selector('.lesson-retry' if lesson == 'Broken' else '.line')
+            if w==390 and lesson in ('Full','Video'):
+                tap('#chooseLines')
+                tap('.trimLine')
+                t.wait_for_selector('#portionApply:enabled')
+                t.fill('#toTime','700')
+                tap('#portionApply')
+                assert t.locator('.trimmed').count()==1
+                tap('#chooseLines')
             if lesson == 'Full':
                 tap('#playBtn')
                 t.wait_for_function('document.querySelector("audio").currentTime>0.05')

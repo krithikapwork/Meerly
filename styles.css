@@ -644,3 +644,38 @@ body{overflow-x:hidden}
  .student .home-brand .tagline{font-size:14px}
  .student .current-practice{padding:0 9px}
 }
+
+/* Per-line portions stay out of the reading view. */
+.trimLine{display:none}
+#practiceScreen.editing:not(.loading-lesson) #lines{display:grid;grid-template-columns:minmax(0,1fr) 52px;align-content:start;align-items:center}
+.editing .trimLine,#portion button{display:block;min-height:44px;padding:0 8px;border:0;border-radius:12px;font:600 15px system-ui;background:#faebd4;color:#721933}
+.student .line.trimmed .caption-num:after{content:" ✂";display:block;font-size:17px}
+#portion{box-sizing:border-box;width:min(94vw,420px);max-height:94dvh;overflow:auto;margin:auto;padding:18px;color:#49232a;background:#fffaf0;border:none;border-radius:22px}
+#portion::backdrop{background:#26051488}
+#portion header,#portion footer,.portionTimes{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#portion h2{margin:0;font:600 24px Georgia,serif}
+#portion #portionCancel,#portion #portionReset{background:transparent}
+#portionText{font:20px/1.45 Georgia,serif;overflow-wrap:anywhere;max-height:24dvh;overflow:auto;margin:12px 0 20px}
+.portionTimes{font:600 14px system-ui;font-variant-numeric:tabular-nums}
+#trimTrack{margin:0 18px}
+#trimTrack input{display:block;margin:0 -18px;width:calc(100% + 36px);height:44px;touch-action:pan-y}
+#trimTrack input::-webkit-slider-runnable-track{background:#e6d4bf;height:3px}
+#trimTrack input::-webkit-slider-thumb{width:36px;height:36px;margin-top:-16px;border:3px solid #721933;box-shadow:0 2px 6px #49232a22}
+#trimTrack input::-moz-range-track{height:3px;background:#e6d4bf}
+#trimTrack input::-moz-range-progress{background:transparent}
+#trimTrack input::-moz-range-thumb{border:3px solid #721933}
+#trimWave{height:74px;position:relative;background:linear-gradient(transparent 48%,#d9c1aa 48% 52%,transparent 52%)}
+#trimWave.drawn{background:none}
+#trimWave canvas{display:block;width:100%;height:100%;opacity:.95}
+#trimRegion{position:absolute;right:calc(100% - var(--to));left:var(--from);top:0;bottom:0;background:#edb13736}
+#trimRegion:before,#trimRegion:after{content:"";position:absolute;width:2px;background:#721933}
+#trimRegion:before{left:0;top:-6px;bottom:0}
+#trimRegion:after{right:0;bottom:-6px;top:0}
+#trimWave:before,#trimWave:after{content:"";position:absolute;top:0;bottom:0;background:#fffaf0b8;z-index:1}
+#trimWave:before{left:0;width:var(--from)}
+#trimWave:after{right:0;width:calc(100% - var(--to))}
+#trimNote{display:block;font:14px system-ui;margin:8px 0 12px}
+#portion footer button{flex:1}
+#portion #portionApply{background:#721933;color:white}
+#portion button:disabled{opacity:.45}
+#portion button[hidden]{display:none}

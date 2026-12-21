@@ -132,7 +132,7 @@
     M.paintView();
     if(!single)M.current.lines[active]?.el?.scrollIntoView({block:"nearest"});
   }
-  M.openView=range=>{active=-1;view(!!range)};
+  M.openView=range=>{active=-1;M.addTrims?.();view(!!range)};
   $("focusView").onclick=()=>view(true);
   $("listView").onclick=()=>view(false);
   $("chooseLines").onclick=()=>view(focus,!selecting);
@@ -148,7 +148,7 @@
     screen.classList.toggle("running",!!M.playing);
     screen.classList.toggle("quiet",!!quiet);
     $("phase").textContent=quiet?"Your turn":M.playing&&M.mode()!=="along"?"Listen":"";
-    $("lineNo").textContent=line?"Line "+(i+1):"";
+    $("lineNo").textContent=line?"Line "+(i+1)+(line.start>0||line.end<1?" · ✂":""):"";
     const text=line?window.MeerlyScript.text(line,i,M.captionScript)||"Line "+(i+1):"Select lines to practise";
     if($("verse").textContent!==text)$("verse").textContent=text;
     if(active!==i||!M.playing)M.paintProgress(0);
