@@ -62,7 +62,13 @@ M.refreshButtons=function refreshButtons(){
        there to clear — but not on a line that failed to load,
        whose waveform (and portion) is no longer on screen. */
     if(!l.error&&(l.start>0.001||l.end<0.999))portions++});
-  M.$("playBtn").disabled=M.playing||!M.current||sel===0||!!M.ytBlocked;
+  var loading=false;
+  if(M.audioStore&&!M.playing&&M.current&&M.current.type!=="youtube"){
+    var first=M.current.lines[M.playStartIndex()];
+    loading=!!first&&first.ready===false;
+  }
+  if(M.audioStore&&!M.playing)M.$("playLabel").textContent=loading?"Loading…":"Play";
+  M.$("playBtn").disabled=M.playing||loading||!M.current||sel===0||!!M.ytBlocked;
   M.$("stopBtn").disabled=!M.playing;
   M.$("selectAll").disabled=!M.current||selable===0||sel>=selable;
   M.$("clearAll").disabled=!M.current||sel===0;

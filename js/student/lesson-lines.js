@@ -201,6 +201,7 @@ M.openLesson=function openLesson(i,range){
 M.loadLine=function loadLine(line,idx){
   window.MeerlyQueueLine(M,line,line.mediaEl,function(r){
     line.error=false;
+    if(M.audioStore)M.refreshButtons();
     if(!r)return; /* waveform only — the line still plays */
     if(window.MeerlyFullSong&&window.MeerlyFullSong.isSegment(line)&&r.dur){
       var a=line.fsStart/r.dur,b=line.fsEnd/r.dur;

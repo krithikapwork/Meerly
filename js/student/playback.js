@@ -390,15 +390,19 @@ M.finish=function finish(line,len,speed,mySeg){
     if(M.playing&&mySeg===M.seg)M.advance();
   },pauses*len*1000/speed);
 }
+M.playStartIndex=function(){
+  var resume=M.current.lines[M.resumeIdx];
+  return resume&&resume.sel&&!resume.error&&resume.inScope!==false
+    ?M.resumeIdx:M.nextSelected(-1);
+};
 M.$("playBtn").onclick=function(){
   if(M.playing){M.stop();return}
   if(!M.current)return;
   /* Resume where an automatic start was refused, else from the
      first selected line. Either way play() runs inside this tap. */
-  var idx=(M.resumeIdx!=null&&M.current.lines[M.resumeIdx]&&
-    M.current.lines[M.resumeIdx].sel&&!M.current.lines[M.resumeIdx].error)
-    ?M.resumeIdx:M.nextSelected(-1);
+  var idx=M.playStartIndex();
   if(idx<0)return;
+  try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
   /* Inside this tap: prime every selected line's element so
      each later line (and the loop) can start on its own. The
      first line plays unmuted straight from the tap. */

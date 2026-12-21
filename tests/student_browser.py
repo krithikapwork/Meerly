@@ -37,7 +37,7 @@ def route(r):
     f = q.get('folder', [''])[0]
     n = q.get('file', [''])[0]
     n = n.split('/')[-1]
-    if fail == 'slow' and f == 'Prahlada' and (not n):
+    if (fail == 'slow' and f == 'Prahlada' and not n) or fail == n == '004.wav':
         held.append(r)
         return
     if fail == 'root' or f == 'Broken' or fail == n == 'assignment.txt':
@@ -92,10 +92,16 @@ with sync_playwright() as pw:
         route(held.pop())
         t.wait_for_timeout(400)
         assert t.is_visible('#lessonsScreen')
+        fail = '004.wav'
         tap('.current-practice')
         t.wait_for_selector('.line')
         assert t.locator('.line').count() == 9
         snap('practice')
+        assert t.is_disabled('#playBtn') and t.inner_text('#playLabel') == 'Loading…'
+        fail = ''
+        route(held.pop())
+        t.wait_for_function('!document.querySelector("#playBtn").disabled')
+        assert t.inner_text('#playLabel') == 'Play'
         tap('#scriptEnglish')
         tap('#clearAll')
         assert t.is_disabled('#playBtn')

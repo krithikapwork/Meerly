@@ -88,11 +88,15 @@
           file.onsuccess=()=>t.finish(file.result);
         };
       });
-      if(data)return new Response(data);
+      if(data)return data.bytes
+        ? new Response(data.bytes,{headers:{"Content-Type":data.type}})
+        : new Response(data); // v51 stored Blobs
     },
     async put(key,response){
-      const blob=await response.blob();
+      // Avoid WebKit hanging while persisting a network-backed Blob.
+      const blob=response instanceof Blob?response:await response.blob();
       if(blob.size>limit)return;
+      const bytes=await blob.arrayBuffer();
       const folder=new URL(key).searchParams.get("file").split("/")[0];
       await transaction(t=>{
         if(!current(t)||!t.active.lessons.includes(folder))return;
@@ -104,7 +108,7 @@
             t.remove(row.key);total-=row.size;
           }
           t.meta.put({key,folder,size:blob.size,used:Date.now()},key);
-          t.audio.put(blob,key);
+          t.audio.put({bytes,type:blob.type},key);
         });
       });
     }

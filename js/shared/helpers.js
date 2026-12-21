@@ -395,6 +395,7 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
           resp=await c.match(line.src);
         }
       }catch(e){}
+      var saveAudio=!resp&&M.audioStore;
       if(!resp){
         /* Drive throttles alt=media bursts (403 quota/429):
            retry with backoff instead of stalling the line —
@@ -403,7 +404,7 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
         var retryAfterMs=0;
         for(var a=0;;a++){
           try{
-            resp=await fetch(line.src);
+            resp=M.audioStore?await window.MeerlyFetchTimeout(line.src,{},60000):await fetch(line.src);
             if(resp.ok)break;
             var er=new Error("load");er.status=resp.status;
             var body="";try{body=await resp.text()}catch(e){}
@@ -419,16 +420,18 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
             window.MeerlyBackoffDelay(a,retryAfterMs));
         }
         try{
-          if(M.audioStore||"caches" in window){
-            var c2=M.audioStore||await caches.open("meerly-audio");
+          if(!M.audioStore&&"caches" in window){
+            var c2=await caches.open("meerly-audio");
             await c2.put(line.src,resp.clone());
           }
         }catch(e){}
       }
       var blob=await resp.blob();
+      // Student playback must not wait for an IndexedDB write.
+      if(saveAudio)M.audioStore.put(line.src,blob).catch(function(){});
       var url=URL.createObjectURL(blob);
       var peaks=null;
-      try{peaks=await M.peaks(await blob.arrayBuffer())}catch(e){}
+      if(!M.audioStore||!M.captionMode)try{peaks=await M.peaks(await blob.arrayBuffer())}catch(e){}
       return{url:url,peaks:peaks};
     };
     M._loadChain=(M._loadChain||Promise.resolve()).then(task,task);
