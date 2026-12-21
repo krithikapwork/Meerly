@@ -557,3 +557,10 @@ body{overflow-x:hidden}
   font:inherit;font-weight:600}
 #downloads form button{color:white;background:var(--maroon)}
 .build-stamp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#joinClass{max-width:340px;margin:32px auto 0;text-align:center;color:#6d1220}
+#joinClass label{font-size:24px;font-weight:700}
+#joinClass p{font-size:16px;line-height:1.45;color:#624b34}
+#joinClass input,#joinClass button{width:100%;box-sizing:border-box;min-height:50px;border-radius:12px;font-size:18px;text-align:center}
+#joinClass input{background:white;border:1px solid #99754e;padding:10px}
+#joinClass button{margin-top:12px;background:#6d1220;color:white;border:0;font-weight:600}

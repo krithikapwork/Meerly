@@ -561,6 +561,8 @@ M.renderLessons=function renderLessons(){
     M.$("gearBtn").onclick=M.openDownloads;
     M.$("emptyGear").style.display="none";
     var msg=M.$("driveMsg"), actions=M.$("driveActions");
+    var join=M.$("joinClass");
+    join.classList.add("hidden");
     M.$("driveRetryBtn").onclick=M.startR2;
     actions.classList.add("hidden");
     msg.classList.remove("hidden");
@@ -570,10 +572,12 @@ M.renderLessons=function renderLessons(){
     M.renderLessons();
     try{
       if(!/^[A-Za-z0-9_-]{16,128}$/.test(M.classCode)){
-        msg.textContent="Open the class link from your instructor to see your lessons.";
+        join.classList.remove("hidden");
+        msg.textContent=M.classCode?"Check your class code and try again.":"";
         return;
       }
       var top=await M.driveList("");
+      M.rememberClass();
       M.lessons=top.filter(function(f){return f.mimeType==="folder"}).map(M.lessonStub);
       M.renderLessons();
       msg.classList.toggle("hidden",!!M.lessons.length);
@@ -586,7 +590,9 @@ M.renderLessons=function renderLessons(){
     }catch(e){
       if(e.denied){
         M.lessons=[];M.renderLessons();
-        msg.textContent="This class link is unavailable. Ask your instructor for a new link.";
+        join.classList.remove("hidden");
+        msg.textContent="Class unavailable. Check the code or ask your instructor for a new link.";
+        return;
       }else msg.textContent=M.lessons.length?"Couldn’t load assignments.":"Couldn’t load lessons.";
       msg.classList.remove("hidden");
       actions.classList.remove("hidden");

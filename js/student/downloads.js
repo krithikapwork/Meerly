@@ -5,7 +5,25 @@
   const limit=100000000, prefix="meerly.student.";
   const code=new URLSearchParams(location.search).get("class")||"";
   const scope=window.MEERLY_R2_URL+"|"+code;
-  M.classCode=code;
+  const short=/^[0-9]{4}$/;
+  const valid=value=>short.test(value)||/^[A-Za-z0-9_-]{16,128}$/.test(value);
+  // Short codes identify separate class folders under the existing Worker rules.
+  M.classCode=short.test(code)?"meerly-class-"+code:code;
+  M.rememberClass=function(){
+    try{localStorage.setItem(prefix+"class",code)}catch{}
+  };
+  M.$("changeClass").onclick=()=>location.assign("?class=");
+  M.$("joinClass").onsubmit=event=>{
+    event.preventDefault();
+    let value=M.$("classInput").value.trim();
+    try{value=new URL(value).searchParams.get("class")||""}catch{}
+    if(!valid(value)){
+      M.$("driveMsg").textContent="Check the four digits or paste the full class link.";
+      M.$("classInput").focus();
+      return;
+    }
+    location.replace("?class="+encodeURIComponent(value));
+  };
   const prefs=["meerlyMode","meerlySpeed","meerlyYourTurnVolume","meerlyCaptionScript"];
   M.preferences={};
   for(const key of prefs)Object.defineProperty(M.preferences,key,{

@@ -12,13 +12,24 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Meerly">
 <link rel="manifest" href="manifest.webmanifest">
-<script id="installManifest">/* Home-screen install must keep ?folder=: the static manifest start_url drops it and home-screen storage is separate from Safari. iOS gets a blob manifest (if ignored, the web clip keeps this page URL, query included); other browsers get a service-worker-generated manifest. */(function(){try{var params=new URLSearchParams(location.search),c=params.get("class")||"",useClass=/^[A-Za-z0-9_-]{16,128}$/.test(c),f=useClass?c:params.get("folder")||"";if(!/^[A-Za-z0-9_-]{10,}$/.test(f)){var s="";try{s=localStorage.meerlyFolder||""}catch(e){}var m=s.match(/folders\/([A-Za-z0-9_-]+)/)||s.match(/^([A-Za-z0-9_-]{10,})$/);f=m?m[1]:""}if(!f)return;var link=document.querySelector('link[rel="manifest"]');if(!link)return;var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);if(!ios){link.href="manifest.webmanifest"+(useClass?"?class=":"?folder=")+encodeURIComponent(f);return}var base=location.href.split(/[?#]/)[0],dir=base.replace(/[^/]*$/,"");var man={name:"Meerly — More than just practice",short_name:"Meerly",id:base,start_url:base+(useClass?"?class=":"?folder=")+encodeURIComponent(f),scope:dir,display:"standalone",background_color:"#fffaf0",theme_color:"#6d1220",icons:[{src:dir+"assets/icon-192.png",sizes:"192x192",type:"image/png"},{src:dir+"assets/icon-512.png",sizes:"512x512",type:"image/png"}]};link.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:"application/manifest+json"}));}catch(e){}})();</script>
+<script>
+/* Restore a validated class before generating the home-screen manifest. */
+try {
+  const page=new URL(location.href);
+  const saved=localStorage.getItem("meerly.student.class");
+  if(!page.searchParams.has("class")&&!page.searchParams.has("folder")&&saved){
+    page.searchParams.set("class",saved);
+    history.replaceState(null,"",page);
+  }
+} catch {}
+</script>
+<script id="installManifest">/* Home-screen install must keep ?folder=: the static manifest start_url drops it and home-screen storage is separate from Safari. iOS gets a blob manifest (if ignored, the web clip keeps this page URL, query included); other browsers get a service-worker-generated manifest. */(function(){try{var params=new URLSearchParams(location.search),c=params.get("class")||"",useClass=/^(?:[0-9]{4}|[A-Za-z0-9_-]{16,128})$/.test(c),f=useClass?c:params.get("folder")||"";if(!useClass&&!/^[A-Za-z0-9_-]{10,}$/.test(f)){var s="";try{s=localStorage.meerlyFolder||""}catch(e){}var m=s.match(/folders\/([A-Za-z0-9_-]+)/)||s.match(/^([A-Za-z0-9_-]{10,})$/);f=m?m[1]:""}if(!f)return;var link=document.querySelector('link[rel="manifest"]');if(!link)return;var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);if(!ios){link.href="manifest.webmanifest"+(useClass?"?class=":"?folder=")+encodeURIComponent(f);return}var base=location.href.split(/[?#]/)[0],dir=base.replace(/[^/]*$/,"");var man={name:"Meerly — More than just practice",short_name:"Meerly",id:base,start_url:base+(useClass?"?class=":"?folder=")+encodeURIComponent(f),scope:dir,display:"standalone",background_color:"#fffaf0",theme_color:"#6d1220",icons:[{src:dir+"assets/icon-192.png",sizes:"192x192",type:"image/png"},{src:dir+"assets/icon-512.png",sizes:"512x512",type:"image/png"}]};link.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:"application/manifest+json"}));}catch(e){}})();</script>
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=52">
+<link rel="stylesheet" href="styles.css?v=53">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -92,6 +103,12 @@
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1.3" fill="currentColor" stroke="none"/><path d="m3 3 18 18"/></svg>
       <div><div class="err-big">You're offline.</div></div>
     </div>
+    <form id="joinClass" class="hidden">
+      <label for="classInput">Join your class</label>
+      <p>Enter your 4-digit code or paste your class link.</p>
+      <input id="classInput" type="text" inputmode="numeric" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Class code or link" aria-describedby="driveMsg">
+      <button type="submit">Join class</button>
+    </form>
     <div class="lesson-list" id="lessonList"></div>
     <p class="drive-msg hidden" id="driveMsg" role="status"></p>
     <button class="connect-drive-btn hidden" id="connectDriveBtn" type="button">Connect Drive</button>
@@ -211,25 +228,26 @@
   <h2 id="storageTitle">Storage &amp; downloads</h2>
   <p id="storageStatus" role="status"></p>
   <p>Refresh to check for new assignments. Clearing downloads or resetting takes you back to Lessons.</p>
+  <button type="button" id="changeClass">Change class</button>
   <button type="button" id="refreshLessons">Refresh lessons</button>
   <button type="button" id="clearDownloads">Clear downloads</button>
   <button type="button" id="resetStudent">Reset app</button>
   <form method="dialog"><button>Close</button></form>
 </dialog>
-<script src="config.js?v=52"></script>
-<script src="assets/mirabai.js?v=52"></script>
-<script src="assets/bundled-lesson.js?v=52"></script>
-<script src="js/shared/helpers.js?v=52"></script>
-<script src="js/shared/youtube.js?v=52"></script>
-<script src="js/shared/full-song.js?v=52"></script>
-<script src="js/student/state.js?v=52"></script>
-<script src="js/student/downloads.js?v=52"></script>
-<script src="js/student/lessons-drive.js?v=52"></script>
-<script src="js/student/waveform-controls.js?v=52"></script>
-<script src="js/student/lesson-lines.js?v=52"></script>
-<script src="js/student/playback.js?v=52"></script>
-<script src="js/student/controls-settings.js?v=52"></script>
-<script src="js/student/connect-settings.js?v=52"></script>
-<script src="js/student/youtube-playback.js?v=52"></script>
+<script src="config.js?v=53"></script>
+<script src="assets/mirabai.js?v=53"></script>
+<script src="assets/bundled-lesson.js?v=53"></script>
+<script src="js/shared/helpers.js?v=53"></script>
+<script src="js/shared/youtube.js?v=53"></script>
+<script src="js/shared/full-song.js?v=53"></script>
+<script src="js/student/state.js?v=53"></script>
+<script src="js/student/downloads.js?v=53"></script>
+<script src="js/student/lessons-drive.js?v=53"></script>
+<script src="js/student/waveform-controls.js?v=53"></script>
+<script src="js/student/lesson-lines.js?v=53"></script>
+<script src="js/student/playback.js?v=53"></script>
+<script src="js/student/controls-settings.js?v=53"></script>
+<script src="js/student/connect-settings.js?v=53"></script>
+<script src="js/student/youtube-playback.js?v=53"></script>
 </body>
 </html>

@@ -11,6 +11,7 @@ prefix = sys.argv[1] if len(sys.argv) > 1 else None
 name = 'Vishnu Sahasranamam • Chapter 1 — Introduction and practice'
 names = [name, 'Prahlada', 'Full', 'Video', 'Broken'] + ['Lesson ' + str(i) for i in range(20)]
 errors = []
+fail = ""
 version = "first"
 audio_requests = []
 clip_version = "2"
@@ -32,7 +33,9 @@ def route(r):
             errors.append('drive')
         return r.abort()
     q = parse_qs(u.query)
-    assert q.get('class') == ['sampleClassCode123']
+    if q.get('class') == ['meerly-class-9999']:
+        return r.fulfill(status=403,headers={'Access-Control-Allow-Origin':'*'})
+    assert q.get('class') in (['sampleClassCode123'],['meerly-class-0123'])
     h = {'Access-Control-Allow-Origin': '*'}
     f = q.get('folder', [''])[0]
     n = q.get('file', [''])[0]
@@ -57,6 +60,32 @@ def route(r):
     return r.fulfill(headers=h, json=[entry(x, f) for x in files])
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=shutil.which('chromium'))
+    t=b.new_page(service_workers="block",viewport={"width":390,"height":844},has_touch=True)
+    t.set_default_timeout(6000)
+    t.route("**/*",route)
+    t.on("pageerror",lambda e:errors.append(str(e)))
+    home="https://app.test/"
+    t.goto(home)
+    def join(value):
+        t.fill("#classInput",value)
+        t.tap("#joinClass button")
+    join("123")
+    t.wait_for_selector("#driveMsg:has-text('four digits')")
+    join("9999")
+    t.wait_for_selector("#driveMsg:has-text('unavailable')")
+    join(" 0123 ")
+    t.wait_for_selector(".current-practice")
+    assert t.url==home+"?class=0123"
+    t.goto(home)
+    t.wait_for_selector(".current-practice")
+    assert t.url==home+"?class=0123"
+    t.tap("#gearBtn")
+    t.tap("#changeClass")
+    join(home+"?class=sampleClassCode123")
+    t.wait_for_selector(".current-practice")
+    assert t.url==home+"?class=sampleClassCode123"
+    t.close()
+    print("Class entry and restore passed",flush=True)
     for w, height in [(320, 568), (390, 844), (412, 915)]:
         fail = 'root'
         t = b.new_page(service_workers='block', viewport={'width': w, 'height': height}, has_touch=True, is_mobile=True)

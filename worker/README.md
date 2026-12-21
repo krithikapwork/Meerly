@@ -61,3 +61,18 @@ From the repo root run `node --test tests/*.test.mjs` and
 `python3 tests/student_browser.py` with Chromium, Python Playwright and
 ffmpeg installed. The browser uses simulated responses. Verify the actual
 Worker, mobile Safari home-screen launch and playback before rollout.
+
+### Four-digit student codes
+
+For lessons suitable for public sharing, create a class at
+`classes/meerly-class-NNNN/` using exactly four decimal digits, including
+leading zeros. Use the same three metadata files as for a long link.
+Students enter the digits on the home page or open `?class=NNNN`.
+The prefix only adapts the folder name to the existing Worker. Anyone
+can guess a code in 10,000 tries or fewer. Keep private lessons out of
+these classes. Delete that folder's lessons.txt to disable future access.
+
+A short-code folder and a long-link folder have independent lesson lists,
+assignments and versions, even when they share the same recordings. Update
+both if both groups should see a change. The browser remembers the last
+successful class on that device. Use the gear and Change class to switch.
