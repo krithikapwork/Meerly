@@ -1,40 +1,52 @@
 /* Student: Drive folder connect + lessons list. */
 (function(M){
 if(!window.MeerlyFetchTimeout)window.MeerlyFetchTimeout=function(u,o){return fetch(u,o)};
+if(!window.MeerlyDriveLimited)window.MeerlyDriveLimited=function(fn){return fn()};
+if(!window.MeerlyDriveDelay)window.MeerlyDriveDelay=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
 M.folderId=function folderId(s){s=String(s||"").trim();
   var m=s.match(/folders\/([-\w]+)/)||s.match(/[?&](?:folder|id)=([-\w]+)/);
   return m?m[1]:(/^[-\w]{20,}$/.test(s)?s:null)}
 M.folderLink=function folderLink(s){var id=M.folderId(s);
   return id?"https://drive.google.com/drive/folders/"+id:""}
-M.driveList=function driveList(parent){
+/* One Drive read: bounded concurrency + retry with backoff
+   on throttle/transient failures (403 quota, 429, 5xx,
+   network). A 403 that is really permission fails fast.
+   Body is read inside the gate so the deadline covers it. */
+M.driveFetch=async function driveFetch(url){
+  var delays=[700,1800,4000],last=null;
+  for(var a=0;a<4;a++){
+    try{
+      var out=await window.MeerlyDriveLimited(async function(){
+        var r=await window.MeerlyFetchTimeout(url,
+          {cache:"no-store"},10000);
+        return{ok:r.ok,status:r.status,text:await r.text()}});
+      if(out.ok)return out.text;
+      var e=new Error("drive");e.status=out.status;last=e;
+      var retryable=out.status===429||out.status>=500||
+        (out.status===403&&/rate|quota|limit/i.test(out.text));
+      if(!retryable)break;
+    }catch(e2){last=e2}
+    if(a<3)await window.MeerlyDriveDelay(
+      M.driveRetryDelays?M.driveRetryDelays[a]:delays[a]);
+  }
+  throw last||new Error("drive")};
+M.driveList=async function driveList(parent){
   var q=encodeURIComponent("'"+parent+"' in parents and trashed=false");
   var u="https://www.googleapis.com/drive/v3/files?q="+q+
     "&fields=files(id,name,mimeType,size)&orderBy=name&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&key="+M.CFG.DRIVE_API_KEY;
-  return window.MeerlyFetchTimeout(u,{cache:"no-store"},10000).then(function(r){if(!r.ok){var e=new Error("folder");e.status=r.status;throw e}return r.json()})
-    .then(function(j){return (Array.isArray(j.files)?j.files:[]).filter(function(f){return f&&f.id&&f.name})})}
-M.driveMeta=function driveMeta(id){
-  return window.MeerlyFetchTimeout("https://www.googleapis.com/drive/v3/files/"+id+
-    "?fields=id,name,mimeType&supportsAllDrives=true&key="+M.CFG.DRIVE_API_KEY,
-    {cache:"no-store"},10000).then(function(r){
-      if(!r.ok){var e=new Error("folder");e.status=r.status;throw e}return r.json()})}
-/* Marker files (YouTube / full-song lines) are tiny, but their
-   download can fail transiently (timeout, 429/5xx, quota 403).
-   Retry once, and let the caller tell a failed download apart
-   from a genuinely empty/malformed marker: a failed download
-   must never read as "No lessons in this folder". */
-M.markerText=async function markerText(id){
-  var last=null;
-  for(var a=0;a<2;a++){
-    try{
-      var r=await window.MeerlyFetchTimeout(
-        "https://www.googleapis.com/drive/v3/files/"+id+
-        "?alt=media&key="+M.CFG.DRIVE_API_KEY,{cache:"no-store"},10000);
-      if(r.ok)return await r.text();
-      var e=new Error("marker");e.status=r.status;last=e;
-      if(r.status===400||r.status===401||r.status===404)break;
-    }catch(e){last=e}
-  }
-  throw last||new Error("marker")};
+  var j=JSON.parse(await M.driveFetch(u));
+  return (Array.isArray(j.files)?j.files:[]).filter(
+    function(f){return f&&f.id&&f.name})};
+M.driveMeta=async function driveMeta(id){
+  return JSON.parse(await M.driveFetch(
+    "https://www.googleapis.com/drive/v3/files/"+id+
+    "?fields=id,name,mimeType&supportsAllDrives=true&key="+
+    M.CFG.DRIVE_API_KEY))};
+/* Marker/caption text: retry/backoff lives in driveFetch;
+   a failed download must never read as an empty lesson. */
+M.markerText=function markerText(id){
+  return M.driveFetch("https://www.googleapis.com/drive/v3/files/"+
+    id+"?alt=media&key="+M.CFG.DRIVE_API_KEY)};
 M.parseLine=function parseLine(f){var m=String(f.name||"").match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
   return Object.assign({},f,{num:m?+m[1]:999,
     caption:m&&m[2]?m[2]:String(f.name||"").replace(/\.[^.]+$/,""),
@@ -42,34 +54,20 @@ M.parseLine=function parseLine(f){var m=String(f.name||"").match(/^(\d+)\s*-?\s*
 M.isMedia=function isMedia(f){return /audio|video/.test(f.mimeType||"")||/\.(wav|mp3|m4a|aac|ogg|opus|flac|mp4|mov|webm)$/i.test(f.name||"")}
 M.byNum=function byNum(a,b){return a.num-b.num||String(a.name||"").localeCompare(String(b.name||""))}
 M.isYouTubeFile=function isYouTubeFile(f){return /\.txt$/i.test(f.name||"")&&!/^000\s*-\s*lines\.txt$/i.test(f.name||"")&&!/^captions(-devanagari)?\.txt$/i.test(f.name||"")&&!/^assignment\.txt$/i.test(f.name||"")}
-/* One lesson folder -> one lesson. Captions are separate for
-   every type: captions.txt (words only) wins over legacy
-   embedded/filename captions; captions-devanagari.txt is the
-   same order in Devanagari. Times live only in lines.txt
-   (hundredths); legacy manifests (000 - lines.txt, <Lesson>.txt,
-   000 - youtube.txt) still read and migrate on Push.
-   Precedence, so a folder mid-migration reads as the newest
-   complete lesson:
-   1. lines.txt that parses as YouTube -> YouTube lesson.
-   2. Numbered line wavs + full audio and/or a manifest
-      -> full-song lesson playing the line
-      wavs (Prahlada: 20 line wavs win over the old 5-verse
-      000 - lines.txt segments; the full audio stays for
-      re-splitting in the editor).
-   3. Full audio + manifest, no line wavs -> full-song
-      segments of the original (legacy shape).
-   4. Legacy YouTube marker -> YouTube lesson.
-   5. Plain numbered media -> line-by-line lesson.
-   captions.txt / captions-devanagari.txt / lines.txt are
-   never audio lines and never guessed as the wrong type:
-   lines.txt is told apart by its content. Files produced
-   offline by an aligner tool read unchanged. */
+/* One lesson folder -> one lesson, canonical format only
+   (Dec 21 cleanup): captions.txt (words), optional
+   captions-devanagari.txt, lines.txt (times only) for
+   full-song/YouTube, numbered line wavs. No old-format manifest
+   or filename-caption reading — old folders are cleaned up
+   once in Drive instead of supported forever in code.
+   Precedence: lines.txt YouTube -> line wavs + full/lines
+   (Prahlada) -> full-song segments (Kunti) -> plain media. */
 M.lessonFromFiles=async function lessonFromFiles(name,files,state){
   var markerFailed=null;
   files=(Array.isArray(files)?files:[]).filter(function(f){return f&&f.id&&f.name});
   var FS=window.MeerlyFullSong||{isFullFile:function(){return false},
     isLinesFile:function(){return false},
-    isLegacyLinesFile:function(){return false}};
+    };
   var CAP=window.MeerlyCaptions||{isFile:function(){return false},
     isDevanagariFile:function(){return false},
     parse:function(){return[]},apply:function(){return[]},
@@ -77,7 +75,6 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
   function first(pred){return files.filter(pred)[0]||null}
   var fullFile=first(function(f){return FS.isFullFile(f)}),
       linesFile=first(function(f){return FS.isLinesFile(f)}),
-      legacyLinesFile=first(function(f){return FS.isLegacyLinesFile(f)}),
       capFile=first(function(f){return CAP.isFile(f)}),
       capDevFile=first(function(f){return CAP.isDevanagariFile(f)});
   var mediaLines=files.filter(function(f){
@@ -91,10 +88,9 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
      the SUM of every file (15+ tiny downloads, each able to
      stall) — home sat on "Connecting to Drive…". */
   var texts=await Promise.all([textOf(linesFile),
-      textOf(legacyLinesFile),textOf(capFile),
-      textOf(capDevFile)]),
-      linesText=texts[0],legacyText=texts[1],
-      capsText=texts[2],capsDevText=texts[3];
+      textOf(capFile),textOf(capDevFile)]),
+      linesText=texts[0],capsText=texts[1],
+      capsDevText=texts[2];
   var caps=capsText==null?null:CAP.parse(capsText),
       capsDev=capsDevText==null?null:CAP.parse(capsDevText);
   function applyCaps(lesson){
@@ -112,7 +108,7 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
       fullMime:fullFile?fullFile.mimeType:null,
       fullSize:fullFile?(+fullFile.size||0):0,
       linesFileId:linesFile?linesFile.id:null,
-      legacyLinesFileId:legacyLinesFile?legacyLinesFile.id:null};
+      };
   }
   /* 1 · lines.txt as a YouTube manifest */
   var ytParsed=linesText&&window.MeerlyYouTube?
@@ -122,12 +118,11 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
       youtubeId:ytParsed.youtubeId,
       linesFileId:linesFile.id,
       lines:ytParsed.lines.map(function(l,i){
-        return Object.assign({},l,{num:i+1,id:linesFile.id,
+        return Object.assign({},l,{num:i+1,caption:"",id:linesFile.id,
           ytDrive:true})})});
   }
-  var fullParsed=(linesText&&FS.parseManifest?
-      FS.parseManifest(linesText):null)||
-    (legacyText&&FS.parseManifest?FS.parseManifest(legacyText):null);
+  var fullParsed=linesText&&FS.parseManifest?
+      FS.parseManifest(linesText):null;
   /* 2 · line wavs win: students play the tight clips */
   if(mediaLines.length&&(fullFile||fullParsed)){
     var wavLesson=fullBase();
@@ -138,11 +133,11 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
       return Object.assign({},l,{num:i+1,segment:false,
         fsStart:t?t.fsStart:undefined,fsEnd:t?t.fsEnd:undefined,
         dur:t?t.dur:(l.dur||0),fsDrive:true,
-        caption:(t&&t.caption)||l.caption});
+        caption:""});
     });
     return applyCaps(wavLesson);
   }
-  /* 3 · legacy full-song segments of the original */
+  /* 3 · full-song segments of the original */
   if(fullFile&&fullParsed){
     var src="https://www.googleapis.com/drive/v3/files/"+fullFile.id+
       "?alt=media&key="+M.CFG.DRIVE_API_KEY;
@@ -150,29 +145,13 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
     segLesson.fullDur=fullParsed.lines.reduce(function(a,x){
       return Math.max(a,x.fsEnd)},0);
     segLesson.lines=fullParsed.lines.map(function(x,i){
-      return{num:i+1,caption:x.caption,fsStart:x.fsStart,
+      return{num:i+1,caption:"",fsStart:x.fsStart,
         fsEnd:x.fsEnd,dur:x.dur,id:fullFile.id,src:src,
         mimeType:fullFile.mimeType,size:0,fsDrive:true,
         segment:true}});
     return applyCaps(segLesson);
   }
-  /* 4 · legacy YouTube marker (<Lesson>.txt / 000 - youtube.txt
-     / any .txt whose content parses as one) */
-  var yts=window.MeerlyYouTube?
-    window.MeerlyYouTube.markerCandidates(files,name).filter(
-      function(f){return !linesFile||f.id!==linesFile.id}):[];
-  for(var yi=0;yi<yts.length;yi++){
-    var yt=yts[yi],ytText=await textOf(yt);
-    if(ytText==null)continue;
-    var parsed=window.MeerlyYouTube.parseMarkers(ytText);
-    if(parsed)return applyCaps({name:name,type:"youtube",
-      youtubeId:parsed.youtubeId,ytFileId:yt.id,
-      ytFileName:yt.name,
-      lines:parsed.lines.map(function(l,i){
-        return Object.assign({},l,{num:i+1,id:yt.id,
-          ytDrive:true})})});
-  }
-  /* 5 · plain media lines (a lone full file is not a line) */
+  /* 4 · plain media lines (a lone full file is not a line) */
   var media={name:name,lines:mediaLines};
   applyCaps(media);
   /* Nothing usable AND a download failed: that is a load
@@ -180,6 +159,11 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
      downloaded but did not parse stays tolerant/no-lessons. */
   if(!media.lines.length&&markerFailed&&state){
     state.failed=true;
+    state.failedLessons=state.failedLessons||[];
+    if(name&&name!=="Lessons"&&!state.failedLessons.some(
+        function(x){return x.name===name}))
+      state.failedLessons.push({name:name,
+        status:markerFailed.status||null});
     if(markerFailed.status&&!state.failedStatus)
       state.failedStatus=markerFailed.status;}
   return media;
@@ -250,25 +234,34 @@ M.currentLessonCard=function currentLessonCard(list){
    folder -> Meerly Lessons -> lesson -> lines), and media may
    sit beside subfolders: collect both. A subfolder that
    cannot be read is unreadable, not empty. */
-M.collectLessons=async function collectLessons(files,depth,state,onFolder){
+M.collectLessons=async function collectLessons(files,depth,state,onFolder,nameOverride){
   var found=[],lesson={lines:[]};
-  try{lesson=await M.lessonFromFiles("Lessons",files,state)}catch(e){state.failed=true;if(e&&e.status&&!state.failedStatus)state.failedStatus=e.status}
+  try{lesson=await M.lessonFromFiles(nameOverride||"Lessons",files,state)}catch(e){state.failed=true;if(e&&e.status&&!state.failedStatus)state.failedStatus=e.status}
   if(lesson.lines.length)found.push(lesson);
   if(depth>=2)return found;
   var folders=(Array.isArray(files)?files:[]).filter(function(f){return f&&f.id&&/folder/.test(f.mimeType||"")});
   /* Folders in parallel (order preserved): one slow/broken
      lesson folder must not block every other lesson. */
   var perFolder=await Promise.all(folders.map(async function(folder,fi){
+    var subState={failed:false,failedLessons:[]};
     try{
       var sub=await M.driveList(folder.id),
-          got=await M.collectLessons(sub,depth+1,state);
+          got=await M.collectLessons(sub,depth+1,subState,null,folder.name);
       got.forEach(function(l){
         if(l.name==="Lessons")l.name=folder.name});
       /* Progressive paint: each finished folder renders at
          once instead of waiting for the slowest lesson. */
+      if(subState.failed){state.failed=true;
+        state.failedLessons=(state.failedLessons||[]).concat(
+          subState.failedLessons||[]);
+        if(subState.failedStatus&&!state.failedStatus)
+          state.failedStatus=subState.failedStatus}
       if(onFolder&&depth===0)try{onFolder(fi,got)}catch(e){}
       return got;
     }catch(e){state.failed=true;
+      state.failedLessons=state.failedLessons||[];
+      state.failedLessons.push({name:folder.name,
+        status:(e&&e.status)||null});
       if(e&&e.status&&!state.failedStatus)state.failedStatus=e.status;
       return[]}
   }));
@@ -356,7 +349,7 @@ M.connect=async function connect(link,origin){
     var work=(async function(){
       var meta=await M.driveMeta(fid).catch(function(e){
             if(e&&e.status)throw e;return null}),
-          top=await M.driveList(fid),state={failed:false},
+          top=await M.driveList(fid),state={failed:false,failedLessons:[]},
           assignmentP=M.readAssignment(top),
           slots=[],partial=[];
       assignmentP.then(function(a){
@@ -391,8 +384,14 @@ M.connect=async function connect(link,origin){
     M.driveConnected=true;M.driveLessonCount=found.length;
     M.driveState=found.length?"connected":(top.length?"no-lessons":"empty");
     M.lessons=M.studentLessons([M.DEFAULT_LESSON].concat(found));
+    var failedNames=[];(state.failedLessons||[]).forEach(
+      function(x){if(x&&x.name&&failedNames.indexOf(x.name)<0)
+        failedNames.push(x.name)});
+    M.failedLessons=failedNames;
     M.driveMsg=found.length?(state.failed?
-      "Some lessons couldn't load":""):(top.length?
+      (failedNames.length?"Couldn't load: "+
+        failedNames.join(", "):
+        "Some lessons couldn't load"):""):(top.length?
       "No lessons in this folder":"This folder is empty");
     M.offline=false;
   }catch(e){

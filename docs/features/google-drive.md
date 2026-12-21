@@ -35,10 +35,8 @@ use Meerly with their own Drive folder.
   + `captions.txt`; full-song original + `lines.txt` +
   `captions.txt` + tight line wavs — plus
   `captions-devanagari.txt` whenever Devanagari captions exist.
-  Legacy manifests (`000 - lines.txt`, `<Lesson>.txt`,
-  `000 - youtube.txt`, filename captions) migrate on Push and
-  the old file goes to Trash only after the new files are
-  written. Push renames on reorder and applies pending
+  Single canonical format only (Dec 21, 2026 freeze); old
+  marker names are not read — folders are cleaned up once. Push renames on reorder and applies pending
   line/lesson deletes. Icons become
   ✓ after push; any later edit/reorder/delete returns to orange
   until the next push. Unsynced local lessons win over the Drive
@@ -85,8 +83,7 @@ Meerly Lessons/
 ```
 
 - Folder = lesson; file number = line order; captions live in
-  `captions.txt`, never in file names (legacy `NNN - caption`
-  names are fallback only). Stray files are ignored. Media =
+  `captions.txt`, never in file names. Stray files are ignored. Media =
   audio/video MIME types (or known audio extension). Lists
   page at 1000 files, ordered by name. Reading precedence for
   mid-migration folders (Prahlada line wavs over old segments)
@@ -97,15 +94,21 @@ Meerly Lessons/
   unexpected subfolders, unnumbered audio (caption = file name,
   sorted after numbered lines), missing/extra files and malformed
   manifest rows are skipped silently and whatever is usable is
-  shown. A malformed/unreadable manifest (`lines.txt`, legacy
-  lesson-named / `000 - youtube.txt` / `000 - lines.txt`, or any
-  `.txt` whose content parses as one) falls back to the folder's
+  shown. A malformed/unreadable `lines.txt` falls back to the folder's
   other media (a lone `000 - full` file alone is not a line). One unreadable
   lesson folder never breaks the others; a plain empty/unreadable
   state shows only when nothing usable is found. Manifest/caption
-  downloads retry once, and a persistent download failure is a
-  connect/read failure with Retry, never "No lessons in this
-  folder"; partial loads say "Some lessons couldn't load".
+  downloads are bounded to 4 in flight (an unbounded parallel
+  burst is throttled by Drive with 403 quota/429, which in v46
+  dropped every marker-only lesson — Kunti, Gajendra,
+  Sudhamayee — and Prahlada's captions) and retry with backoff
+  (0.7s/1.8s/4s) on throttle/transient failures; a permission
+  403 fails fast. Line-audio blob fetches retry the same way.
+  A persistent download failure is a connect/read failure with
+  Retry, never "No lessons in this folder"; partial loads name
+  the failed lessons ("Couldn't load: Kunti Stuti") with Retry,
+  loaded lessons and the Current lesson stay usable. Lesson metadata/captions are never cached on
+  device — every home open reads Drive fresh (no-store).
 
 ## Configuration and security
 

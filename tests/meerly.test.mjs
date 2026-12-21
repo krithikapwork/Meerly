@@ -525,7 +525,7 @@ test("headers wrap instead of overwriting controls at mobile width", () => {
   }
   const tcss = read("css/teacher.css");
   assert.doesNotMatch(tcss, /\.teacher-top\{[^}]*width:100%/, "teacher-top must not overflow");
-  assert.match(read("sw.js"), /meerly-v46/, "cache bumped so fix reaches phones");
+  assert.match(read("sw.js"), /meerly-v47/, "cache bumped so fix reaches phones");
 });
 
 test("storage value formats MB for starter, GB only when large", () => {
@@ -626,7 +626,7 @@ test("student lessons always latest, no cached list fallback", () => {
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     const t = read(rel);
-    assert.match(t, /MeerlyFetchTimeout\(u,\{cache:"no-store"\},10000\)/, rel + " Drive fetch no-store");
+    assert.match(t, /MeerlyFetchTimeout\(url,\s*\{cache:"no-store"\},10000\)/, rel + " Drive fetch no-store");
     assert.match(t, /M\.refreshLessons=function/, rel);
     assert.match(t, /M\.renderLessons\(\);\s*if\(link&&M\.CFG\.DRIVE_API_KEY&&M\.folderId\(link\)\)M\.connect\(link,"lessonsScreen"\)/, rel + " instant paint, then background fetch");
     assert.match(t, /M\.offline=!navigator\.onLine/, rel + " offline: built-in only, no cached list");
@@ -635,7 +635,7 @@ test("student lessons always latest, no cached list fallback", () => {
   assert.match(read("js/teacher/view-switch.js"), /__studentRefresh/, "teacher->student refetches latest");
   assert.match(read("js/teacher-practice/navigation-settings.js"), /__studentRefresh=function/);
   const sw = read("sw.js");
-  assert.match(sw, /meerly-v46/);
+  assert.match(sw, /meerly-v47/);
   assert.match(sw, /assets\\\/lessons\\\//, "lesson audio network-first in SW");
   assert.ok(sw.indexOf("assets\\/lessons") < sw.indexOf('req.mode==="navigate"'));
 });
@@ -650,8 +650,8 @@ test("iPhone home-screen safe-area top inset", () => {
   }
   for (const rel of ["index.html", TEACHER_HTML])
     assert.match(read(rel), /viewport-fit=cover/, rel);
-  assert.match(read("index.html"), /styles\.css\?v=46/, "stylesheet cache-bust");
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=46/, "teacher stylesheet cache-bust");
+  assert.match(read("index.html"), /styles\.css\?v=47/, "stylesheet cache-bust");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=47/, "teacher stylesheet cache-bust");
   assert.match(read("sw.js"), /css\|html\|js/, "SW network-first shell code");
 });
 
@@ -849,10 +849,11 @@ test("YouTube practice playback + student view guard", () => {
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     const t = read(rel);
-    assert.match(t, /markerCandidates\(files,name\)/, rel + " lesson-named marker, legacy fallback");
+    assert.doesNotMatch(t, /markerCandidates|legacy/i,
+      rel + " canonical lines.txt only, no legacy marker reading");
     assert.match(t, /type:"youtube",/, rel);
-    assert.match(t, /youtubeId:parsed\.youtubeId/, rel);
-    assert.match(t, /id:yt\.id/, rel + " legacy lines carry Drive id");
+    assert.match(t, /youtubeId:ytParsed\.youtubeId/, rel);
+    assert.match(t, /id:linesFile\.id/, rel + " lines carry Drive id");
   }
   const sandbox = { window: { MeerlyStudent: { CFG: {} } }, console };
   vm.runInNewContext(read("js/student/lessons-drive.js"), sandbox);
@@ -1338,8 +1339,8 @@ test("teacher compact layout sizes win the cascade", () => {
   assert.match(tail, /\.record-btn,\.save-order-btn\{min-height:46px/);
   assert.match(tail, /\.ctl-btn,[^}]*min-height:46px/);
   assert.match(tail, /\.google-btn\{min-height:52px/);
-  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=46/, "cache-bust");
-  assert.match(read("sw.js"), /meerly-v46/, "SW bump");
+  assert.match(read(TEACHER_HTML), /css\/teacher\.css\?v=47/, "cache-bust");
+  assert.match(read("sw.js"), /meerly-v47/, "SW bump");
 });
 
 test("folder states distinct: empty / no-lessons / unreadable / network, real name + count", async () => {
@@ -1368,8 +1369,11 @@ test("folder states distinct: empty / no-lessons / unreadable / network, real na
         get meerlyFolderInfo() { return store.i; },
         set meerlyFolderInfo(v) { store.i = v; },
         removeItem() {} },
-      document: { querySelector: () => null } };
+      document: { querySelector: () => null, addEventListener() {} } };
+    vm.runInNewContext(read("js/shared/youtube.js"), sandbox);
+    vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
     vm.runInNewContext(read(rel), sandbox);
+    M.driveRetryDelays = [0, 0, 0];
     M.renderLessons = function () { this.paintDriveHome(); };
     setup(M); M.minConnectMs = 0;
     await M.connect(FOLDER, "lessonsScreen");
@@ -1477,12 +1481,6 @@ test("marker download failure is never 'no lessons' (Dec 20 intermittent)", asyn
       renderLessons() { this.paintDriveHome(); } };
     const attempts = {};
     const sandbox = { window: { MeerlyStudent: M, MeerlyTeacherPractice: M,
-        MeerlyYouTube: {
-          markerCandidates: (files) =>
-            files.filter(f => /\.txt$/i.test(f.name)),
-          parseMarkers: (t) => t === "bad" ? null :
-            ({ youtubeId: "abcdefghijk",
-               lines: [{ ytStart: 0, ytEnd: 7, caption: "", dur: 7 }] }) },
         MeerlyFetchTimeout: async (url) => {
           const id = url.match(/files\/([^?]+)/)[1];
           attempts[id] = (attempts[id] || 0) + 1;
@@ -1493,14 +1491,17 @@ test("marker download failure is never 'no lessons' (Dec 20 intermittent)", asyn
         get meerlyFolderInfo() { return store.i; },
         set meerlyFolderInfo(v) { store.i = v; },
         removeItem() {} },
-      document: { querySelector: () => null } };
+      document: { querySelector: () => null, addEventListener() {} } };
+    vm.runInNewContext(read("js/shared/youtube.js"), sandbox);
+    vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
     vm.runInNewContext(read(rel), sandbox);
+    M.driveRetryDelays = [0, 0, 0];
     M.renderLessons = function () { this.paintDriveHome(); };
     const F = (id, name) =>
       ({ id, name, mimeType: "application/vnd.google-apps.folder" });
     const tree = { root: [F("g", "Gajendra"), F("s", "Sudhamayee")],
-      g: [{ id: "g1", name: "Gajendra.txt", mimeType: "text/plain" }],
-      s: [{ id: "s1", name: "Sudhamayee.txt", mimeType: "text/plain" }] };
+      g: [{ id: "g1", name: "lines.txt", mimeType: "text/plain" }],
+      s: [{ id: "s1", name: "lines.txt", mimeType: "text/plain" }] };
     M.driveMeta = async () => ({ name: "Meerly Lessons" });
     M.driveList = async (id) => tree[id] || tree.root;
     M.minConnectMs = 0;
@@ -1508,7 +1509,7 @@ test("marker download failure is never 'no lessons' (Dec 20 intermittent)", asyn
     await M.connect(FOLDER, "lessonsScreen");
     return { M, els, before };
   }
-  const ok = async () => ({ ok: true, text: async () => "good" });
+  const ok = async () => ({ ok: true, text: async () => "Meerly YouTube lesson\nhttps://www.youtube.com/watch?v=abcdefghijk\n0:00.00-0:07.00\n" });
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     // flaky: first attempt per marker fails, retry recovers both
@@ -1532,7 +1533,7 @@ test("marker download failure is never 'no lessons' (Dec 20 intermittent)", asyn
       if (id === "g1") throw new TypeError("timeout"); return ok(); });
     assert.equal(r.M.lessons.map(l => l.name).join(","),
       "Hare Rama,Sudhamayee", rel + " partial keeps loaded lesson");
-    assert.equal(r.M.driveMsg, "Some lessons couldn't load", rel);
+    assert.equal(r.M.driveMsg, "Couldn't load: Gajendra", rel + " failed lesson named");
     assert.equal(r.M.driveState, "connected", rel + " partial connected");
     // marker downloads but is malformed, no media: genuine no-lessons
     r = await run(rel, async () => ({ ok: true, text: async () => "bad" }));
@@ -1748,7 +1749,7 @@ test("full-song student read: markers + full file, no clips, guard holds", async
     vm.runInNewContext(read(rel), sandbox);
     const lesson = await M.lessonFromFiles("Lesson 1", [
       { id: "full1", name: "000 - full.m4a", mimeType: "audio/mp4", size: 999 },
-      { id: "lines1", name: "000 - lines.txt", mimeType: "text/plain" }]);
+      { id: "lines1", name: "lines.txt", mimeType: "text/plain" }]);
     assert.equal(lesson.type, "full", rel);
     assert.equal(lesson.lines.length, 2, rel);
     assert.equal(lesson.lines[0].fsEnd, 30, rel);
@@ -2125,10 +2126,10 @@ test("drive reading tolerant: messy folders, bad markers, one broken lesson", as
            { id: "x", name: "cat.jpg", mimeType: "image/jpeg" }, null, {}],
     good: [A("a2", "002 - second.wav"), A("a1", "001 - first.wav"),
            A("a3", "unnumbered take.m4a", ""), { id: "n", name: "notes.txt", mimeType: "text/plain" }],
-    bad: [{ id: "yt", name: "000 - youtube.txt", mimeType: "text/plain" },
+    bad: [{ id: "yt", name: "lines.txt", mimeType: "text/plain" },
           A("b1", "001 - still here.wav")],
     full: [A("f1", "000 - full.m4a", "audio/mp4"),
-           { id: "fl", name: "000 - lines.txt", mimeType: "text/plain" },
+           { id: "fl", name: "lines.txt", mimeType: "text/plain" },
            A("f2", "001 - extra.wav")],
     empty: [],
   };
@@ -2160,7 +2161,7 @@ test("drive reading tolerant: messy folders, bad markers, one broken lesson", as
     assert.equal(JSON.stringify(byName["Bad markers"].lines.map((l) => l.caption)),
       JSON.stringify(["still here"]), rel + ": bad youtube markers fall back to media");
     assert.equal(JSON.stringify(byName["Full only"].lines.map((l) => l.caption)),
-      JSON.stringify(["extra"]), rel + ": bad full markers fall back to other media");
+      JSON.stringify([""]), rel + ": bad lines.txt falls back to media, caption blank canonical");
     assert.equal(state.failed, true, rel + ": broken folder noted, others kept");
   }
   // marker parsers skip malformed lines, sort the rest
@@ -2184,7 +2185,7 @@ test("connect never hangs: real root shape + hanging marker -> Retry", async () 
   const A = (id, name, mimeType = "audio/wav") => ({ id, name, mimeType });
   const T = (id, name) => ({ id, name, mimeType: "text/plain" });
   const prahlada = [A("full", "000 - full.m4a", "audio/mp4"),
-    T("old", "000 - lines.txt"), T("lines", "lines.txt"),
+    T("lines", "lines.txt"),
     T("caps", "captions.txt"), T("capsd", "captions-devanagari.txt")];
   for (let i = 1; i <= 20; i++)
     prahlada.push(A("w" + i, String(i).padStart(3, "0") + ".wav"));
@@ -2193,11 +2194,11 @@ test("connect never hangs: real root shape + hanging marker -> Retry", async () 
       F("gaj", "Gajendra"), F("kun", "Kunti Stuti"),
       F("pra", "Prahlada"), F("sud", "Sudhamayee")],
     dhy: [A("d1", "001.wav"), A("d2", "002.wav")],
-    gaj: [T("g1", "Gajendra.txt")],
+    gaj: [T("g1", "lines.txt"), T("g2", "captions.txt")],
     kun: [A("k1", "000 - full.m4a", "audio/mp4"),
-          T("k2", "000 - lines.txt")],
+          T("k2", "lines.txt"), T("k3", "captions.txt")],
     pra: prahlada,
-    sud: [T("s1", "000 - youtube.txt")],
+    sud: [T("s1", "lines.txt"), T("s2", "captions.txt")],
   };
   const bodies = {
     asg: "Prahlada\n1-10\n",
@@ -2205,25 +2206,29 @@ test("connect never hangs: real root shape + hanging marker -> Retry", async () 
       Array.from({ length: 20 }, (_, i) =>
         "0:" + String(i * 6).padStart(2, "0") + ".00-0:" +
         String(i * 6 + 5).padStart(2, "0") + ".00").join("\n") + "\n",
-    old: "Meerly full-song lesson\n0:00.0-0:29.3\n0:29.3-0:56.0\n",
     caps: Array.from({ length: 20 }, (_, i) => "Caption " + (i + 1)).join("\n"),
     capsd: Array.from({ length: 20 }, (_, i) => "पंक्ति " + (i + 1)).join("\n"),
-    g1: "https://www.youtube.com/watch?v=abcdefghijk\n0:15-0:29\n",
-    k2: "Meerly full-song lesson\n0:00.0-0:10.0\n0:10.0-0:20.0\n",
-    s1: "https://www.youtube.com/watch?v=SoeO0lfM2sk\n0:07-0:14\n",
+    g1: "Meerly YouTube lesson\nhttps://www.youtube.com/watch?v=Z4UYMQNWFZc\n0:15.00-0:29.00\n", g2: "\n",
+    k2: "Meerly full-song lesson\n000 - full.m4a\n0:00.00-0:10.00\n0:10.00-0:20.00\n", k3: "\n\n",
+    s1: "Meerly YouTube lesson\nhttps://www.youtube.com/watch?v=SoeO0lfM2sk\n0:07.00-0:14.00\n", s2: "\n",
   };
   for (const rel of ["js/student/lessons-drive.js",
                      "js/teacher-practice/lessons-drive.js"]) {
     const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [], $: () => null };
     const sandbox = { console, setTimeout, clearTimeout,
+      location: { hash: "", pathname: "/", search: "" },
+      history: { replaceState() {} },
       navigator: { onLine: true }, localStorage: {},
-      document: { querySelector: () => null, addEventListener() {} },
+      document: { querySelector: () => null,
+        querySelectorAll: () => [], addEventListener() {} },
       fetch: async (u) => {
         const id = String(u).match(/files\/([^?]+)/)[1];
         return { ok: true, text: async () => bodies[id] || "" };
       } };
-    sandbox.window = { MeerlyStudent: M, MeerlyTeacherPractice: M,
-      addEventListener() {} };
+    sandbox.window = sandbox;
+    sandbox.MeerlyStudent = M; sandbox.MeerlyTeacherPractice = M;
+    sandbox.addEventListener = () => {};
+    vm.runInNewContext(read("js/shared/helpers.js"), sandbox);
     vm.runInNewContext(read("js/shared/youtube.js"), sandbox);
     vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
     vm.runInNewContext(read(rel), sandbox);
@@ -2239,6 +2244,21 @@ test("connect never hangs: real root shape + hanging marker -> Retry", async () 
         ["Kunti Stuti", 2], ["Prahlada", 20], ["Sudhamayee", 1]]),
       rel + ": real root shape collects, assignment.txt not a lesson");
     assert.equal(state.failed, false, rel + ": no failure on real shape");
+    const pra = found.find(l => l.name === "Prahlada");
+    assert.equal(pra.lines[0].caption, "Caption 1",
+      rel + ": Prahlada English captions attached");
+    assert.equal(pra.lines[0].captionDevanagari, "पंक्ति 1",
+      rel + ": Prahlada Devanagari captions attached");
+    assert.equal(pra.lines[0].segment, false,
+      rel + ": line wav plays itself, not a full-song segment");
+    assert.match(pra.lines[0].src, /files\/w1\?alt=media/,
+      rel + ": line 1 src is 001.wav, not the full m4a");
+    assert.equal(found.find(l => l.name === "Kunti Stuti").lines[0].segment,
+      true, rel + ": canonical Kunti segments of full audio");
+    assert.equal(found.find(l => l.name === "Gajendra").type, "youtube",
+      rel + ": canonical Gajendra lines.txt");
+    assert.equal(found.find(l => l.name === "Sudhamayee").type, "youtube",
+      rel + ": canonical Sudhamayee lines.txt");
   }
   // Hanging marker body: FetchTimeout deadline covers r.text(),
   // and connect's overall deadline ends Connecting with Retry.
@@ -2310,7 +2330,7 @@ test("youtube end-to-end: save local orange, push marker, student reads it", asy
   vm.runInNewContext(read("js/student/lessons-drive.js"), s);
   const tree = {
     root: [{ id: "sud", name: "Sudhamayee", mimeType: "application/vnd.google-apps.folder" }],
-    sud: [{ id: "yt1", name: "000 - youtube.txt", mimeType: "text/plain" }],
+    sud: [{ id: "yt1", name: "lines.txt", mimeType: "text/plain" }],
   };
   M.driveList = async (id) => tree[id] || [];
   const found = await M.collectLessons(tree.root, 0, { failed: false });
@@ -2331,8 +2351,8 @@ test("student settings show full Drive link; both real lessons collect", async (
   }
   const idx = read("index.html");
   for (const m of idx.matchAll(/<script src="([^"]+)"/g))
-    assert.match(m[1], /\?v=46$/, "student script versioned: " + m[1]);
-  assert.match(idx, /styles\.css\?v=46/, "student css versioned");
+    assert.match(m[1], /\?v=47$/, "student script versioned: " + m[1]);
+  assert.match(idx, /styles\.css\?v=47/, "student css versioned");
   // exact Sudhamayee manifest shape beside an audio lesson
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
@@ -2356,7 +2376,7 @@ test("student settings show full Drive link; both real lessons collect", async (
     pra: [{ id: "a1", name: "001.wav", mimeType: "audio/wav" },
           { id: "a2", name: "002.wav", mimeType: "audio/wav" },
           { id: "a3", name: "003.wav", mimeType: "audio/wav" }],
-    sud: [{ id: "yt1", name: "000 - youtube.txt", mimeType: "text/plain" }],
+    sud: [{ id: "yt1", name: "lines.txt", mimeType: "text/plain" }],
   };
   M.driveList = async (id) => tree[id] || [];
   const found = await M.collectLessons(tree.root, 0, { failed: false });
@@ -2840,7 +2860,7 @@ test("playback failures surface on every path, no silent skip", () => {
       f + " no extra cache download per line");
     assert.match(read(f), /MeerlyQueueLine/, f + " single-fetch loader");
   }
-  assert.match(read("sw.js"), /meerly-v46/);
+  assert.match(read("sw.js"), /meerly-v47/);
 });
 
 test("stall watchdog 3s + retry, Drive connect cannot hang", () => {
@@ -2890,7 +2910,7 @@ test("line delete is immediate with Undo, no inline confirm", () => {
 });
 
 test("build stamp pinned visible every screen, student + teacher", () => {
-  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v46 /,
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v47 /,
     "stamp updated with SW/script version each PR");
   for (const f of ["index.html", TEACHER_HTML]) {
     const html = read(f);
@@ -2930,58 +2950,37 @@ test("native YouTube controls disabled while lines play, student + teacher", () 
     "shield follows app Playing state (Play on, Stop/end off)");
 });
 
-test("youtube legacy marker reads; migration to lines.txt on Push", async () => {
+test("youtube canonical lines.txt only; old marker names ignored", async () => {
   const s = { console, setTimeout, navigator: { onLine: true },
     localStorage: {}, document: { querySelector: () => null, addEventListener() {} } };
   const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [], $: () => null };
   s.window = { MeerlyStudent: M, addEventListener() {} };
   vm.runInNewContext(read("js/shared/youtube.js"), s);
   const YT = s.window.MeerlyYouTube;
-  assert.equal(YT.markerName("Sudhamayee"), "Sudhamayee.txt");
-  assert.equal(YT.markerName('A/B: C*?"<>|'), "A B C.txt", "unsafe chars sanitized");
-  assert.equal(YT.markerName("  ...  "), "Lesson.txt");
-  const cands = YT.markerCandidates([
-    { id: "n", name: "notes.txt" }, { id: "o", name: "000 - youtube.txt" },
-    { id: "l", name: "000 - lines.txt" }, { id: "g", name: "Gajendra.txt" },
-    { id: "m", name: "lines.txt" }, { id: "c", name: "captions.txt" },
-    { id: "d", name: "captions-devanagari.txt" },
-  ], "Gajendra");
-  assert.equal(JSON.stringify(cands.map((f) => f.id)),
-    JSON.stringify(["m", "g", "o", "n"]),
-    "lines.txt first, legacy next, any txt last; captions/full-song excluded");
-  // student reads lesson-named and any-.txt markers (content must parse)
   vm.runInNewContext(read("js/shared/full-song.js"), s);
   const marker = YT.serialize({ youtubeId: "SoeO0lfM2sk",
     lines: [{ ytStart: 7, ytEnd: 14, caption: "" }] });
-  s.fetch = async (u) => ({ ok: true, text: async () =>
-    String(u).includes("/bad?") ? "junk\n" : marker });
+  s.fetch = async () => ({ ok: true, text: async () => marker });
   vm.runInNewContext(read("js/student/lessons-drive.js"), s);
   const F = "application/vnd.google-apps.folder";
   const tree = {
     root: [{ id: "g", name: "Gajendra", mimeType: F },
            { id: "x", name: "Other", mimeType: F }],
-    g: [{ id: "bad", name: "Gajendra.txt", mimeType: "text/plain" },
-        { id: "ok", name: "000 - youtube.txt", mimeType: "text/plain" }],
-    x: [{ id: "any", name: "routing.txt", mimeType: "text/plain" }],
+    g: [{ id: "ok", name: "lines.txt", mimeType: "text/plain" },
+        { id: "cap", name: "captions.txt", mimeType: "text/plain" }],
+    x: [{ id: "old", name: "000 - youtube.txt", mimeType: "text/plain" }],
   };
   M.driveList = async (id) => tree[id] || [];
   const found = await M.collectLessons(tree.root, 0, { failed: false });
   assert.equal(JSON.stringify(found.map((l) => [l.name, l.type])),
-    JSON.stringify([["Gajendra", "youtube"], ["Other", "youtube"]]),
-    "bad lesson-named falls through to legacy; any txt marker reads");
-  // Push migrates: lines.txt + captions.txt written, old
-  // marker trashed only after the successful write
+    JSON.stringify([["Gajendra", "youtube"]]),
+    "canonical lines.txt reads; old marker name ignored");
   const editor = read("js/teacher/youtube-lesson.js");
   assert.match(editor, /writeTextFile\(l, l\.linesFileId,\s*"lines\.txt", YT\.serialize\(l\)\)/,
     "Push writes lines.txt");
-  assert.ok(editor.indexOf("writeCaptionsFile(l)") <
-            editor.indexOf("queueTrashAfterPush(l, l.ytFileId)"),
-    "captions written before legacy marker is queued for Trash");
-  const load = read("js/teacher/sign-in-drive.js");
-  assert.match(load, /markerCandidates\(\s*fs,folders\[i\]\.name\)/);
-  assert.match(load, /ytFileName=ytFiles\[yi\]\.name/,
-    "teacher remembers legacy marker name for migration");
-  assert.match(read("sw.js"), /meerly-v46/);
+  assert.doesNotMatch(read("js/teacher/sign-in-drive.js"),
+    /markerCandidates|legacy/i, "teacher read canonical only");
+  assert.match(read("sw.js"), /meerly-v47/);
 });
 
 test("view row on every teacher-link screen; standalone student clean", () => {
@@ -3172,13 +3171,10 @@ test("v45 lines.txt: hundredths times only, legacy read, order kept", () => {
     "reorder round-trips, never re-sorted");
 });
 
-test("v45 Prahlada precedence: 20 line wavs win over 5-verse legacy", async () => {
+test("v45 Prahlada precedence: 20 canonical line wavs", async () => {
   const fmt = (sec) => Math.floor(sec / 60) + ":" +
     String((sec % 60).toFixed(2)).padStart(5, "0");
   const texts = {
-    oldlines: "Meerly full-song lesson\n" +
-      [0, 1, 2, 3, 4].map((i) =>
-        `0:${String(i * 10).padStart(2, "0")}.0-0:${String(i * 10 + 8).padStart(2, "0")}.0 verse ${i + 1}`).join("\n") + "\n",
     lines1: "Meerly full-song lesson\n000 - full.m4a\n" +
       Array.from({ length: 20 }, (_, i) =>
         `${fmt(i * 10 + 0.24)}-${fmt(i * 10 + 4.81)}`).join("\n") + "\n",
@@ -3189,7 +3185,6 @@ test("v45 Prahlada precedence: 20 line wavs win over 5-verse legacy", async () =
   };
   const files = [
     { id: "full1", name: "000 - full.m4a", mimeType: "audio/mp4", size: 9999 },
-    { id: "oldlines", name: "000 - lines.txt", mimeType: "text/plain" },
     { id: "lines1", name: "lines.txt", mimeType: "text/plain" },
     { id: "caps1", name: "captions.txt", mimeType: "text/plain" },
     { id: "dev1", name: "captions-devanagari.txt", mimeType: "text/plain" },
@@ -3213,7 +3208,7 @@ test("v45 Prahlada precedence: 20 line wavs win over 5-verse legacy", async () =
     const lesson = await M.lessonFromFiles("Prahlada Stuti", files, {});
     assert.equal(lesson.type, "full", rel);
     assert.equal(lesson.lines.length, 20,
-      rel + ": 20 line wavs, NOT 5 legacy verses");
+      rel + ": 20 canonical line wavs");
     assert.equal(lesson.lines[0].caption, "caption 1", rel);
     assert.equal(lesson.lines[19].caption, "caption 20", rel);
     assert.equal(lesson.lines[0].captionDevanagari, "देवनागरी 1", rel);
@@ -3223,8 +3218,6 @@ test("v45 Prahlada precedence: 20 line wavs win over 5-verse legacy", async () =
     assert.equal(lesson.lines[0].fsStart, 0.24,
       rel + ": tight time from lines.txt");
     assert.equal(lesson.fullId, "full1", rel + ": original kept");
-    assert.equal(lesson.legacyLinesFileId, "oldlines",
-      rel + ": legacy manifest remembered for Push migration");
     assert.equal(M.studentLessons([lesson]).length, 1, rel);
     assert.equal(s.window.MeerlyFullSong.isSegment(lesson.lines[0]),
       false, rel + ": playback treats it as a wav line");
@@ -3963,4 +3956,66 @@ test("current lesson: teacher panel, student read-only, no date wording", () => 
                      "docs/features/teacher-view.md",
                      "docs/features/google-drive.md", "docs/SPEC.md"])
     assert.match(read(rel), /assignment\.txt/, rel + " documents it");
+});
+
+test("v47: Drive throttle retry, named isolation, bounded reads", async () => {
+  // Dec 21: "Some lessons couldn't load" on v46. Parallel burst
+  // throttled by Drive; immediate retry hit the same throttle.
+  const F = (id, name) => ({ id, name,
+    mimeType: "application/vnd.google-apps.folder" });
+  const T = (id, name) => ({ id, name, mimeType: "text/plain" });
+  for (const rel of ["js/student/lessons-drive.js",
+                     "js/teacher-practice/lessons-drive.js"]) {
+    const M = { CFG: { DRIVE_API_KEY: "k" }, lessons: [],
+      $: () => null, driveRetryDelays: [0, 0, 0] };
+    let kuntiAttempts = 0, active = 0, peak = 0;
+    const sandbox = { console, setTimeout, clearTimeout,
+      location: { hash: "", pathname: "/", search: "" },
+      history: { replaceState() {} },
+      navigator: { onLine: true }, localStorage: {},
+      document: { querySelector: () => null,
+        querySelectorAll: () => [], addEventListener() {} } };
+    sandbox.window = sandbox;
+    sandbox.MeerlyStudent = M; sandbox.MeerlyTeacherPractice = M;
+    sandbox.addEventListener = () => {};
+    vm.runInNewContext(read("js/shared/helpers.js"), sandbox);
+    sandbox.MeerlyFetchTimeout = async (url) => {
+        active++; peak = Math.max(peak, active);
+        await new Promise(r => setTimeout(r, 5)); active--;
+        const id = String(url).match(/files\/([^?]+)/)[1];
+        if (id === "k2" && ++kuntiAttempts < 3)
+          return { ok: false, status: 403,
+            text: async () => "rateLimitExceeded" };
+        if (id === "g1")
+          return { ok: false, status: 403,
+            text: async () => "insufficientPermissions" };
+        return { ok: true, text: async () =>
+          id === "k2" ? "Meerly full-song lesson\n0:00.0-0:10.0\n"
+            : "https://www.youtube.com/watch?v=abcdefghijk\n0:07-0:14\n" };
+      };
+    vm.runInNewContext(read("js/shared/youtube.js"), sandbox);
+    vm.runInNewContext(read("js/shared/full-song.js"), sandbox);
+    vm.runInNewContext(read(rel), sandbox);
+    const tree = {
+      root: [F("kun", "Kunti Stuti"), F("gaj", "Gajendra"),
+             F("pra", "Prahlada")],
+      kun: [{ id: "k1", name: "000 - full.m4a", mimeType: "audio/mp4" },
+            T("k2", "lines.txt"), T("k3", "captions.txt")],
+      gaj: [T("g1", "lines.txt"), T("g2", "captions.txt")],
+      pra: [{ id: "p1", name: "001.wav", mimeType: "audio/wav" }],
+    };
+    M.driveList = async (id) => tree[id] || [];
+    const state = { failed: false, failedLessons: [] };
+    const found = await M.collectLessons(tree.root, 0, state);
+    assert.equal(JSON.stringify(found.map(l => l.name).sort()),
+      JSON.stringify(["Kunti Stuti", "Prahlada"]),
+      rel + ": quota-throttled Kunti recovers, others load");
+    assert.equal(kuntiAttempts, 3, rel + ": backoff retries happened");
+    assert.equal(JSON.stringify(state.failedLessons.map(x => x.name)),
+      JSON.stringify(["Gajendra"]),
+      rel + ": permission failure isolated and named");
+    assert.ok(peak <= 4, rel + ": bounded Drive concurrency, peak " + peak);
+    assert.doesNotMatch(read(rel), /meerlyLessonCache|cachedLessons/,
+      rel + ": no lesson metadata cache, Drive reads stay fresh");
+  }
 });
