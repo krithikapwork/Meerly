@@ -1,0 +1,5 @@
+# Python 3.10+ required. Tested with onnxruntime 1.32, numpy 2.5,
+# indic-transliteration 2.7.4 (Dec 2026).
+onnxruntime>=1.17,<2
+numpy>=1.26,<3
+indic-transliteration>=2.7,<3

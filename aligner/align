@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Meerly aligner wrapper.
+#   ./aligner/align AUDIO CAPTIONS [--devanagari FILE] [--out DIR]
+# Produces DIR/ (default aligner/out/): lines.txt, captions.txt,
+# captions-devanagari.txt (if given), wavs/001.wav..., and
+# DIR.zip with the same files flattened, ready to unzip into a
+# Drive lesson folder.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+
+usage() {
+  echo "Usage: ./aligner/align AUDIO CAPTIONS [--devanagari FILE] [--out DIR]" >&2
+  echo "  AUDIO     full recording (wav/m4a/mp3, pauses or no pauses)" >&2
+  echo "  CAPTIONS  captions.txt, one caption per line (English or Devanagari)" >&2
+  exit 1
+}
+
+[ $# -ge 2 ] || usage
+AUDIO="$1"; CAPTIONS="$2"; shift 2
+DEVANAGARI=""; OUT="$HERE/out"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --devanagari) [ $# -ge 2 ] || usage; DEVANAGARI="$2"; shift 2 ;;
+    --out)        [ $# -ge 2 ] || usage; OUT="$2"; shift 2 ;;
+    *) echo "Unknown option: $1" >&2; usage ;;
+  esac
+done
+
+[ -f "$AUDIO" ]    || { echo "Audio file not found: $AUDIO" >&2; exit 1; }
+[ -f "$CAPTIONS" ] || { echo "Captions file not found: $CAPTIONS" >&2; exit 1; }
+if [ -n "$DEVANAGARI" ] && [ ! -f "$DEVANAGARI" ]; then
+  echo "Devanagari captions file not found: $DEVANAGARI" >&2; exit 1
+fi
+if [ ! -x "$HERE/.venv/bin/python" ]; then
+  echo "Not set up yet. Run ./aligner/setup.sh once first." >&2; exit 1
+fi
+
+mkdir -p "$OUT/wavs"
+ARGS=("$AUDIO" "$CAPTIONS" --out "$OUT/lines.txt" --wavs "$OUT/wavs")
+[ -n "$DEVANAGARI" ] && ARGS+=(--align-captions "$DEVANAGARI")
+"$HERE/.venv/bin/python" "$HERE/align.py" "${ARGS[@]}"
+
+cp "$CAPTIONS" "$OUT/captions.txt"
+[ -n "$DEVANAGARI" ] && cp "$DEVANAGARI" "$OUT/captions-devanagari.txt"
+
+# Zip flattened: lines.txt, captions*.txt, 001.wav... at zip root,
+# so unzipping into a Drive lesson folder gives the right shape.
+"$HERE/.venv/bin/python" - "$OUT" <<'PY'
+import os, sys, zipfile
+out = sys.argv[1]
+zip_path = out.rstrip("/") + ".zip"
+names = ["lines.txt", "captions.txt"]
+if os.path.exists(os.path.join(out, "captions-devanagari.txt")):
+    names.append("captions-devanagari.txt")
+wavs = sorted(os.listdir(os.path.join(out, "wavs")))
+with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+    for n in names:
+        z.write(os.path.join(out, n), n)
+    for w in wavs:
+        z.write(os.path.join(out, "wavs", w), w)
+print("zip:", zip_path)
+PY
+
+echo
+echo "Done. Upload the zip contents into the lesson folder in Drive"
+echo "(Meerly Lessons/<Lesson>/), alongside the full recording."
