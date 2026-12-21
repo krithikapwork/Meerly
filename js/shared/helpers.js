@@ -267,13 +267,14 @@ window.MeerlyTime={
 };
 /* Devanagari / English caption toggle (Devanagari left). Quiet pill under the
    lesson title, only when the lesson has Devanagari captions.
-   Default English; the choice is remembered on this phone. A
+   Default Devanagari when the lesson has it (v50); tapping
+   English is remembered on this phone. A
    missing/blank Devanagari line falls back to the English
    caption if there is one, else the number alone. */
 window.MeerlyScript={
   get:function(){
-    try{return localStorage.meerlyCaptionScript==="devanagari"?
-      "devanagari":"english"}catch(e){return "english"}
+    try{return localStorage.meerlyCaptionScript==="english"?
+      "english":"devanagari"}catch(e){return "devanagari"}
   },
   set:function(v){
     try{localStorage.meerlyCaptionScript=

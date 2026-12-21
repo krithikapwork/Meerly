@@ -84,7 +84,7 @@ controls — and none of that code is even shipped on this page.
   has captions, a quiet pill toggle sits under the lesson
   title (student page and student view in the teacher link;
   the teacher's own waveform page stays English). Default
-  English; the choice is remembered (`localStorage`
+  Devanagari selected on open (v50); tapping English is remembered (`localStorage`
   `meerlyCaptionScript`); a lesson without Devanagari shows no
   toggle and English regardless of the stored choice. A
   missing/blank Devanagari line falls back to the English

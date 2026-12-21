@@ -51,3 +51,23 @@ glance and know the one thing to tap next.
 
 - Each message above reachable and worded exactly; retry/change
   paths work; no error screen is a dead end.
+
+## Drive errors show Google's code (v50, Dec 21, 2026)
+
+Krithika asked to see the actual error when Google throttles, so
+Drive failures are the one exception to "no codes": the message
+names the cause in plain words with Google's status + reason,
+on lesson-open failure and home connect failure alike, always
+with Retry:
+
+- Throttling/quota: "Google is throttling Drive requests (403
+  rateLimitExceeded). Wait a minute, then Retry." (429 likewise.)
+- Permission: "Google refused Drive access (403 forbidden).
+  Check the folder is shared 'Anyone with the link', then Retry."
+- Timeout: "Drive didn't answer in time (timeout). Wait a
+  moment, then Retry."
+- Network/other HTTP: "Couldn't reach Drive (network)…" /
+  "Drive error (500)…".
+
+Lesson opening has a hard 20s deadline: "Loading <name>…" always
+ends in the lesson or the error above + Retry, never forever.

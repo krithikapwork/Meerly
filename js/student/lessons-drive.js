@@ -3,6 +3,39 @@
 if(!window.MeerlyFetchTimeout)window.MeerlyFetchTimeout=function(u,o){return fetch(u,o)};
 if(!window.MeerlyDriveLimited)window.MeerlyDriveLimited=function(fn){return fn()};
 if(!window.MeerlyDriveDelay)window.MeerlyDriveDelay=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+/* Google's actual Drive error, shown in the app (v50, Krithika
+   asked): parse the JSON body so throttling reads as throttling
+   with its code, not a generic failure or endless Loading. */
+M.parseDriveError=function parseDriveError(status,text){
+  var reason="",msg="";
+  try{var j=JSON.parse(text||""),e=j&&j.error;
+    if(e){msg=e.message||"";
+      if(e.errors&&e.errors[0])reason=e.errors[0].reason||"";
+      if(!reason&&e.status)reason=String(e.status).toLowerCase()}}catch(x){}
+  if(!reason){var m=String(text||"").match(
+    /rateLimitExceeded|userRateLimitExceeded|quotaExceeded|dailyLimitExceeded|insufficientPermissions|forbidden/);
+    if(m)reason=m[0]}
+  var err=new Error(msg||"drive");err.status=status;
+  err.reason=reason;err.driveMessage=msg;
+  err.kind=(status===429||/rateLimit|quota|dailyLimit/i.test(reason)||
+    (!reason&&/rate|quota|limit/i.test(msg)))?"throttle":
+    (status===401||status===403)?"permission":"http";
+  return err};
+M.driveErrorMessage=function driveErrorMessage(e){
+  if(!e)return "Couldn't reach Drive. Wait a moment, then Retry.";
+  var code=e.status?(e.status+(e.reason?" "+e.reason:"")):"";
+  if(e.kind==="throttle"||e.status===429)
+    return "Google is throttling Drive requests ("+(code||"429")+
+      "). Wait a minute, then Retry.";
+  if(e.kind==="permission"||e.status===401||e.status===403)
+    return "Google refused Drive access ("+(code||"403")+
+      "). Check the folder is shared 'Anyone with the link', then Retry.";
+  if(e.kind==="timeout"||e.connectTimeout||e.lessonTimeout||
+     e.name==="AbortError"||e.message==="timeout")
+    return "Drive didn't answer in time (timeout). Wait a moment, then Retry.";
+  if(e.status)
+    return "Drive error ("+code+"). Wait a moment, then Retry.";
+  return "Couldn't reach Drive (network). Check your connection, then Retry."};
 M.folderId=function folderId(s){s=String(s||"").trim();
   var m=s.match(/folders\/([-\w]+)/)||s.match(/[?&](?:folder|id)=([-\w]+)/);
   return m?m[1]:(/^[-\w]{20,}$/.test(s)?s:null)}
@@ -34,20 +67,22 @@ M.driveFetch=async function driveFetch(url,opts){
           {cache:"no-store"},5000);
         return{ok:r.ok,status:r.status,text:await r.text()}});
       if(out.ok)return out.text;
-      var e=new Error("drive");e.status=out.status;last=e;
-      var retryable=out.status===429||out.status>=500||
-        (out.status===403&&/rate|quota|limit/i.test(out.text));
+      var e=M.parseDriveError(out.status,out.text);last=e;
+      var retryable=e.kind==="throttle"||out.status>=500;
       if(!retryable)break;
-    }catch(e2){if(e2&&e2.cancelled)throw e2;last=e2}
+    }catch(e2){if(e2&&e2.cancelled)throw e2;
+      if(e2&&(e2.name==="AbortError"||e2.message==="timeout"))
+        e2.kind="timeout";
+      last=e2}
     if(a<attempts-1)await window.MeerlyDriveDelay(
       M.driveRetryDelays?M.driveRetryDelays[a]:delays[a]);
   }
   throw last||new Error("drive")};
-M.driveList=async function driveList(parent){
+M.driveList=async function driveList(parent,opts){
   var q=encodeURIComponent("'"+parent+"' in parents and trashed=false");
   var u="https://www.googleapis.com/drive/v3/files?q="+q+
     "&fields=files(id,name,mimeType,size)&orderBy=name&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&key="+M.CFG.DRIVE_API_KEY;
-  var j=JSON.parse(await M.driveFetch(u));
+  var j=JSON.parse(await M.driveFetch(u,opts));
   return (Array.isArray(j.files)?j.files:[]).filter(
     function(f){return f&&f.id&&f.name})};
 /* Marker/caption text: retry/backoff lives in driveFetch;
@@ -89,7 +124,8 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
     return M.isMedia(f)&&!FS.isFullFile(f)}).map(M.parseLine).sort(M.byNum);
   async function textOf(file){
     if(!file)return null;
-    try{return await M.markerText(file.id)}
+    try{return await M.markerText(file.id,
+        state&&state.attempts?{attempts:state.attempts}:null)}
     catch(e){markerFailed=markerFailed||e;return null}
   }
   /* Parallel: sequential marker downloads made connect time
@@ -173,7 +209,8 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
       state.failedLessons.push({name:name,
         status:markerFailed.status||null});
     if(markerFailed.status&&!state.failedStatus)
-      state.failedStatus=markerFailed.status;}
+      state.failedStatus=markerFailed.status;
+    if(!state.failedError)state.failedError=markerFailed;}
   return media;
 }
 /* Student view shows ONLY built-in lines and Drive lines (they
@@ -247,19 +284,30 @@ M.loadLesson=function loadLesson(lesson){
   if(!lesson||!lesson.driveFolderId||lesson.loaded)
     return Promise.resolve(lesson);
   if(lesson._loading)return lesson._loading;
-  var state={failed:false,failedLessons:[]};
-  lesson._loading=(async function(){
+  var state={failed:false,failedLessons:[],attempts:3};
+  var work=(async function(){
     try{
-      var files=await M.driveList(lesson.driveFolderId),
+      var files=await M.driveList(lesson.driveFolderId,{attempts:3}),
           got=await M.lessonFromFiles(lesson.name,files,state);
       if(state.failed){
-        var e=new Error("lesson");
-        e.status=state.failedStatus||null;throw e}
+        throw state.failedError||(function(){
+          var e=new Error("lesson");
+          e.status=state.failedStatus||null;return e})()}
       Object.assign(lesson,got,{driveFolderId:lesson.driveFolderId,
         lazy:true,loaded:true});
       return lesson;
     }finally{lesson._loading=null}
   })();
+  /* Hard deadline (v50): Loading must never spin forever, even
+     if an iOS fetch/body abort never settles. */
+  var timer=null;
+  lesson._loading=Promise.race([work,
+    new Promise(function(_,rej){timer=setTimeout(function(){
+      var e=new Error("timeout");e.kind="timeout";
+      e.lessonTimeout=true;rej(e)},
+      M.lessonDeadlineMs==null?20000:M.lessonDeadlineMs)})])
+    .then(function(v){if(typeof clearTimeout==="function")clearTimeout(timer);return v},
+          function(e){if(typeof clearTimeout==="function")clearTimeout(timer);throw e});
   return lesson._loading;
 };
 M.driveConnected=false;M.driveMsg="";M.driveState="";
@@ -407,10 +455,9 @@ M._connectOnce=async function _connectOnce(link,origin){
     if(gen!==M._connectGen)return;
     M.setAssignments([]);M.assignmentFolderId=null;
     M.driveConnected=false;M.driveLessonCount=null;
-    if(e&&e.status){M.driveState="unreadable";
-      M.driveMsg="Can't read this folder";M.offline=false}
-    else{M.driveState="network";M.offline=!navigator.onLine;
-      M.driveMsg="Couldn't connect to Drive"}
+    if(e&&e.status){M.driveState="unreadable";M.offline=false}
+    else{M.driveState="network";M.offline=!navigator.onLine}
+    M.driveMsg=M.driveErrorMessage(e)
     M.lessons=[M.DEFAULT_LESSON];
   }finally{
     /* hold the Connecting indicator long enough to be seen,
