@@ -3,6 +3,8 @@
 if(!window.MeerlyFetchTimeout)window.MeerlyFetchTimeout=function(u,o){return fetch(u,o)};
 if(!window.MeerlyDriveLimited)window.MeerlyDriveLimited=function(fn){return fn()};
 if(!window.MeerlyDriveDelay)window.MeerlyDriveDelay=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+if(!window.MeerlyBackoffDelay)window.MeerlyBackoffDelay=function(a){return Math.min(4000,500*Math.pow(2,a))+Math.random()*500};
+if(!window.MeerlyRetryAfterMs)window.MeerlyRetryAfterMs=function(){return 0};
 /* Google's actual Drive error, shown in the app (v50, Krithika
    asked): parse the JSON body so throttling reads as throttling
    with its code, not a generic failure or endless Loading. */
@@ -47,12 +49,13 @@ M.folderLink=function folderLink(s){var id=M.folderId(s);
    Body is read inside the gate so the deadline covers it. */
 M.driveFetch=async function driveFetch(url,opts){
   /* One read's whole retry budget fits the 25s connect
-     deadline: 4 attempts x 5s + 0.5/1.2/2.5s backoff.
+     deadline: 4 attempts x 5s + truncated exponential
+     backoff with jitter (MeerlyBackoffDelay, max ~5s total).
      A superseded connect (Retry/Settings/reopen while an
      earlier read still queues in the gate) cancels before
      its next attempt instead of piling stale work ahead of
      the live connect — that queue starved every retry. */
-  var delays=[500,1200,2500],last=null,
+  var last=null,retryAfterMs=0,
       attempts=(opts&&opts.attempts)||4,gen=M._connectGen;
   function cancelled(){
     return gen!=null&&M._connectGen!==gen}
@@ -65,8 +68,10 @@ M.driveFetch=async function driveFetch(url,opts){
           e3.cancelled=true;throw e3}
         var r=await window.MeerlyFetchTimeout(url,
           {cache:"no-store"},5000);
-        return{ok:r.ok,status:r.status,text:await r.text()}});
+        return{ok:r.ok,status:r.status,text:await r.text(),
+          retryAfterMs:window.MeerlyRetryAfterMs(r.headers)}});
       if(out.ok)return out.text;
+      retryAfterMs=out.retryAfterMs||0;
       var e=M.parseDriveError(out.status,out.text);last=e;
       var retryable=e.kind==="throttle"||out.status>=500;
       if(!retryable)break;
@@ -75,7 +80,8 @@ M.driveFetch=async function driveFetch(url,opts){
         e2.kind="timeout";
       last=e2}
     if(a<attempts-1)await window.MeerlyDriveDelay(
-      M.driveRetryDelays?M.driveRetryDelays[a]:delays[a]);
+      M.driveRetryDelays?M.driveRetryDelays[a]:
+      window.MeerlyBackoffDelay(a,retryAfterMs));
   }
   throw last||new Error("drive")};
 M.driveList=async function driveList(parent,opts){

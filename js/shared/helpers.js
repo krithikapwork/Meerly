@@ -399,7 +399,7 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
            retry with backoff instead of stalling the line —
            "This line couldn't load (playback stalled)" Dec 21,
            when home's parallel reads had just throttled Drive. */
-        var delays=[700,1800,4000];
+        var retryAfterMs=0;
         for(var a=0;;a++){
           try{
             resp=await fetch(line.src);
@@ -408,12 +408,14 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
             var body="";try{body=await resp.text()}catch(e){}
             var retryable=resp.status===429||resp.status>=500||
               (resp.status===403&&/rate|quota|limit/i.test(body));
+            retryAfterMs=window.MeerlyRetryAfterMs(resp.headers);
             if(!retryable||a>=3){er.noRetry=!retryable;throw er}
           }catch(e2){
             if(a>=3||(e2&&e2.noRetry))throw e2;
           }
           await window.MeerlyDriveDelay(
-            M.driveRetryDelays?M.driveRetryDelays[a]:delays[a]);
+            M.driveRetryDelays?M.driveRetryDelays[a]:
+            window.MeerlyBackoffDelay(a,retryAfterMs));
         }
         try{
           if("caches" in window){
@@ -492,3 +494,24 @@ window.MeerlyDriveLimited=(function(){
 })();
 window.MeerlyDriveDelay=function(ms){
   return new Promise(function(r){setTimeout(r,ms)})};
+/* Truncated exponential backoff + jitter (Google's guidance
+   for 403 userRateLimitExceeded / 429): delay doubles each
+   attempt from 500ms, truncated at 4s, plus 0-500ms random
+   jitter so concurrent reads don't retry in synchronized
+   waves. Retry-After (ms) honored, capped at 4.5s so the
+   lesson/connect deadlines still hold. */
+window.MeerlyBackoffDelay=function(attempt,retryAfterMs){
+  var base=500,cap=4000;
+  var bound=Math.min(cap,base*Math.pow(2,attempt));
+  var d=bound+Math.random()*base;
+  if(retryAfterMs>0)d=Math.max(d,Math.min(retryAfterMs,cap+base));
+  return Math.round(d)};
+window.MeerlyRetryAfterMs=function(headers){
+  try{
+    var v=headers&&headers.get&&headers.get("Retry-After");
+    if(!v)return 0;
+    var secs=Number(v);
+    if(isFinite(secs))return Math.max(0,secs*1000);
+    var when=Date.parse(v);
+    return isFinite(when)?Math.max(0,when-Date.now()):0;
+  }catch(e){return 0}};
