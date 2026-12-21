@@ -74,6 +74,7 @@ M.restoreYourTurnVolume=function restoreYourTurnVolume(){
     M._yourTurnMedia=null}};
 M.stop=function stop(){
   M.restoreYourTurnVolume();
+  if(M.curMedia)M.curMedia.pause();
   M.seg++;M.playing=false;M.cur=-1;M.curMedia=null;M.resumeIdx=null;M.pendingGestureIdx=null;
   clearTimeout(M.timer);cancelAnimationFrame(M.raf);
   if(M.current)M.current.lines.forEach(function(l){
@@ -135,7 +136,7 @@ M.advance=function advance(){
   if(idx<0){M.stop();return}
   M.playLine(idx);
 }
-M.playLine=function playLine(idx,fromTimer){
+M.playLine=function playLine(idx,fromTimer,turn){
   var waitLine=M.current.lines[idx];
   if(waitLine&&waitLine._loadPromise&&!waitLine.ready&&!waitLine.error){
     var wseg=M.seg;
@@ -152,6 +153,7 @@ M.playLine=function playLine(idx,fromTimer){
   var mySeg=++M.seg;
   M.cur=idx;
   var line=M.current.lines[idx],m=M.mediaFor(line);
+  if(M.turnMedia)m=M.turnMedia(m,turn);
   M.curMedia=m;
   clearTimeout(M.timer);
   /* This line's own primed element — src never swaps, so iOS
@@ -161,6 +163,7 @@ M.playLine=function playLine(idx,fromTimer){
   M.current.lines.forEach(function(l){
     if(l!==line&&l.mediaEl){l.mediaEl.onended=null;l.mediaEl.pause()}});
   m.muted=false;m.volume=1;
+  if(M.setGuide)M.setGuide(m,turn);
   try{m.preservesPitch=true}catch(e){}
   m.playbackRate=(+M.$("speed").value>0?+M.$("speed").value:1);
   if(line.end-line.start<0.03){line.start=0;line.end=1}
@@ -234,6 +237,13 @@ M.playLine=function playLine(idx,fromTimer){
        the sequence iOS honours for a playlist. Pausing first and
        advancing from a rAF poll is what stranded line 2. */
     if(seg||line.end<0.999)m.pause();
+    // Replay through the same segment boundaries, including full recordings.
+    if(M.setGuide){
+      const repeats={along:0,repeat:1,twice:2}[M.mode()];
+      if((turn||0)<repeats)M.playLine(idx,false,(turn||0)+1);
+      else M.advance();
+      return;
+    }
     M.finish(line,Math.max(0,endT-startT),+M.$("speed").value,mySeg);
   }
   m.onended=handleEnd;
@@ -277,7 +287,8 @@ M.playLine=function playLine(idx,fromTimer){
   tryPlay();
   M.clearPlaying();
   M.$("lines").classList.add("has-playing");
-  line.el.classList.add("playing-now");
+  line.el.classList.add(turn?"waiting":"playing-now");
+  if(M.paintView)M.paintView();
   var _r=line.el.getBoundingClientRect?line.el.getBoundingClientRect():null,
       _b=_r&&line.el.parentElement?line.el.parentElement.getBoundingClientRect():null;
   if(!_r||!_b||_r.top<_b.top||_r.bottom>_b.bottom)line.el.scrollIntoView({block:"nearest",behavior:"smooth"});
@@ -299,12 +310,13 @@ M.playLine=function playLine(idx,fromTimer){
     var endT=seg?FS.segEnd(line):
       (dur?(line.end<0.999?line.end*dur:dur):Infinity);
     var ct=m.currentTime;
+    if(M.paintProgress&&endT>startT)M.paintProgress((ct-startT)/(endT-startT));
     if(Math.abs(ct-lastCt)>0.01){lastCt=ct;lastProgress=Date.now()}
     else if(Date.now()-lastProgress>3000&&!endHandled){
       if(!stallRetried){stallRetried=true;lastProgress=Date.now();
         /* one automatic reload/re-prime retry before giving up */
         try{m.load();m.currentTime=startT}catch(e){}
-        m.muted=false;m.volume=1;tryPlay();
+        m.muted=false;m.volume=1;if(M.setGuide)M.setGuide(m,turn);tryPlay();
       }else{M.failStop(idx,{reason:"playback stalled"},m);return}}
     if(dur){
       if(head)head.style.left=((seg?FS.segFrac(line,ct):ct/dur)*100)+"%";

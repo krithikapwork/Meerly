@@ -386,7 +386,7 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 .tagline{overflow-wrap:break-word}
 
 /* iPhone home-screen: keep header below notch/status bar, clickable */
-.phone{margin-top:calc(10px + env(safe-area-inset-top,0px));height:calc(100dvh - 20px - env(safe-area-inset-top,0px))}
+.phone{margin-top:calc(10px + env(safe-area-inset-top,0px));--safe-top:env(safe-area-inset-top,0px);height:calc(100dvh - 20px - var(--safe-top))}
 
 /* YouTube lesson: large embedded video above the lines */
 .yt-box{margin:10px 0 4px;width:100%;box-sizing:border-box}
@@ -564,3 +564,83 @@ body{overflow-x:hidden}
 #joinClass input,#joinClass button{width:100%;box-sizing:border-box;min-height:50px;border-radius:12px;font-size:18px;text-align:center}
 #joinClass input{background:white;border:1px solid #99754e;padding:10px}
 #joinClass button{margin-top:12px;background:#6d1220;color:white;border:0;font-weight:600}
+
+/* Student practice */
+.student .home-brand .app-title,.student .current-snippet,
+.student #settingsScreen :is(.speed-head,.speed-marks,.speed-ends,input,.settings-label),
+.student #practiceScreen:not(.editing) .select-row,
+.student #practiceScreen.single:not(.loading-lesson) #lines,
+.student .loading-lesson :is(#views,#focusPanel,#phase),
+.student #practiceScreen.running #playBtn,
+.student #practiceScreen:not(.running) #stopBtn,
+.student #practiceScreen .now-badge{display:none}
+.student .home-brand .eyebrow{font:700 30px Georgia,serif;letter-spacing:0;text-transform:none}
+.student .current-lesson{background:#711b30;color:#fff5dd;border:none;box-shadow:none;padding:18px}
+.student .current-eyebrow{color:#ffdf9a;letter-spacing:.01em;text-transform:none;font-size:17px;margin-bottom:12px}
+.student .current-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-color:#ffffff50}
+.student .current-name{font-size:22px;color:inherit}
+.student .current-range{display:block;color:#ffe4bb;font:15px/1.6 system-ui}
+.student .current-practice{background:#ffdb91;color:#671127;margin:0;padding:0 14px;box-shadow:none}
+.student #lessonList h3{font:600 23px Georgia,serif;margin:12px 0 2px}
+.student #lessonTitle{flex:1;text-align:center;font-size:clamp(20px,6vw,26px)}
+.student #settingsBtn{flex:none}
+#views{display:flex;align-items:center;gap:20px;border-bottom:1px solid #dcccb7;flex:none}
+#views button,.step,#rate{color:#721933;background:none;border:none;min-height:44px;font:600 16px system-ui;padding:0 3px}
+#views button[aria-pressed=true]{box-shadow:inset 0 -3px currentColor}
+#chooseLines{margin-left:auto}
+#phase{text-align:center;font:700 22px/1.45 system-ui;min-height:32px;color:#761b31}
+.single #phase{margin-top:auto}
+.quiet #phase{color:#11634c}
+#focusPanel{overflow:auto;text-align:center;margin:12px 0 auto;padding-bottom:16px}
+#lineNo{font:600 13px system-ui;color:#815848;margin-bottom:16px}
+#verse{font:clamp(23px,7vw,33px)/1.65 Georgia,serif;white-space:pre-line;overflow-wrap:anywhere}
+.running #verse{background:linear-gradient(to right,#831637 var(--read,0%),#745c50 0);background-clip:text;-webkit-background-clip:text;color:transparent}
+.running.quiet #verse{background-image:linear-gradient(to right,#086044 var(--read,0%),#745c50 0)}
+.student #practiceScreen .line.caption-line.selected{background:#fae9d5;opacity:1;color:#442524}
+.student #practiceScreen .line.caption-line:not(.selected){opacity:1;color:#826e61;background:transparent}
+.student #practiceScreen .line.caption-line.playing-now{background:#721933;color:white}
+.student #practiceScreen .line.caption-line.waiting{background:#d4f2e7;color:#084b36;box-shadow:inset 4px 0 #11634c}
+.student .caption-line.playing-now .caption-num{color:white}
+.student .editing .caption-num:before{content:'○ ';font-size:16px}
+.student .editing .selected .caption-num:before{content:'✓ ';font-weight:800}
+.student #practiceScreen .bottom-bar{grid-template-columns:70px 44px minmax(0,1fr) 44px;gap:3px;align-items:center}
+#next{order:4}
+.step{font:32px Georgia,serif}
+.student #practiceScreen .big-btn{background:#721933;color:white;min-height:52px;border-radius:28px;padding:6px;flex-direction:row;gap:6px;font-size:16px}
+.student #settingsScreen #scriptToggle{margin:20px auto 8px}
+.student #settingsScreen #storageBtn{display:none}
+.student #settingsScreen #restoreDefaults{margin:14px auto}
+@media(max-height:680px){
+ .student #practiceScreen .yt-host{max-height:20dvh}
+ .student #practiceScreen .big-btn svg{display:none}
+ #verse{font-size:22px}
+ #lineNo{margin:2px}
+}
+.student .phone{margin:0 auto;padding:0;height:100dvh;border:0;border-radius:0;box-shadow:0 0 50px #5b362724}
+.student .screen-inner{border:none;border-radius:0;background:#fffaf0}
+.student .screen-inner:before{display:none}
+.student .body{padding:calc(10px + var(--safe-top)) clamp(14px,5vw,22px) 10px;margin-bottom:calc(16px + env(safe-area-inset-bottom))}
+.student .build-stamp{bottom:env(safe-area-inset-bottom);color:#815848;font-weight:400}
+.student .lessons-head{flex-wrap:nowrap}
+.student .home-brand{gap:10px}
+.student .home-medallion .setup-lotus{height:60px;width:60px}
+.student :is(.back-btn,.gear-btn){background:transparent;border:none;box-shadow:none}
+.student .current-range{font-size:14px}
+.student .current-row{display:grid;grid-template-columns:minmax(0,1fr) auto}
+.student .current-practice{font-size:14px;padding:0 12px}
+.student .lesson{background:none;box-shadow:none;border:0;border-bottom:1px solid #eadcc4;border-radius:0;padding:12px 4px}
+.student .lesson-list{gap:4px}
+.student .lesson-list h3{margin-top:20px}
+.student .current-lesson{margin-top:12px}
+.student #practiceScreen .line.caption-line{padding:10px;align-items:baseline}
+.student #practiceScreen .line.caption-line .caption-text{color:inherit}
+.student #practiceScreen .line.caption-line:not(.selected){border-bottom:1px solid #e6d6c1}
+.student .bottom-bar{background:#fffaf0}
+.student #playBtn:disabled svg{display:none}
+@media(max-width:360px){
+ .student .current-eyebrow{font-size:16px}
+ .student .current-name{font-size:19px}
+ .student .current-lesson{padding:14px}
+ .student .home-brand .tagline{font-size:14px}
+ .student .current-practice{padding:0 9px}
+}

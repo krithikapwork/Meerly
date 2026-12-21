@@ -191,6 +191,7 @@ M.openLesson=function openLesson(i,range){
   if(!M.current.lines.length)
     box.innerHTML='<div class="lesson-loading">No lines in this lesson yet</div>';
   if(window.MeerlyScript)window.MeerlyScript.paint(M,true);
+  if(M.openView)M.openView(range);
   M.updateCount();
   if(M.current.type==="youtube"){if(M.ytOpen)M.ytOpen(M.current)}
   else if(M.ytClose)M.ytClose();

@@ -13,7 +13,9 @@
   };
   M.$("playBtn").onclick = function () {
     if (!M.ytIsActive()) { origPlay(); return }
-    if (M.playing) M.ytStop(); else M.ytPlayFrom(-1);
+    if (M.playing) M.ytStop();
+    else if (M.useR2 && M.resumeIdx != null) M.ytPlayFrom(M.playStartIndex());
+    else M.ytPlayFrom(-1);
   };
   M.$("stopBtn").onclick = function () { M.stop() };
   M.startFromLine = function (idx, fromTimer) {

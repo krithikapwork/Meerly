@@ -266,7 +266,7 @@ M.currentLessonCard=function currentLessonCard(list){
   var card=document.createElement("div");
   card.className="current-lesson";
   card.innerHTML='<div class="current-eyebrow">'+
-    (resolved.length>1?"Current lessons":"Current lesson")+'</div>';
+     (M.useR2?"Practice before next class":resolved.length>1?"Current lessons":"Current lesson")+'</div>';
   resolved.forEach(function(r){
     var snippet=A.snippet(r.lesson,r.start);
     var row=document.createElement("div");
@@ -508,6 +508,10 @@ M.renderLessons=function renderLessons(){
   M.stop();if(M.ytClose)M.ytClose();M.show("lessonsScreen");
   M.$("offlineBanner").classList.toggle("hidden",!M.offline);M.paintDriveHome();
   var list=M.$("lessonList");list.className=M.offline?"err-lessons":"lesson-list";list.innerHTML="";M.currentLessonCard(list);
+  if(M.useR2&&M.lessons.length){
+    var heading=document.createElement("h3");
+    heading.textContent="All lessons";list.appendChild(heading);
+  }
   M.lessons.forEach(function(l,i){
     var b=document.createElement("button");
     b.className="lesson"+(i===M.picked&&!M.offline?" picked":"");

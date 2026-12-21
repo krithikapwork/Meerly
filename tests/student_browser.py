@@ -102,7 +102,7 @@ with sync_playwright() as pw:
                 t.screenshot(path=prefix + str(w) + s + '.png')
             assert t.evaluate('document.documentElement.scrollWidth <= innerWidth')
             if s in ('practice', 'play', 'Full', 'Video'):
-                assert t.evaluate("() => {\n       const list = document.querySelector('#lines').getBoundingClientRect();\n       const play = document.querySelector('#playBtn').getBoundingClientRect();\n       return list.bottom <= play.top && play.bottom <= innerHeight &&\n         [...document.querySelectorAll('.caption-text')].every(el =>\n           el.getBoundingClientRect().bottom <= el.parentElement.getBoundingClientRect().bottom + 1);\n    }"), (s, w)
+                assert t.evaluate("() => {\n       const list = document.querySelector('#lines').getBoundingClientRect();\n       const play = document.querySelector('.bottom-bar').getBoundingClientRect();\n       return list.bottom <= play.top && play.bottom <= innerHeight &&\n         [...document.querySelectorAll('.caption-text')].every(el =>\n           el.getBoundingClientRect().bottom <= el.parentElement.getBoundingClientRect().bottom + 1);\n    }"), (s, w)
             if s == 'Broken':
                 assert not t.is_visible('#scriptToggle') and (not t.is_visible('#playBtn'))
             print(w, s, 'passed', flush=True)
@@ -123,7 +123,7 @@ with sync_playwright() as pw:
         assert t.is_visible('#lessonsScreen')
         fail = '004.wav'
         tap('.current-practice')
-        t.wait_for_selector('.line')
+        t.wait_for_selector('.line',state='attached')
         assert t.locator('.line').count() == 9
         snap('practice')
         assert t.is_disabled('#playBtn') and t.inner_text('#playLabel') == 'Loading…'
@@ -131,12 +131,22 @@ with sync_playwright() as pw:
         route(held.pop())
         t.wait_for_function('!document.querySelector("#playBtn").disabled')
         assert t.inner_text('#playLabel') == 'Play'
+        assert t.is_visible('#focusPanel')
+        tap('#settingsBtn')
         tap('#scriptEnglish')
+        tap('#settingsDone')
+        tap('#chooseLines')
         tap('#clearAll')
         assert t.is_disabled('#playBtn')
         tap('#selectAll')
+        tap('#chooseLines')
         tap('#playBtn')
         t.wait_for_function('document.querySelector("audio").currentTime>0.05')
+        tap('#listView')
+        assert t.is_visible('#lines') and t.is_visible('#stopBtn')
+        t.select_option('#rate','0.75')
+        tap('#focusView')
+        assert t.is_visible('#focusPanel')
         snap('play')
         tap('#stopBtn')
         tap('#settingsBtn')
@@ -145,7 +155,7 @@ with sync_playwright() as pw:
         tap('#settingsDone')
         tap('#practiceBack')
         tap('button.lesson')
-        t.wait_for_selector('.line')
+        t.wait_for_selector('.line',state='attached')
         assert t.locator('.line').count() == 52
         t.locator('.line').last.scroll_into_view_if_needed()
         tap('#practiceBack')
@@ -167,13 +177,13 @@ with sync_playwright() as pw:
         t.reload()
         t.wait_for_selector('.current-practice')
         tap('.current-practice')
-        t.wait_for_selector('.line')
+        t.wait_for_selector('.line',state='attached')
         tap('#settingsBtn')
         assert t.locator('[data-mode=repeat]').get_attribute('aria-checked') == 'true'
         if w == 390:
             t.on("dialog", lambda dialog: dialog.accept())
             t.wait_for_function("document.querySelector('audio')?.src.startsWith('blob:')")
-            tap("#storageBtn")
+            tap("#settingsDone"); tap("#practiceBack"); tap("#gearBtn")
             t.wait_for_function("parseInt(storageStatus.innerText)>0")
             assert "100 MB" in t.inner_text("#storageStatus")
             if prefix:
