@@ -99,7 +99,7 @@ M.markerText=function markerText(id,opts){
 M.parseLine=function parseLine(f){var m=String(f.name||"").match(/^(\d+)\s*-?\s*(.*?)\.[^.]+$/);
   return Object.assign({},f,{num:m?+m[1]:999,
     caption:m&&m[2]?m[2]:String(f.name||"").replace(/\.[^.]+$/,""),
-    src:"https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media&key="+M.CFG.DRIVE_API_KEY})}
+    src:M.mediaUrl?M.mediaUrl(f.id):"https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media&key="+M.CFG.DRIVE_API_KEY})}
 M.isMedia=function isMedia(f){return /audio|video/.test(f.mimeType||"")||/\.(wav|mp3|m4a|aac|ogg|opus|flac|mp4|mov|webm)$/i.test(f.name||"")}
 M.byNum=function byNum(a,b){return a.num-b.num||String(a.name||"").localeCompare(String(b.name||""))}
 M.isYouTubeFile=function isYouTubeFile(f){return /\.txt$/i.test(f.name||"")&&!/^000\s*-\s*lines\.txt$/i.test(f.name||"")&&!/^captions(-devanagari)?\.txt$/i.test(f.name||"")&&!/^assignment\.txt$/i.test(f.name||"")}
@@ -141,6 +141,7 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
       textOf(capFile),textOf(capDevFile)]),
       linesText=texts[0],capsText=texts[1],
       capsDevText=texts[2];
+  if(M.useR2&&markerFailed)throw markerFailed;
   var caps=capsText==null?null:CAP.parse(capsText),
       capsDev=capsDevText==null?null:CAP.parse(capsDevText);
   function applyCaps(lesson){
@@ -173,6 +174,12 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
   }
   var fullParsed=linesText&&FS.parseManifest?
       FS.parseManifest(linesText):null;
+  // A missing clip would shift every following caption and assignment.
+  if(M.useR2&&mediaLines.length&&(
+      mediaLines.some(function(line,i){return line.num!==i+1})||
+      (fullParsed&&fullParsed.lines.length!==mediaLines.length))){
+    throw new Error("Incomplete lesson");
+  }
   /* 2 · line wavs win: students play the tight clips */
   if(mediaLines.length&&(fullFile||fullParsed)){
     var wavLesson=fullBase();
@@ -189,7 +196,7 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
   }
   /* 3 · full-song segments of the original */
   if(fullFile&&fullParsed){
-    var src="https://www.googleapis.com/drive/v3/files/"+fullFile.id+
+    var src=M.mediaUrl?M.mediaUrl(fullFile.id):"https://www.googleapis.com/drive/v3/files/"+fullFile.id+
       "?alt=media&key="+M.CFG.DRIVE_API_KEY;
     var segLesson=fullBase();
     segLesson.fullDur=fullParsed.lines.reduce(function(a,x){
@@ -269,7 +276,9 @@ M.currentLessonCard=function currentLessonCard(list){
       esc(A.label(r.start,r.end))+'</span></div>'+
       (snippet?'<div class="current-snippet">'+esc(snippet)+'</div>':'')+
       '<button class="current-practice" type="button">Practice</button>';
-    row.querySelector(".current-practice").onclick=function(){
+    var practice=row.querySelector(".current-practice");
+    practice.setAttribute("aria-label","Practice "+r.lesson.name+", "+A.label(r.start,r.end));
+    practice.onclick=function(){
       M.picked=r.index;M.openLesson(r.index,{start:r.start,end:r.end})};
     card.appendChild(row);
   });
@@ -295,6 +304,7 @@ M.loadLesson=function loadLesson(lesson){
     try{
       var files=await M.driveList(lesson.driveFolderId,{attempts:3}),
           got=await M.lessonFromFiles(lesson.name,files,state);
+      if(M.useR2&&!got.lines.length)throw new Error("No playable audio");
       if(state.failed){
         throw state.failedError||(function(){
           var e=new Error("lesson");
@@ -506,4 +516,59 @@ M.renderLessons=function renderLessons(){
     list.appendChild(b);
   });
 }
+})(window.MeerlyStudent);
+
+// The R2 integration reuses the lesson parser, assignment cards and lazy loading.
+(function(M){
+  if(!window.MEERLY_R2_URL)return;
+  var base=window.MEERLY_R2_URL.replace(/\/+$/,"")+"/";
+  M.useR2=true;
+  async function read(query){
+    var response=await window.MeerlyFetchTimeout(base+query,{cache:"no-store"},12000);
+    if(!response.ok)throw new Error("Lesson request failed");
+    return response.text();
+  }
+  M.driveList=async function(folder){
+    return JSON.parse(await read("?folder="+encodeURIComponent(folder)));
+  };
+  M.markerText=read;
+  M.mediaUrl=function(id){return base+id};
+  M.driveErrorMessage=function(){return "Check your connection or refresh the page."};
+  M.paintDriveHome=function(){};
+  var homeScroll=0;
+  M.refreshLessons=function(){
+    M.renderLessons();
+    document.querySelector(".body").scrollTop=homeScroll;
+  };
+  M.$("lessonList").addEventListener("click",function(){
+    homeScroll=document.querySelector(".body").scrollTop;
+  },true);
+  M.startR2=async function(){
+    M.$("gearBtn").style.display="none";
+    M.$("emptyGear").style.display="none";
+    var msg=M.$("driveMsg"), actions=M.$("driveActions");
+    M.$("driveRetryBtn").onclick=M.startR2;
+    actions.classList.add("hidden");
+    msg.classList.remove("hidden");
+    msg.textContent="Loading lessons…";
+    M.lessons=[];
+    M.setAssignments([]);
+    M.renderLessons();
+    try{
+      var top=await M.driveList("");
+      M.lessons=top.filter(function(f){return f.mimeType==="folder"}).map(M.lessonStub);
+      M.renderLessons();
+      msg.classList.toggle("hidden",!!M.lessons.length);
+      msg.textContent=M.lessons.length?"":"No lessons yet";
+      var file=window.MeerlyAssignment.findFile(top);
+      if(file){
+        M.setAssignments(window.MeerlyAssignment.parseAll(await read(file.id)));
+        if(M.homeVisible())M.renderLessons();
+      }
+    }catch(e){
+      msg.textContent=M.lessons.length?"Couldn’t load assignments.":"Couldn’t load lessons.";
+      msg.classList.remove("hidden");
+      actions.classList.remove("hidden");
+    }
+  };
 })(window.MeerlyStudent);

@@ -2948,7 +2948,12 @@ test("build stamp pinned visible every screen, student + teacher", () => {
     const css = read(f);
     assert.match(css, /\.build-stamp\{position:absolute;[^}]*bottom:1px/,
       f + " stamp pinned to bottom border, no scrolling");
-    assert.match(css, /\.body\{padding-bottom:30px\}/,
+    // Students reserve 16px outside the scroll area so long lists
+    // cannot scroll over the stamp. Total clearance remains 30px.
+    const clearance = f === "styles.css"
+      ? /\.body\{margin-bottom:16px;padding-bottom:14px\}/
+      : /\.body\{padding-bottom:30px\}/;
+    assert.match(css, clearance,
       f + " strip reserved so transport clears the stamp");
   }
   assert.match(read("js/shared/helpers.js"), /data-build-stamp/,

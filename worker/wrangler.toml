@@ -1,0 +1,7 @@
+name = "meerly-lessons"
+main = "index.mjs"
+compatibility_date = "2025-06-01"
+
+[[r2_buckets]]
+binding = "LESSONS"
+bucket_name = "meerly-lessons"

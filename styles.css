@@ -453,7 +453,7 @@ body{overflow-x:hidden}
   border-radius:50%;font-size:17px;line-height:1;
   background:rgba(28,13,16,.55);color:#fff8ea;border:none}
 #practiceScreen .yt-host{max-height:30dvh;margin:0 auto}
-#practiceScreen .lines{flex:1 1 auto;min-height:36dvh}
+#practiceScreen .lines{flex:1 1 auto;min-height:0}
 #practiceScreen .app-title{font-size:26px}
 #practiceScreen .select-row{margin:2px 0 4px}
 #practiceScreen .bottom-bar{margin-top:4px;padding-top:4px}
@@ -474,7 +474,7 @@ body{overflow-x:hidden}
 .build-stamp{position:absolute;left:0;right:0;bottom:1px;z-index:8;margin:0;padding:0;text-align:center;font-size:11px;font-weight:600;line-height:1.25;letter-spacing:.02em;color:#6d1220;opacity:.92;pointer-events:none}
 /* reserve the strip above the gold border so pinned transport
    and controls never sit under the stamp */
-.body{padding-bottom:30px}
+.body{margin-bottom:16px;padding-bottom:14px}
 /* Dhyana caption mode: number + caption only, no line box.
    Long captions wrap; the next number follows. Selection and
    playing/waiting highlight the whole numbered caption. */
@@ -532,3 +532,17 @@ body{overflow-x:hidden}
 .current-practice:active{transform:scale(.98)}
 .current-row+.current-row{margin-top:14px;padding-top:14px;
   border-top:1px solid rgba(109,18,32,.18)}
+
+/* Keep every caption at its natural height inside the scrolling list. */
+#practiceScreen .line{flex:none}
+#lessonTitle{min-width:0;overflow-wrap:anywhere}
+#practiceScreen.loading-lesson .select-row,
+#practiceScreen.loading-lesson .bottom-bar{display:none}
+#practiceScreen.loading-lesson .lesson-loading{overflow-wrap:anywhere}
+@media(max-height:680px){
+  #practiceScreen .app-title{font-size:20px;line-height:1.12}
+  #practiceScreen .caption-text{font-size:18px;line-height:1.38}
+  #practiceScreen .line.caption-line{gap:6px;padding:7px 5px}
+  #practiceScreen .yt-host{max-height:22dvh}
+  #settingsScreen .mode{min-height:48px;padding-block:9px}
+}

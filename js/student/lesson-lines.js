@@ -15,9 +15,12 @@ M.openLesson=function openLesson(i,range){
     M.openRange=range||null;M.current=target;
     M.stop();var gen=(M._openGen=(M._openGen||0)+1);
     M.$("lessonTitle").textContent=target.name;
+    M.$("practiceScreen").classList.add("loading-lesson");
+    M.$("scriptToggle").classList.add("hidden");
+    window.MeerlyPlayError.clear(M);
     M.show("practiceScreen");
     var lbox=M.$("lines");
-    lbox.innerHTML='<div class="lesson-loading">Loading '+
+    lbox.innerHTML='<div class="lesson-loading" role="status">Loading '+
       esc(target.name)+'\u2026</div>';
     if(M.updateCount)M.updateCount();
     M.loadLesson(target).then(function(){
@@ -27,7 +30,7 @@ M.openLesson=function openLesson(i,range){
       if(gen!==M._openGen||M.current!==target)return;
       lbox.innerHTML='<div class="lesson-loading">Couldn\'t load '+
         esc(target.name)+'</div>'+
-        '<div class="lesson-loading lesson-error">'+
+        '<div class="lesson-loading lesson-error" role="alert">'+
         esc(M.driveErrorMessage?M.driveErrorMessage(err):
           "Wait a moment, then Retry.")+'</div>'+
         '<button class="line-retry-btn lesson-retry" type="button">Retry</button>';
@@ -43,6 +46,7 @@ M.openLesson=function openLesson(i,range){
   }
   M.openRange=range||null;
   M.stop();M._openGen=(M._openGen||0)+1;M._srcLoads={};M._loadChain=Promise.resolve();window.MeerlyPlayError.clear(M);
+  M.$("practiceScreen").classList.remove("loading-lesson");
   M.current=M.lessons[i];M.captionMode=window.MeerlyCaptionMode(M.current.name);
   M.$("lessonTitle").textContent=M.current.name;M.show("practiceScreen");
   var box=M.$("lines");box.innerHTML="";box.classList.remove("has-playing");

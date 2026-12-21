@@ -75,6 +75,7 @@ M.$("appDoneBtn").onclick=function(){M.backTo(M.appOrigin)};
 M.$("folderRetryBtn").onclick=function(){
   if(M.lastLink)M.connect(M.lastLink,M.errOrigin);else M.goFirst("folderErrorScreen")};
 M.$("folderChangeBtn").onclick=function(){M.openAppSettings("folderErrorScreen")};
+if(M.useR2){M.startR2();return}
 var q=new URLSearchParams(location.search);
 M.renderLessons(); /* Hare Rama instantly, Drive in background */
 if(q.get("folder")){M.$("folder").value=q.get("folder");M.paintConnect();M.connect(q.get("folder"),"lessonsScreen")}

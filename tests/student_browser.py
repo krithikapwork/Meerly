@@ -1,0 +1,132 @@
+"""Run from repo root with Python Playwright, Chromium and ffmpeg.
+Optional argument is the screenshot filename prefix. All network calls are intercepted.
+"""
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+from urllib.parse import urlparse, parse_qs
+import shutil, subprocess
+wav = subprocess.check_output(['ffmpeg', '-loglevel', 'error', '-i', 'assets/lessons/hare-rama/line-1.mp3', '-t', '3', '-f', 'wav', '-'])
+import sys
+prefix = sys.argv[1] if len(sys.argv) > 1 else None
+name = 'Vishnu Sahasranamam • Chapter 1 — Introduction and practice'
+names = [name, 'Prahlada', 'Full', 'Video', 'Broken'] + ['Lesson ' + str(i) for i in range(20)]
+errors = []
+
+def entry(n, folder):
+    return dict(name=n, id='?file=' + n + '&folder=' + folder + '&v=2', mimeType='audio/wav' if n.endswith('.wav') else 'text/plain')
+
+def route(r):
+    u = urlparse(r.request.url)
+    if u.hostname == 'app.test':
+        p = Path(u.path.lstrip('/') or 'index.html')
+        if not p.is_file():
+            return r.abort()
+        if p.name == 'config.js':
+            return r.fulfill(content_type='application/javascript', body='window.MEERLY_R2_URL="https://r2.test";window.MEERLY_BUILD="Meerly v51"')
+        return r.fulfill(path=p)
+    if u.hostname != 'r2.test':
+        if 'drive/v3' in u.path:
+            errors.append('drive')
+        return r.abort()
+    q = parse_qs(u.query)
+    h = {'Access-Control-Allow-Origin': '*'}
+    f = q.get('folder', [''])[0]
+    n = q.get('file', [''])[0]
+    if fail == 'slow' and f == 'Prahlada' and (not n):
+        held.append(r)
+        return
+    if fail == 'root' or f == 'Broken' or fail == n == 'assignment.txt':
+        return r.fulfill(status=503, headers=h)
+    if not f and (not n):
+        return r.fulfill(headers=h, json=[dict(name=x, id=x, mimeType='folder') for x in names] + [entry('assignment.txt', '')])
+    count = 52 if f == name else 2
+    files = {'lines.txt': ('Meerly YouTube lesson\nhttps://www.youtube.com/watch?v=abcdefghijk' if f == 'Video' else 'Meerly full-song lesson\nsource.wav') + ''.join(('\n0:%02d.00-0:%02d.00' % (i, i + 1) for i in range(count))), 'captions.txt': '\n'.join(['Shuklambaradharam Vishnum Shashivarnam Chaturbhujam Prasanna Vadanam Dhyayet Sarva Vighnopashantaye'] * count), 'captions-devanagari.txt': '\n'.join(['शुक्लाम्बरधरं विष्णुं शशिवर्णं चतुर्भुजम् प्रसन्नवदनं ध्यायेत् सर्वविघ्नोपशान्तये'] * count)}
+    if f == 'Full':
+        files['000 - full.wav'] = wav
+    elif f != 'Video':
+        files.update({'%03d.wav' % i: wav for i in range(1, count + 1)})
+    if n:
+        return r.fulfill(headers=h, body=name + '\n4-12\nPrahlada\n1-2' if n == 'assignment.txt' else files[n], content_type=entry(n, f)['mimeType'])
+    return r.fulfill(headers=h, json=[entry(x, f) for x in files])
+with sync_playwright() as pw:
+    b = pw.chromium.launch(executable_path=shutil.which('chromium'))
+    for w, height in [(320, 568), (390, 844), (412, 915)]:
+        fail = 'root'
+        t = b.new_page(service_workers='block', viewport={'width': w, 'height': height}, has_touch=True, is_mobile=True)
+        t.set_default_timeout(3000)
+        t.route('**/*', route)
+        t.on('pageerror', lambda e: errors.append(str(e)))
+
+        def tap(s):
+            t.locator(s).first.tap()
+
+        def snap(s):
+            t.wait_for_timeout(180)
+            if prefix:
+                t.screenshot(path=prefix + str(w) + s + '.png')
+            assert t.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            if s in ('practice', 'play', 'Full', 'Video'):
+                assert t.evaluate("() => {\n       const list = document.querySelector('#lines').getBoundingClientRect();\n       const play = document.querySelector('#playBtn').getBoundingClientRect();\n       return list.bottom <= play.top && play.bottom <= innerHeight &&\n         [...document.querySelectorAll('.caption-text')].every(el =>\n           el.getBoundingClientRect().bottom <= el.parentElement.getBoundingClientRect().bottom + 1);\n    }"), (s, w)
+            if s == 'Broken':
+                assert not t.is_visible('#scriptToggle') and (not t.is_visible('#playBtn'))
+            print(w, s, 'passed', flush=True)
+        t.goto('https://app.test/?folder=oldDriveFolder')
+        t.wait_for_selector('#driveRetryBtn')
+        fail = ''
+        tap('#driveRetryBtn')
+        t.wait_for_selector('.current-practice')
+        snap('home')
+        held = []
+        fail = 'slow'
+        tap('button.lesson:has-text("Prahlada")')
+        t.wait_for_selector('.lesson-loading')
+        tap('#practiceBack')
+        fail = ''
+        route(held.pop())
+        t.wait_for_timeout(400)
+        assert t.is_visible('#lessonsScreen')
+        tap('.current-practice')
+        t.wait_for_selector('.line')
+        assert t.locator('.line').count() == 9
+        snap('practice')
+        tap('#scriptEnglish')
+        tap('#clearAll')
+        assert t.is_disabled('#playBtn')
+        tap('#selectAll')
+        tap('#playBtn')
+        t.wait_for_function('document.querySelector("audio").currentTime>0.05')
+        snap('play')
+        tap('#stopBtn')
+        tap('#settingsBtn')
+        snap('settings')
+        tap('[data-mode=repeat]')
+        tap('#settingsDone')
+        tap('#practiceBack')
+        tap('button.lesson')
+        t.wait_for_selector('.line')
+        assert t.locator('.line').count() == 52
+        t.locator('.line').last.scroll_into_view_if_needed()
+        tap('#practiceBack')
+        for lesson in ['Full', 'Broken', 'Video']:
+            tap('button.lesson:has-text("' + lesson + '")')
+            t.wait_for_selector('.lesson-retry' if lesson == 'Broken' else '.line')
+            if lesson == 'Full':
+                tap('#playBtn')
+                t.wait_for_function('document.querySelector("audio").currentTime>0.05')
+            snap(lesson)
+            tap('#practiceBack')
+        fail = 'assignment.txt'
+        t.reload()
+        t.wait_for_selector('#driveRetryBtn')
+        assert t.locator('button.lesson').first.is_visible() and (not t.is_visible('#connectDriveBtn'))
+        fail = ''
+        tap('#driveRetryBtn')
+        t.wait_for_selector('.current-practice')
+        t.reload()
+        t.wait_for_selector('.current-practice')
+        tap('.current-practice')
+        t.wait_for_selector('.line')
+        tap('#settingsBtn')
+        assert t.locator('[data-mode=repeat]').get_attribute('aria-checked') == 'true'
+        t.close()
+    assert not errors, errors
