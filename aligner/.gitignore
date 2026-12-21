@@ -1,0 +1,7 @@
+# Model weights are downloaded by setup.sh, never committed.
+model/
+.venv/
+out/
+out.zip
+__pycache__/
+*.pyc
