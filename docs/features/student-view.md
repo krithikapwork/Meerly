@@ -215,8 +215,8 @@ mode settings in the R2 student app. The teacher link is unchanged.
   **Resume** carries on from it, in the same turn. Tapping a line's words starts
   that line again. After playing to the end, or reopening the lesson, Play
   starts from the first checked line.
-- **The round knob** on the waveform drags to any spot in the line; a tap on
-  the waveform plays from there. The brackets [ ] at its ends cut the line
+- **The long line** on the waveform drags to any spot in the line; a tap on
+  the waveform plays from there. The handles at its ends cut the line
   short.
 - Checking never interrupts sound; clearing the last checked line stops it.
 - **New releases** load by themselves: Meerly checks when it opens, comes back
@@ -270,8 +270,8 @@ mode settings in the R2 student app. The teacher link is unchanged.
   still open, with the audio that finished downloading. Home says "No
   internet" with **Retry**, and reloads itself when the connection returns.
   Lists and captions are always read fresh when online.
-- **The speaker icon** beside "Your turn" opens "When it's my turn, play the
-  voice": Off, Soft (default), Medium or Loud. One choice serves every lesson
+- **The speaker icon** beside "Your turn" opens "Play the teacher
+  voice in background?": Off, Soft (default), Medium or Loud. One choice serves every lesson
   and is saved on the device. It is hidden in Recite along, which has no turns,
   and for YouTube on iPhone, where these turns are always silent.
 - Code: `practice-lines.js`, `views.js`, `downloads.js`, `lessons-drive.js`.

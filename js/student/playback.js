@@ -210,7 +210,7 @@ M.playLine=function playLine(idx,fromTimer,turn){
     try{m.currentTime=startT;watchSeeked()}
     catch(e){seekPending=false}
   }
-  /* Resume, and the round knob on the waveform: a share of the part played. */
+  /* Resume, and the long line on the waveform: a share of the part played. */
   function spot(share){return startT+share*(segEndT(dur)-startT)}
   M.seekTo=function(share){
     if(mySeg!==M.seg||!M.playing||!dur)return;

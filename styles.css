@@ -675,7 +675,7 @@ body{overflow-x:hidden}
 .list-head{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
 .student .list-head h3{margin:0}
 .student #practiceScreen .bottom-bar{grid-template-columns:126px minmax(0,1fr);gap:8px}
-#repeatLesson{flex:none;min-width:64px;height:34px;margin-left:8px;padding:0 14px;border:2px solid #b5803f;border-radius:17px;background:none;color:#721933;font:600 13px/1 system-ui}
+#repeatLesson{flex:none;display:flex;align-items:center;gap:6px;height:34px;margin-right:auto;padding:0 13px 0 11px;border:2px solid #b5803f;border-radius:17px;background:none;color:#721933;font:600 13px/1 system-ui}
 #repeatLesson[aria-pressed=true]{background:#721933;border-color:#721933;color:#fffaf0}
 #phaseRow{flex:none;position:relative}
 #voiceBtn{position:absolute;right:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;color:#721933}
@@ -700,7 +700,7 @@ body{overflow-x:hidden}
 }
 .lineGo{grid-column:1;grid-row:2;align-self:center;display:none;place-items:center;width:44px;height:48px;padding:0;border:0;background:none;color:inherit}
 .active .lineGo{display:grid}
-#checkAll{flex:none;display:flex;align-items:center;gap:10px;width:auto;height:44px;margin-right:auto;padding:0 12px 0 10px;color:#815848;font:500 12px/1 system-ui}
+#checkAll{flex:none;display:flex;align-items:center;gap:10px;width:auto;height:44px;padding:0 12px 0 10px;color:#815848;font:500 12px/1 system-ui}
 #checkAll:before{width:20px;height:20px;margin:0 2px;border-radius:6px;font-size:14px;line-height:16px}
 #checkAll[aria-checked=mixed]:before{content:"–";background:#721933;border-color:#721933}
 #lineTools{flex:none;display:flex;align-items:center}
@@ -723,17 +723,17 @@ body{overflow-x:hidden}
 .trimWave.plain .bars{height:4px;top:10px;border-radius:2px;background:currentColor;opacity:.5}
 .trimWave i{flex:1;min-width:0;border-radius:2px;background:currentColor}
 .trimWave i.out{opacity:.25}
-.trimWave .read{position:absolute;top:50%;left:var(--read,0%);box-sizing:border-box;width:20px;height:20px;transform:translate(-50%,-50%);border:4px solid #721933;border-radius:50%;background:#fffaf0;display:none}
+.trimWave .read{position:absolute;top:50%;left:var(--read,0%);width:4px;height:46px;transform:translate(-50%,-50%);border-radius:2px;background:#721933;display:none}
 .active .trimWave .read{display:block}
-.trimWave .start,.trimWave .end{position:absolute;top:50%;box-sizing:border-box;width:9px;height:36px;border:3px solid currentColor}
-.trimWave .start{left:var(--a);transform:translate(calc(-100% - 7px),-50%);border-right:0;border-radius:4px 0 0 4px}
-.trimWave .end{left:var(--b);transform:translate(7px,-50%);border-left:0;border-radius:0 4px 4px 0}
+.trimWave .start,.trimWave .end{position:absolute;top:50%;box-sizing:border-box;width:12px;height:30px;border:2px solid #a66d42;border-radius:6px;background:#fffaf0}
+.trimWave .start{left:var(--a);transform:translate(calc(-100% - 5px),-50%)}
+.trimWave .end{left:var(--b);transform:translate(5px,-50%)}
+.trimWave.trimmed .start,.trimWave.trimmed .end{background:#ffdb91}
 .trimWave [role=slider]:focus-visible{outline:3px solid #08674d;outline-offset:2px}
 .student #practiceScreen.running #lines .caption-line:not(.playing-now,.waiting) .caption-text{opacity:.6}
 .running .playing-now .rail{color:#ffdb91}
 .running .waiting .rail{color:#11634c}
-.running .playing-now .read{border-color:#ffdb91;background:#721933}
-.running .waiting .read{border-color:#11634c}
+.running .playing-now .read{background:#fff}
 
 .student #rate{display:grid;grid-template-columns:repeat(3,1fr);align-items:center;background:#f6e9d5;color:#721933;border-radius:24px;overflow:hidden}
 .student #rate button{width:100%;height:46px;padding:0;background:none;color:inherit;border:none;font:500 24px system-ui;touch-action:manipulation}

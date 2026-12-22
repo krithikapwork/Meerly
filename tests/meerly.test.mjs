@@ -71,7 +71,7 @@ test("student page loads no teacher files", () => {
 });
 
 test("student files contain no teacher/record/sign-in code", () => {
-  // Allow the two student repeat-mode labels.
+  // Allow the two student repeat-mode labels and the voice question.
   const forbidden = [
     [/MediaRecorder/, "MediaRecorder"],
     [/getUserMedia/, "getUserMedia (microphone)"],
@@ -82,7 +82,7 @@ test("student files contain no teacher/record/sign-in code", () => {
     [/\bteacher\b/i, "teacher (outside the mode name)"],
   ];
   for (const rel of studentFiles) {
-    const text = read(rel).replace(/Repeat (?:twice |once )?after teacher/g, "");
+    const text = read(rel).replace(/Repeat (?:twice |once )?after teacher|Play the teacher voice in background\?/g, "");
     for (const [pattern, label] of forbidden) {
       assert.ok(
         !pattern.test(text),

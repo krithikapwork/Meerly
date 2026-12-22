@@ -1,6 +1,6 @@
 /* The practice list. Checked lines play, others do not. Tapping a line checks
    it and plays from it. The active line shows a short waveform whose ends can
-   be dragged to practise only part of it, and a round knob that moves to any
+   be dragged to practise only part of it, and a long line that moves to any
    spot. The player asks nextStep() what
    follows each clip. */
 (function(M){
@@ -281,23 +281,23 @@
       };
       rail.append(thumb);
     }
-    const knob=document.createElement("span");
-    knob.className="read";knob.tabIndex=0;
-    knob.setAttribute("role","slider");
-    knob.setAttribute("aria-label","Place in line "+(i+1));
-    knob.setAttribute("aria-valuemin","0");
-    knob.setAttribute("aria-valuemax","100");
-    knob.setAttribute("aria-valuenow","0");
-    knob.onkeydown=e=>{
+    const head=document.createElement("span");
+    head.className="read";head.tabIndex=0;
+    head.setAttribute("role","slider");
+    head.setAttribute("aria-label","Place in line "+(i+1));
+    head.setAttribute("aria-valuemin","0");
+    head.setAttribute("aria-valuemax","100");
+    head.setAttribute("aria-valuenow","0");
+    head.onkeydown=e=>{
       const step={ArrowLeft:-.05,ArrowDown:-.05,ArrowRight:.05,ArrowUp:.05}[e.key];
       e.stopPropagation();
       if(!step)return;
       e.preventDefault();
       if(pos===i)moveTo(line,i,readAt+step);
     };
-    rail.append(knob);
-    // The brackets sit just outside the part they mark, so a touch between
-    // them moves the knob and one outside drags the nearer bracket.
+    rail.append(head);
+    // The handles sit just outside the part they mark, so a touch between
+    // them moves the long line and one outside drags the nearer handle.
     let moved=false;
     const place=e=>{
       const box=rail.getBoundingClientRect();
@@ -351,9 +351,9 @@
   let playAll=false,oneLesson=false; // oneLesson: only the parts of this one
   const again=document.createElement("button");
   again.type="button";again.id="repeatLesson";
-  again.textContent="Loop";
+  again.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.5 20.5 6 17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5 3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg>Loop';
   again.onclick=()=>{repeat=!repeat;readySpare(-1);M.refreshButtons()};
-  tools.append(again);
+  all.after(again);
   /* A card holds at most this many lines: enough to learn at once, and few
      enough for a phone to keep a player ready for each. */
   const MOST=12;
