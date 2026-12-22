@@ -58,9 +58,17 @@ All changes are kept in one shared folder, which student links never read:
     preview/classes/<code>/lessons.txt, list.json
 
 Publishing copies one change to the live folders. The old lesson is first copied
-to `originals/backup-<date>-<id>/`, a class's old text to
-`originals/classes/<code>/`, and `version.txt` changes in each class affected.
+to `backup/<date>-<id>/`, a class's old text to `backup/<date>/classes/`, and
+`version.txt` changes in each class affected.
+Unpublished work that is deleted or reverted is copied to `backup/` too.
 A lesson removed from a class keeps its files in `lessons/`.
+
+R2 has no trash. `backup/` and leftovers in `uploads/` are emptied after 30 days
+by two rules on the bucket, set once. They touch no other folder:
+
+    npx wrangler r2 bucket lifecycle add meerly-lessons backup-30-days backup/ --expire-days 30
+    npx wrangler r2 bucket lifecycle add meerly-lessons uploads-30-days uploads/ --expire-days 30
+
 Full recordings are kept in
 `originals/<lesson>/` and never replaced. Unfinished `uploads/` are safe to
 delete.

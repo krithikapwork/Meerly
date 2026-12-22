@@ -43,7 +43,8 @@ notes; where they differ, the teach page notes win.
 
 ## What a published lesson looks like
 
-    originals/...                          untouched recordings and backups
+    originals/...                          full recordings and teachers' notes
+    backup/...                             old copies, emptied after 30 days
     lessons/<name>/001.wav, 002.wav ...    one clip per line
     lessons/<name>/captions.txt            English, one caption per line
     lessons/<name>/captions-devanagari.txt optional, same order
@@ -101,7 +102,7 @@ lessons and lines, save), with **Add a lesson** beside it.
   on names, file types and sizes.
 - Publish clips and words first and the class change last, so a failed upload
   never leaves students with half a lesson.
-- Replacing a lesson keeps the previous copy under `originals/`.
+- Replacing a lesson keeps the previous copy under `backup/` for 30 days.
 
 ## Open questions for the owner
 

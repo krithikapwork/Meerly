@@ -15,7 +15,7 @@ async function call(method,path,body,raw){
   /* A service that never answers must not leave the page waiting. */
   const size=body&&body.byteLength||0,stuck=new AbortController(),limit=raw?600:size?60+size/2e4:path==="login"?15:30,clock=setTimeout(()=>stuck.abort(),limit*1000);
   try{return await send(method,path,body,raw,stuck.signal)}
-  catch(e){if(stuck.signal.aborted)throw Object.assign(new Error("No answer. Check your internet, then try again"),{code:"slow",retry:method==="PUT"||path==="finish"||path==="publish"});throw e}
+  catch(e){if(stuck.signal.aborted)throw Object.assign(new Error("No answer. Check your internet, then try again"),{code:"slow",retry:method==="PUT"||path==="finish"||path==="publish"||path==="discard"});throw e}
   finally{clearTimeout(clock)}
 }
 async function send(method,path,body,raw,signal){
@@ -39,6 +39,8 @@ async function patient(...a){
     await new Promise(r=>setTimeout(r,600*2**n));
   }
 }
+/* Long work is done a few files at a time, under one id. */
+async function steps(path,x){x={id:crypto.randomUUID(),...x};let r;do r=await patient("POST",path,x);while(r.more);return r}
 const q=o=>"?"+new URLSearchParams(o);
 T.cloud={
   signedIn:()=>!!me.pass,
@@ -52,8 +54,8 @@ T.cloud={
   model:file=>patient("GET","model"+q({file}),null,true),
   practice:x=>call("POST","practice",x),
   list:x=>call("POST","list",x),
-  discard:x=>call("POST","discard",x),
-  publish:async x=>{x={id:crypto.randomUUID(),...x};while((await patient("POST","publish",x)).more);},
+  discard:x=>steps("discard",x),
+  publish:x=>steps("publish",x),
   recording:(name,file,bytes)=>patient("PUT","recording"+q({name,file}),bytes),
   /* files: [[name, bytes or text]]. The preview changes only when all of them are there. */
   save:async function(id,name,count,files,replace,progress){

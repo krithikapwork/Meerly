@@ -118,6 +118,7 @@ test("student links still cannot write",async()=>{
 });
 const home=async s=>(await s.call("GET","home")).body,one=async s=>(await home(s)).classes[0];
 const publish=async(s,x)=>{let r;do r=await s.call("POST","publish",{id:x.id||id.replace("0","9"),...x});while(r.body&&r.body.more);return r};
+const drop=async(s,x)=>{let r;x={id:crypto.randomUUID(),...x};do r=await s.call("POST","discard",x);while(r.body&&r.body.more);return r};
 const lessonAt=async(s,n)=>(await home(s)).lessons.find(l=>l.name===n).change.at;
 const add=async(s,name,n=1,uid=id)=>{await stage(s,n,uid);const r=await finish(s,{id:uid,name,count:n});assert.equal(r.status,200);
   const c=await one(s);assert.equal((await s.call("POST","list",{code:CLASS,base:c.base.list,lessons:[...c.next.lessons,name]})).status,200)};
@@ -150,7 +151,7 @@ test("the owner publishes one change at a time, the lesson before the practice t
   assert.equal((await publish(s,p)).status,200);c=await one(s);
   assert.equal(c.assignment,"New one\n1-1\n");assert.equal(c.note,"Slowly");assert.equal(c.practice,null);
   assert.deepEqual([...s.m.keys()].filter(k=>k.startsWith("preview/")),[]);
-  assert.equal(s.text([...s.m.keys()].find(k=>/^originals\/classes\/.*assignment\.txt$/.test(k))),"Old\n1-2\n");
+  assert.equal(s.text([...s.m.keys()].find(k=>/^backup\/[^/]+\/classes\/.*assignment\.txt$/.test(k))),"Old\n1-2\n");
   assert.notEqual(s.text("classes/"+CLASS+"/version.txt"),"1");
 });
 test("publishing over a lesson keeps the old copy, also after a lost connection",async()=>{
@@ -163,7 +164,7 @@ test("publishing over a lesson keeps the old copy, also after a lost connection"
   assert.equal((await publish(s,x)).status,503);assert.equal(s.text("lessons/Old/wavs/001.wav"),"o1");
   assert.equal((await publish(s,x)).status,200);
   assert.deepEqual([...s.m.keys()].filter(k=>k.startsWith("lessons/Old/")).sort(),["lessons/Old/001.wav","lessons/Old/captions.txt"]);
-  const kept=[...s.m.keys()].filter(k=>k.startsWith("originals/backup-"));
+  const kept=[...s.m.keys()].filter(k=>k.startsWith("backup/"));
   assert.equal(kept.length,3);assert.equal(s.text(kept.find(k=>k.endsWith("captions.txt"))),"x\ny\n");
 });
 test("practice: unknown lessons and stale pages are refused, live text means no change",async()=>{
@@ -196,12 +197,26 @@ test("going back to live removes only the change, and a new lesson in use stays"
   const s=await seed(),was=students(s);await add(s,"New one");
   let c=await one(s);c=(await s.call("POST","practice",{code:CLASS,base:c.base.practice,assignment:"New one\n1-1\n",note:""})).body;
   const x={what:"lesson",name:"New one",at:await lessonAt(s,"New one")};
-  assert.equal((await s.call("POST","discard",x)).body.error,"used");
-  assert.equal((await s.call("POST","discard",{what:"practice",code:CLASS,at:"old"})).body.error,"newer");
-  assert.equal((await s.call("POST","discard",{what:"practice",code:CLASS,at:c.practice.at})).status,200);
-  assert.equal((await s.call("POST","discard",x)).status,200);
+  assert.equal((await drop(s,x)).body.error,"used");
+  assert.equal((await drop(s,{what:"practice",code:CLASS,at:"old"})).body.error,"newer");
+  assert.equal((await drop(s,{what:"practice",code:CLASS,at:c.practice.at})).status,200);
+  assert.equal((await drop(s,x)).status,200);
   assert.deepEqual((await one(s)).next.lessons,["Old"]);assert.equal(students(s),was);
   assert.deepEqual([...s.m.keys()].filter(k=>k.startsWith("preview/")),[]);
+});
+test("deleted or reverted work is kept in backup, in steps, with the recording left alone",async()=>{
+  const s=await seed(),n=40;await s.env.LESSONS.put("originals/New one/01234567-recording.m4a","rec");
+  for(let i=1;i<=n;i++)await s.env.LESSONS.put("uploads/"+id+"/"+String(i).padStart(3,"0")+".wav","n"+i);
+  await s.env.LESSONS.put("uploads/"+id+"/captions.txt","mine");await finish(s,{id,name:"New one",count:n});
+  const x={id:id.replace("0","8"),what:"lesson",name:"New one",at:await lessonAt(s,"New one")};
+  assert.equal((await s.call("POST","discard",x)).body.more,true);assert.equal(s.text("preview/lessons/New one/040.wav"),"n40");
+  assert.equal((await drop(s,x)).status,200);assert.equal((await drop(s,x)).status,200);
+  const kept=[...s.m.keys()].filter(k=>/^backup\/[^/]+\/preview\/lessons\/New one\//.test(k));
+  assert.equal(kept.length,n+2);assert.equal(s.text(kept.find(k=>k.endsWith("captions.txt"))),"mine");
+  assert.equal(s.text("originals/New one/01234567-recording.m4a"),"rec");assert.deepEqual([...s.m.keys()].filter(k=>k.startsWith("preview/")),[]);
+  let c=await one(s);c=(await s.call("POST","practice",{code:CLASS,base:c.base.practice,assignment:"Old\n2-2\n",note:"Hi"})).body;
+  await drop(s,{what:"practice",code:CLASS,at:c.practice.at});
+  assert.equal(s.text([...s.m.keys()].find(k=>/^backup\/.*\/preview\/classes\/.*note\.txt$/.test(k))),"Hi");
 });
 test("the preview answers like the student service, with the changes in place",async()=>{
   const s=await seed(),{view:pass}=await s.login();await stage(s,1);await finish(s,{id,name:"Old",count:1,replace:true});
@@ -232,7 +247,7 @@ test("a long lesson is copied in steps, all backups before any replacement",asyn
   const x={what:"lesson",name:"Old",at:await lessonAt(s,"Old"),id:id.replace("0","9")};
   assert.equal((await s.call("POST","publish",x)).body.more,true);
   assert.equal(s.text("lessons/Old/captions.txt"),"x\ny\n");
-  assert.equal([...s.m.keys()].filter(k=>k.startsWith("originals/backup-")).length,3);
+  assert.equal([...s.m.keys()].filter(k=>k.startsWith("backup/")).length,3);
   assert.equal((await publish(s,x)).status,200);
   assert.equal([...s.m.keys()].filter(k=>k.startsWith("lessons/Old/")).length,n+1);
 });
@@ -287,7 +302,7 @@ test("notes are kept for teachers, backed up, and out of the students' folder",a
   assert.equal((await s.call("GET","lesson?name=Noted")).body.notes,'["a # one",""]');
   assert.equal((await send(id.replace("0","1"),'["a",""]')).status,200);
   assert.equal(s.text("originals/Noted/notes.json"),'["a",""]');
-  assert.equal(s.text([...s.m.keys()].find(k=>/^originals\/backup-.*notes\.json$/.test(k))),'["a # one",""]');
+  assert.equal(s.text([...s.m.keys()].find(k=>/^backup\/.*notes\.json$/.test(k))),'["a # one",""]');
 });
 test("written words: Devanagari becomes the spelling the lessons use",()=>{
   for(const [d,e] of [["वनमालाधारिणम्","vanamaladharinam"],["शुक्लाम्बरधरं विष्णुं","shuklambaradharam vishnum"],["गुरुः साक्षात् परं ब्रह्म","guruh sakshat param brahma"],["कृष्णाय","krishnaya"],["संकीर्तनं यस्य","sankirtanam yasya"],["ॐ नमः । १०","om namah 10"],["",""]])assert.equal(T.english(d),e);

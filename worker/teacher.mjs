@@ -134,6 +134,9 @@ async function openLesson(bucket, name) {
 // inside the free plan's limits. The list of copies is written down first, so
 // repeating a call after a lost connection carries on from the same place.
 const STEP = 25;
+// Everything old goes under backup/, which the bucket empties after 30 days
+// (worker/README.md). Full recordings stay in originals/.
+const old30 = (at, id) => "backup/" + at.slice(0, 19).replace(/:/g, "-") + (id ? "-" + id.slice(0, 8) : "") + "/";
 async function run(bucket, box, what, plan, last) {
   if (await bucket.head(box + "done")) return { more: false };
   let job = JSON.parse(await text(await bucket.get(box + "job")) || "null");
@@ -160,7 +163,7 @@ async function replacing(bucket, id, name, from, files, to, extraOld = []) {
   const extra = old.filter(k => !files.includes(k.slice(to.length)));
   // Only what students have is backed up. An older preview is simply replaced.
   if (!live) return { backups: 0, extra, copies: files.map(f => [from + f, to + f]) };
-  const backup = "originals/backup-" + new Date().toISOString().slice(0, 10) + "-" + id.slice(0, 8) + "/" + name + "/";
+  const backup = old30(new Date().toISOString(), id) + "lessons/" + name + "/";
   const saved = [...old.map(k => [k, backup + k.slice(to.length)]), ...extraOld.map(k => [k, backup + k.split("/").pop()])];
   // Teachers' notes stay out of the folder that students read.
   const notes = "originals/" + name + "/notes.json";
@@ -240,19 +243,27 @@ async function clear(bucket, name) {
   if (keys.length) await bucket.delete(keys);
 }
 /* Back to what students have now. A lesson that was never live is gone. */
-async function discard(bucket, { what, code, name, at }) {
+async function discard(bucket, { id, what, code, name, at }) {
+  const now = new Date().toISOString();
   if (what === "lesson") {
-    if (!goodName(name)) throw new Refused(400, "request");
-    if ((await lessonAbout(bucket, name))?.at !== at) throw new Refused(409, "newer");
-    if (!await isLive(bucket, name)) {
-      const all = await classes(bucket);
-      if (all.some(c => namesIn(c.next.assignment).includes(name))) throw new Refused(409, "used");
-      for (const c of all) if (c.next.lessons.includes(name)) await setList(bucket, c, c.next.lessons.filter(n => n !== name));
-    }
-    await clear(bucket, name);
+    if (!goodId(id) || !goodName(name)) throw new Refused(400, "request");
+    const from = PRE + "lessons/" + name + "/";
+    return run(bucket, "uploads/" + id + "/", "discard " + name, async () => {
+      if (!at || (await lessonAbout(bucket, name))?.at !== at) throw new Refused(409, "newer");
+      if (!await isLive(bucket, name) && (await classes(bucket)).some(c => namesIn(c.next.assignment).includes(name))) throw new Refused(409, "used");
+      const keys = (await all(bucket, from)).map(o => o.key);
+      return { backups: keys.length, extra: [], copies: keys.map(k => [k, old30(now, id) + k]) };
+    }, async () => {
+      if (!await isLive(bucket, name)) for (const c of await classes(bucket))
+        if (c.next.lessons.includes(name)) await setList(bucket, c, c.next.lessons.filter(n => n !== name));
+      // A change saved while this was copying stays.
+      if ((await lessonAbout(bucket, name))?.at === at) await clear(bucket, name);
+    });
   } else if (what === "practice" || what === "list") {
     const c = await open(bucket, code);
     if (c[what]?.at !== at) throw new Refused(409, "newer");
+    const root = "classes/" + code + "/", was = what === "list" ? { "lessons.txt": sheet(c.next.lessons) } : { "assignment.txt": c.next.assignment, "note.txt": c.next.note };
+    for (const f of Object.keys(was)) await put(bucket, old30(now) + PRE + root + f, was[f]);
     await drop(bucket, code, what);
   } else throw new Refused(400, "request");
   return { more: false };
@@ -283,7 +294,7 @@ async function publish(bucket, x) {
 async function change(bucket, c, stamp, files) {
   const root = "classes/" + c.code + "/", old = { "lessons.txt": sheet(c.lessons), "assignment.txt": c.assignment, "note.txt": c.note };
   for (const f of Object.keys(files)) if (files[f] !== old[f]) {
-    await put(bucket, "originals/" + root + stamp.replace(/:/g, "-") + "-" + f, old[f]);
+    await put(bucket, old30(stamp) + root + f, old[f]);
     await put(bucket, root + f, files[f]);
   }
   await bump(bucket, c.code, stamp);
