@@ -36,6 +36,12 @@ a practice range and does not restrict access within a lesson.
    for home-screen installation. An empty Worker URL retains Drive mode.
    No bucket credentials belong in the app. Teacher setup is unchanged.
 
+## Updating the Worker
+
+Cloudflare builds from GitHub: every push to `student-r2-pilot` updates the
+Worker with `npx wrangler deploy -c worker/wrangler.toml`. Secrets set in the
+dashboard are kept. To go back, use Deployments in the dashboard.
+
 ## Teacher page passcodes
 
 `teacher.mjs` serves `/teach/` for `teach.html`. It stays switched off until
