@@ -36,11 +36,13 @@ const fixed=l=>say("Line "+(first()+L().indexOf(l)+1)+" was recorded again. Go b
 /* ---- opening, saving, undo ---- */
 function fresh(){const w=T.trim(quiet,P.a,P.b);P.L=[T.line(w.s,w.e)];P.skip=[];P.moved=false;S.cur=0}
 const snap=()=>JSON.stringify(S);
-function keep(was){was=was||snap();if(hist[hist.length-1]!==was)hist.push(was);if(hist.length>200)hist.shift();if(lesson)delete lesson.clean;changed()}
+/* Lines Auto generate just changed, with what they said before, until the next change. */
+let made=new Map();
+function keep(was){made.clear();was=was||snap();if(hist[hist.length-1]!==was)hist.push(was);if(hist.length>200)hist.shift();if(lesson)delete lesson.clean;changed()}
 let saveT;
 function changed(){clearTimeout(saveT);saveT=setTimeout(save,300)}
 function save(){clearTimeout(saveT);saveT=0;if(!lesson)return;lesson.state=JSON.parse(snap());lesson.updated=Date.now();T.onSave(lesson)}
-function undo(){if(!hist.length)return;const p=S.p;S=JSON.parse(hist.pop());P=S.parts[S.p];if(p!==S.p)whole();changed();render();say("")}
+function undo(){if(!hist.length)return;made.clear();const p=S.p;S=JSON.parse(hist.pop());P=S.parts[S.p];if(p!==S.p)whole();changed();render();say("")}
 function whole(){v0=P.a;vd=P.b-P.a;pos=P.a}
 /* Many lines in one picture would be a wall of red: show about eight, from line i. */
 function roomy(i){
@@ -48,7 +50,7 @@ function roomy(i){
   if(L().length>16){vd=clamp(b-a,1.5,P.b-P.a);v0=view(a)}else if(!i){v0=P.a;vd=P.b-P.a}
 }
 let sayT;
-function say(t){clearTimeout(sayT);if(!t)return status();$("say").textContent=t;$("say").className="bad";sayT=setTimeout(status,5000)}
+function say(t,good){clearTimeout(sayT);if(!t)return status();$("say").textContent=t;$("say").className=good?"good":"bad";sayT=setTimeout(status,5000)}
 const wordRows=(p,k)=>p.L.reduce((n,l)=>n+T.plain(l.w[k]).length,0);
 function status(){const n=wordRows(P,S.k),s=L().length,bad=n&&n!==s;$("say").className=bad?"bad":"";
   $("say").textContent=s<2&&!n?"":s+(s===1?" line":" lines")+(bad?" of sound, "+n+" of words":"")}
@@ -270,7 +272,7 @@ function typed(){
 function paper(){
   const n0=first(),n=L().length;
   $("paper").replaceChildren(...T.scan($("text").value).map((x,j)=>{
-    const raw=$("text").value.replace(/\r\n?/g,"\n").split("\n")[j],i=raw.indexOf("#"),d=mk("div",(x.row&&x.row-1===S.cur?"now":"")+(x.row>n?" over":""),i<0?raw||"\u200b":raw.slice(0,i));
+    const raw=$("text").value.replace(/\r\n?/g,"\n").split("\n")[j],i=raw.indexOf("#"),d=mk("div",(x.row&&x.row-1===S.cur?"now":"")+(x.row>n?" over":"")+(x.row&&made.has(x.row-1)?" made":""),i<0?raw||"\u200b":raw.slice(0,i));
     if(x.row){d.dataset.n=n0+x.row;d.dataset.i=x.row-1}
     if(i>=0)d.append(mk("i","",raw.slice(i)));
     return d}));
@@ -431,7 +433,7 @@ function render(focus,stay){
   if(step===3){const t=$("text"),v=text(S.k),a=t.selectionStart;if(t.value!==v){t.value=v;if(document.activeElement===t)t.setSelectionRange(a,a)}t.lang=S.k?"sa":"en";paper();icons();mark(stay);return}
   const box=$("list"),top=box.scrollTop,k=S.k,n0=first(),q=seq();
   box.replaceChildren(...L().flatMap((l,i)=>{
-    const c=mk("div","c"+(i===S.cur?" on":"")+(T.plain(l.w[k]).length>1?" over":"")),b=mk("button","sq pl","","",()=>toggle(i)),x=mk("div","tx"),t=mk("textarea");
+    const c=mk("div","c"+(i===S.cur?" on":"")+(T.plain(l.w[k]).length>1?" over":"")+(made.has(i)?" made":"")),b=mk("button","sq pl","","",()=>toggle(i)),x=mk("div","tx"),t=mk("textarea");
     b.dataset.i=i;c.onclick=()=>{if(i!==S.cur&&loop<0){S.cur=i;pos=l.s;mark()}};
     t.rows=1;t.id="w"+i;t.value=T.plain(l.w[k]).join("\n");t.placeholder=!i&&L().every(q=>!q.w[k])?"Paste all the words here":" ";
     t.lang=k?"sa":"en";t.spellcheck=false;t.setAttribute("autocapitalize","off");t.setAttribute("aria-label","Words for line "+(n0+i+1));
@@ -453,7 +455,7 @@ function render(focus,stay){
     const mic=mk("button","sq mic"+(l.t?" new":""),"",l.t?"Line "+(n0+i+1)+" was recorded again":"Record line "+(n0+i+1)+" again",()=>{stop();save();T.recordLine(i,n0+i+1,!!l.t)});
     mic.innerHTML=MIC+(l.t?"<i>New</i>":"");mic.title=l.t?"Recorded again":"Record again";
     e.append(ends("s"),cutter,mic,ends("e"));const again=mk("button","sq gen","","Auto generate line "+(n0+i+1),()=>{stop();save();T.writeWords([i])}),field=mk("span","field2");again.innerHTML=$("write").innerHTML;again.title="Auto generate";
-    c.append(mk("b","",n0+i+1),b,x,e,d);field.append(t,again);x.prepend(field);
+    c.append(mk("b","",n0+i+1),b,x,e,d);field.append(t,again);if(made.get(i))field.append(mk("small","was","Was: "+made.get(i)));x.prepend(field);
     /* Between two lines that follow each other: glue. */
     const j=q.findIndex(y=>y.i===i);
     if(!i)return[c];
@@ -464,7 +466,7 @@ function render(focus,stay){
   if(focus&&$("w"+focus[0])){const t=$("w"+focus[0]);t.focus();t.setSelectionRange(focus[1],focus[1])}
   icons();mark(stay);
 }
-function tab(n){stop();step=n;typing=0;$("editor").className="st"+n;
+function tab(n){stop();made.clear();step=n;typing=0;$("editor").className="st"+n;
   document.querySelectorAll("[data-step]").forEach(b=>+b.dataset.step===n?b.setAttribute("aria-current","step"):b.removeAttribute("aria-current"));
   say("");render()}
 
@@ -488,7 +490,7 @@ $("over").onclick=()=>{
   both(k=>{P.src[k]=words[k].length>1?words[k]:null;T.fill(L(),words[k],k)});whole();render();say("Cuts cleared. Undo brings them back.")};
 $("text").oninput=typed;$("text").onclick=$("text").onkeyup=caret;
 $("text").onfocus=$("text").onblur=()=>$("page").classList.toggle("typing",document.activeElement===$("text"));
-$("k0").onclick=()=>{S.k=0;render();say("")};$("k1").onclick=()=>{S.k=1;render();say("")};
+$("k0").onclick=()=>{made.clear();S.k=0;render();say("")};$("k1").onclick=()=>{made.clear();S.k=1;render();say("")};
 document.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>tab(+b.dataset.step));
 $("go").onclick=()=>{stop();save();T.save()};
 $("write").onclick=()=>{stop();save();T.askWrite()};
@@ -506,7 +508,8 @@ document.addEventListener("keydown",e=>{
    Near an edge the picture moves along. */
 const cv=$("wave"),fingers=new Map();let drag=null,pinch=0;
 const T0=e=>v0+(e.clientX-cv.getBoundingClientRect().left)/cv.clientWidth*vd;
-cv.onpointerdown=e=>{try{cv.setPointerCapture(e.pointerId)}catch(x){}fingers.set(e.pointerId,e.clientX);
+/* A first finger means no other is down, even if a lift was never reported. */
+cv.onpointerdown=e=>{if(e.isPrimary){fingers.clear();drag=null}try{cv.setPointerCapture(e.pointerId)}catch(x){}fingers.set(e.pointerId,e.clientX);
   if(fingers.size===2){const x=[...fingers.values()];pinch=Math.abs(x[0]-x[1])||1;drag=null}else drag={x:e.clientX,moved:false}};
 cv.onpointermove=e=>{if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,e.clientX);
   if(fingers.size===2){const x=[...fingers.values()],d=Math.abs(x[0]-x[1])||1;zoom(pinch/d,v0+((x[0]+x[1])/2-cv.getBoundingClientRect().left)/cv.clientWidth*vd);pinch=d;return}
@@ -523,6 +526,7 @@ function scrub(d){
 cv.onpointerup=cv.onpointercancel=e=>{fingers.delete(e.pointerId);const d=drag;drag=null;if(d&&d.moved&&d.on)from(pos);if(!d||d.moved||e.type!=="pointerup")return;
   const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,hit=buttons.filter(b=>Math.hypot(b.x-x,b.y-y)<22).sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
   if(!hit)seek(T0(e));else if(hit.l.i<0)putBack(hit.l.o);else leaveOut(hit.l.i)};
+cv.addEventListener("lostpointercapture",e=>{if(fingers.delete(e.pointerId))drag=null});
 cv.addEventListener("wheel",e=>{e.preventDefault();if(e.ctrlKey||e.metaKey)zoom(e.deltaY>0?1.15:.87,T0(e));else{v0=view(v0+(e.deltaX||e.deltaY)/cv.clientWidth*vd);draw()}},{passive:false});
 const mp=$("map"),slide=e=>{const r=mp.getBoundingClientRect();v0=view(P.a+(e.clientX-r.left)/r.width*(P.b-P.a)-vd/2);draw()};
 mp.onpointerdown=e=>{mp.setPointerCapture(e.pointerId);slide(e)};mp.onpointermove=e=>{if(e.buttons)slide(e)};
@@ -563,10 +567,22 @@ T.editor={
   },
   auto(){split();if(L().length>1)tab(2)},
   where:()=>({n0:first(),count:L().length,cur:S.cur}),
-  worded:list=>list.filter(i=>T.plain(L()[i].w[S.k]).length).length,
+  /* How many of these lines have words, in this script or in either. */
+  worded:(list,any)=>list.filter(i=>(any?[0,1]:[S.k]).some(k=>T.plain(L()[i].w[k]).length)).length,
+  hush:()=>{stop();save()},
   /* New words for some lines, in the script on the screen. One Undo. */
-  redo(found){const k=S.k;keep();for(const [i,w] of found){const l=L()[i];l.w[k]=T.reword(l.w[k],w[k]);l.j[k]=0}
-    resrc(k);S.cur=found[0][0];render(null,true);say("")},
+  redo(found){
+    const k=S.k,said=i=>T.plain(L()[i].w[k]).join(" "),n=found.length,news=[];keep();
+    for(const [i,w] of found){const l=L()[i],was=said(i);l.w[k]=T.reword(l.w[k],w[k]);l.j[k]=0;if(said(i)!==was)news.push([i,was])}
+    resrc(k);S.cur=found[0][0];made=new Map(news);render(null,true);
+    say(n===1?(news.length?"New words on line ":"It heard the same words on line ")+(first()+found[0][0]+1):news.length?"New words on "+news.length+" of "+n+" lines":"It heard the same words on every line",true)},
+  /* All the words of this part, in both scripts. One Undo. */
+  put(texts){
+    keep();const c=texts.map(T.chunks);
+    if(L().length>1&&!P.moved&&c[0].length>1&&!L().some(l=>l.w.some(Boolean))){P.L=T.atPauses(quiet,P.a,P.b,c[0].length);S.cur=0}
+    both(k=>{P.src[k]=c[k].length>1?c[k]:null;P.txt[k]=texts[k];T.fill(L(),c[k],k)});
+    S.k=1;render();say("");
+  },
   draft(found){
     if(!found.length)return;
     keep();for(const [i,w] of found)both(k=>{const l=L()[i];l.w[k]=T.reword(l.w[k],w[k]);l.j[k]=0});

@@ -51,6 +51,17 @@ line, evens out its loudness and plays it before Keep. It then turns gold and sa
 New, with Back to original. The browser's own noise clean-up is off because it is
 made for calls. Not yet tried on a real iPhone.
 
+**Words from a photo or PDF** (`js/teach/reader.js`, the camera in Text): choose, set
+the frame, Read, check, Use these words. More pages can be added. `page.js` removes
+shade, levels the rows of a bent page and scales the letters; `reader-worker.js` runs
+Tesseract with its Devanagari letters (Apache 2.0), all on the device. On two real
+photos of a book 2 to 4 letters in 100 were wrong, mostly under the shine of a lamp.
+It reads Devanagari only and writes the English from it. The first time it downloads
+about 22 MB. Not yet tried on a real iPhone.
+
+After Auto generate replaces words, those lines are green and say what they were,
+until the next change. If it hears the same words it says so.
+
 **Auto generate** makes a first draft for lines without words, in
 both scripts, on the teacher's own device. The model is Vakyansh Sanskrit
 (sam_60, MIT licence); `js/teach/writer.js` turns its Devanagari into the plain
@@ -103,5 +114,5 @@ preview.
 
 ## Left for later
 
-Words from a photo or PDF, pictures for lessons, the aligner's ZIP, a link for each teacher, new classes,
+Pictures for lessons, the aligner's ZIP, a link for each teacher, new classes,
 taking a lesson out of a class.

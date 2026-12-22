@@ -55,6 +55,7 @@ async function part(name){
   if(!b){b=await T.cloud.model(name);await T.store.saveSound(name,b).catch(()=>{})}
   return b;
 }
+T.modelFile=part;
 T.canWrite=()=>ready?Promise.resolve(true):T.store.has(MODEL).catch(()=>false);
 function load(){
   return ready||(ready=(async()=>{

@@ -76,7 +76,8 @@ canvas{display:block;width:100%;border-radius:10px;background:var(--card);touch-
 #wSome{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 14px}#wSome input{width:58px;height:42px;margin:0;text-align:center;padding:0;appearance:textfield}#wSome button{margin-left:auto}#wError:empty{display:none}
 .sw{display:flex}.sw button{border-radius:0;font-size:14px;padding:0 12px}.sw button+button{border-left:0}.sw button:first-child{border-radius:12px 0 0 12px}.sw button:last-child{border-radius:0 12px 12px 0}
 :is(.sw button,#parts button)[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}
-#say{color:var(--dim);font-size:15px}#say.bad{color:#a3231f}
+#say{color:var(--dim);font-size:15px}#say.bad{color:#a3231f}#say.good{color:#234d1c;font-weight:600}
+.c.made .tx textarea{background:#e2efda;border-color:#7fae6b}.was{display:block;padding:2px 8px 4px;color:var(--dim);font-size:15px;overflow-wrap:anywhere}#paper div.made{background:#cfe5c3;border-radius:6px}
 #clock{font-variant-numeric:tabular-nums;color:var(--dim)}
 #list{flex:1;overflow-y:auto;padding:12px var(--side)}
 .c{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:6px 10px;display:flex;gap:8px;align-items:center;margin-bottom:0}
@@ -111,6 +112,10 @@ footer{border-top:1px solid var(--line);background:var(--card);padding:8px var(-
 #rec{text-align:center}#rec h2{margin:0 0 6px}#recText{font:21px/1.4 Newsreader,Georgia,serif;overflow-wrap:anywhere}#recText:empty,#recError:empty{display:none}#recTime{font:600 44px/1.2 Figtree,sans-serif;font-variant-numeric:tabular-nums;margin:8px 0}
 #recBar{height:10px;border-radius:5px;background:#ead7ac;overflow:hidden;margin:0 0 18px}#recBar i{display:block;height:100%;width:0;background:#c8201a}#rec.still #recBar i{background:var(--dim)}
 #rec .row{flex-wrap:nowrap;gap:6px}#rec .row button{flex:1 1 auto;min-height:52px;padding:0 6px;font-size:16px}
+#photoAdd{grid-area:1/1;justify-self:end;align-self:start;position:sticky;top:58px;margin:58px 6px 6px;z-index:1;width:44px;padding:0;color:#7a5410;background:var(--soft)}
+#photo{width:min(720px,calc(100vw - 16px));padding:16px;max-height:94dvh}#photo.p1 .p2,#photo.p2 .p1{display:none}#photoArea{display:flex;justify-content:center}#photoView{width:auto;border-radius:6px;touch-action:none;cursor:move}
+#photoPages{justify-content:center;margin-top:8px}#photoWords{width:100%;font:19px/1.6 Newsreader,Georgia,serif;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;resize:vertical;max-height:58dvh}
+#photoSay{margin:8px 0;min-height:22px;color:var(--dim)}#photoSay.bad{color:#a3231f}#photo>.row:last-child{flex-wrap:nowrap}#photo>.row:last-child>*{flex:1 1 auto;min-height:48px;padding:0 8px}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:20px;width:min(420px,calc(100vw - 32px))}
 dialog::backdrop{background:#3d0a1399}
 dialog p{margin:0 0 12px}dialog input{width:100%;height:48px;font:17px Figtree,sans-serif;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);margin-bottom:12px}

@@ -135,3 +135,10 @@ The teach page reads `models/sanskrit-1.onnx`, `models/sanskrit-1.json` and
 `models/ort-1.31.1.wasm` from the bucket, only with a teacher's pass. Make them
 with `tools/word-model.py`. Without them the button says it isn't set up yet;
 everything else works.
+
+### Files for words from a photo
+
+`models/tesseract-7.0.0.wasm` is `tesseract-core-simd-lstm.wasm` from the npm package
+tesseract.js-core 7.0.0, and `models/devanagari-1.traineddata` is
+`script/Devanagari.traineddata` from github.com/tesseract-ocr/tessdata. Both are
+Apache 2.0. Give a changed file a new name, here and in js/teach/reader.js.

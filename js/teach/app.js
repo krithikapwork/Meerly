@@ -36,6 +36,7 @@ async function online(work){
     try{return await work()}catch(e){if(e.code!=="pass"||n)throw e}
   }
 }
+T.ask=ask;T.online=online;
 const className=code=>{const m=code.match(/^meerly-class-(.+)$/);return m?m[1]:"Private link …"+code.slice(-4)};
 const lines=n=>n+(n===1?" line":" lines");
 const empty=text=>mk("p","empty",text);

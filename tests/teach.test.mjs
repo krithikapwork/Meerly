@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
 import worker from "../worker/index.mjs";
+import "../js/teach/page.js";
 
 /* ---- page rules ---- */
 const el={textContent:"",src:""};
@@ -403,6 +404,22 @@ test("written words: Devanagari becomes the spelling the lessons use",()=>{
   assert.equal(T.reading([0,1,2,1,3].flatMap(i=>[0,1,2,3].map(j=>+(i===j))),5,4,["क","्","्","े"]),"के");
   const a=T.forModel(song[0],8000,.5,1.5);assert.equal(a.length,16000);
   assert.ok(Math.abs(a.reduce((n,x)=>n+x*x,0)/a.length-1)<.01);
+});
+test("a photo of a page: shade goes, bent rows are level again, letters get one size",()=>{
+  const P=globalThis.MeerlyPage,w=700,h=500,grey=new Uint8Array(w*h);
+  // eight rows of strokes that sag to the right, on paper that gets darker
+  const sag=x=>Math.round(18*(x/w)**2);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=y-sag(x)-30,ink=v>=0&&v%55<20&&v<440&&x>40&&x<660&&x%14<5;grey[y*w+x]=(ink?60:200)-x*.08}
+  const c=P.clean(grey,w,h),dark=y=>{let n=0;for(let x=0;x<c.w;x++)n+=c.d[y*c.w+x]<128;return n},full=[...Array(c.h).keys()].map(dark),top=Math.max(...full);
+  // level rows are either full or empty; bent ones would be in between nearly everywhere
+  const between=full.filter(n=>n>top*.15&&n<top*.85).length/c.h;assert.ok(between<.12,"between "+between);
+  assert.ok(c.w>w&&c.d.length===c.w*c.h);assert.equal(new TextDecoder().decode(P.pgm(c).slice(0,3)),"P5\n");
+  assert.ok(P.clean(new Uint8Array(100*80).fill(200),100,80).d.every(v=>v===255),"an empty page stays empty");
+});
+test("what was read from a page is only words, a row for each printed line",()=>{
+  const P=globalThis.MeerlyPage;
+  assert.deepEqual(plain(P.tidy("श्रीमद्भागवत ध्यानम्\u200c “~\n\n)\n| गोविन्द ॥ गोविन्द ॥ जय u\nनमो नमः ॥ १२ ॥\nक\nॐ")),["श्रीमद्भागवत ध्यानम्","गोविन्द गोविन्द जय","नमो नमः","ॐ"]);
+  assert.deepEqual(plain(P.tidy("शशिवर्ण॑ चतुर्भुजम्")),["शशिवर्णं चतुर्भुजम्"]);
 });
 test("the word model needs a pass, and only its own files can be read",async()=>{
   const s=await seed();await s.env.LESSONS.put("models/a-1.onnx","m");

@@ -437,7 +437,7 @@ export async function teacher(request, env) {
       return new Response(o.body, { headers: { ...headers, "Content-Type": "application/octet-stream" } });
     }
     if (route === "GET model") {
-      const file = q.get("file") || "", o = /^[a-z0-9.-]+\.(?:onnx|wasm|json)$/.test(file) && await bucket.get("models/" + file);
+      const file = q.get("file") || "", o = /^[a-z0-9.-]+\.(?:onnx|wasm|json|traineddata)$/.test(file) && await bucket.get("models/" + file);
       if (!o) throw new Refused(404, "model");
       return new Response(o.body, { headers: { ...headers, "Content-Type": "application/octet-stream" } });
     }

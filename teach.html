@@ -46,7 +46,7 @@
  <div id="parts" class="row" role="group" aria-label="Parts" hidden></div>
  <div id="picture" class="s1"><canvas id="wave" tabindex="0" aria-label="Recording. Left and right arrows move the playing point."></canvas><canvas id="map" aria-label="Whole recording"></canvas></div>
  <main id="list" class="s2"></main>
- <div id="sheet" class="s3"><div id="page"><button id="write" class="sq" aria-label="Auto generate the words" title="Auto generate"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10 4l1.9 5.1L17 11l-5.1 1.9L10 18l-1.900-5.1L3 11l5.1-1.900zM18.500 14.500l.9 2.600 2.600.9-2.600.9-.9 2.600-.9-2.600-2.600-.9 2.600-.9zM18 2.500l.7 1.800 1.800.7-1.800.7-.7 1.800-.7-1.800-1.800-.7 1.800-.7z"/></svg></button><div id="paper" aria-hidden="true"></div><textarea id="text" aria-label="All the words, one row for each line" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div></div>
+ <div id="sheet" class="s3"><div id="page"><button id="write" class="sq" aria-label="Auto generate the words" title="Auto generate"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10 4l1.9 5.1L17 11l-5.1 1.9L10 18l-1.900-5.1L3 11l5.1-1.900zM18.500 14.500l.9 2.600 2.600.9-2.600.9-.9 2.600-.9-2.600-2.600-.9 2.600-.9zM18 2.500l.7 1.800 1.800.7-1.800.7-.7 1.800-.7-1.800-1.800-.7 1.800-.7z"/></svg></button><label class="file sq" id="photoAdd" title="Words from a photo or PDF"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.700"/></svg><input type="file" id="photoFile" accept="image/*,application/pdf,.pdf" aria-label="Words from a photo or PDF"></label><div id="paper" aria-hidden="true"></div><textarea id="text" aria-label="All the words, one row for each line" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div></div>
  <section id="dock" aria-label="Controls">
   <div class="row" id="info"><span id="say" role="status"></span><span id="clock"></span><span class="sp"></span><span id="from" class="s12"></span></div>
   <div class="tools"><button class="main" id="m0">Play all</button><button id="m1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>Loop line</span></button>
@@ -67,6 +67,12 @@
 <dialog id="took" aria-labelledby="tookTitle"><h2 id="tookTitle"></h2><button id="tookAgain">Record again</button><button id="tookBack">Back to original</button><button id="tookNo">Cancel</button></dialog>
 <dialog id="rec" aria-labelledby="recTitle"><h2 id="recTitle"></h2><p id="recText"></p><div id="recTime"></div><div id="recBar"><i></i></div><p id="recError" class="bad" role="alert"></p>
  <div class="row"><button id="recNo">Cancel</button><button id="recPlay">Play</button><button id="recSide"></button><button class="main" id="recMain"></button></div></dialog>
+<dialog id="photo" aria-labelledby="photoTitle"><h2 id="photoTitle"></h2>
+ <div id="photoArea" class="p1"><canvas id="photoView" aria-label="The page. Drag the corners of the frame around the words"></canvas></div>
+ <div id="photoPages" class="row"><button class="sq" id="photoBack" aria-label="Previous page">‹</button><span id="photoPage"></span><button class="sq" id="photoNext" aria-label="Next page">›</button></div>
+ <textarea id="photoWords" class="p2" lang="sa" rows="12" spellcheck="false" aria-label="The words that were read"></textarea>
+ <p id="photoSay" role="status"></p>
+ <div class="row"><button id="photoNo">Cancel</button><label class="file p2">Add a page<input type="file" id="photoMore" accept="image/*,application/pdf,.pdf" aria-label="Add a page"></label><button class="main p1" id="photoRead">Read</button><button class="main p2" id="photoUse">Use these words</button></div></dialog>
 <dialog id="which" aria-labelledby="whichTitle"><h2 id="whichTitle">Auto generate</h2>
  <button id="wBare">Empty lines<small></small></button><button id="wOne">This line<small></small></button>
  <form id="wSome">Lines <input id="wA" type="number" inputmode="numeric" aria-label="From line"> to <input id="wB" type="number" inputmode="numeric" aria-label="To line"><button class="main">Go</button></form><p id="wError" class="bad" role="alert"></p>
@@ -83,5 +89,6 @@
 <script src="js/teach/recorder.js"></script>
 <script src="js/teach/compare.js"></script>
 <script src="js/teach/app.js"></script>
+<script src="js/teach/reader.js"></script>
 </body>
 </html>
