@@ -223,6 +223,8 @@ mode settings in the R2 student app. The teacher link is unchanged.
   that line. Every turn uses the same part, also when changed while
   playing. The ends snap back to the whole line. Parts reset when the
   lesson is reopened.
+- **Clear portions** appears beside the box above line 1 while any line is
+  cut short, and returns every line to full length. Checks stay as they are.
 - PCM16 WAV clips show their real waveform. YouTube, compressed audio and
   segments of a full recording show a plain bar with the same handles.
 - The line being played is shown in larger text. There is no practice

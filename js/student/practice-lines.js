@@ -78,7 +78,19 @@
   const all=document.createElement("button");
   all.type="button";all.id="checkAll";all.className="check";
   all.setAttribute("role","checkbox");
-  $("lines").before(all);
+  /* Beside it, only while some line is cut short. */
+  const whole=$("clearPortions"),tools=document.createElement("div");
+  tools.id="lineTools";tools.append(all,whole);
+  $("lines").before(tools);
+  whole.onclick=()=>{
+    for(const line of M.current.lines){line.start=0;line.end=1;if(line.wave)paintTrim(line)}
+    M.refreshButtons();
+  };
+  function paintWhole(){
+    const cut=M.current.lines.some(l=>l.wave&&(l.start>0||l.end<1));
+    whole.disabled=!cut;
+    whole.classList.toggle("hidden",!cut);
+  }
   all.onclick=()=>{
     if(allChosen())loop=null;else chooseAll();
     chosen();
@@ -145,6 +157,7 @@
     const [left,right]=wave.querySelectorAll("[role=slider]");
     left.setAttribute("aria-valuenow",Math.round(start*100));
     right.setAttribute("aria-valuenow",Math.round(end*100));
+    paintWhole();
   }
   function trim(line,part,a,b){
     // Snap to the ends, so the whole line is easy to get back.
@@ -233,6 +246,7 @@
   };
   M.paintSetup=function(){
     const every=allChosen();
+    paintWhole();
     if(!M.playing&&loop&&$("playLabel").textContent!=="Loading…")
       $("playLabel").textContent=loop.from===loop.to?"Loop line "+(loop.from+1):
         "Loop lines "+(loop.from+1)+"–"+(loop.to+1);

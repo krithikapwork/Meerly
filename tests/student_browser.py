@@ -173,6 +173,11 @@ with sync_playwright() as pw:
         box(5); box(6); assert every()[0]=='mixed'
         snap('range')
         tap('#checkAll'); assert checked()==shown
+        # Line 4 was cut short above.
+        assert t.is_visible('#clearPortions')
+        tap('#clearPortions')
+        assert not t.is_visible('#clearPortions') and checked()==shown
+        assert t.evaluate("MeerlyStudent.current.lines.filter(l=>l.el).every(l=>l.start===0&&l.end===1)")
         if w==390:
             for _ in range(4): tap('#faster')
             assert t.is_disabled('#faster') and t.inner_text('#rateLabel')=='2×'
