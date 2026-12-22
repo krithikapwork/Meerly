@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v70)
+## One practice screen (R2 student app, v71)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -220,6 +220,9 @@ mode settings in the R2 student app. The teacher link is unchanged.
   checked it reads "Clear all". With nothing checked, Play still plays all.
 - **Current lessons** on home lists the practice cards; the whole row opens
   one with only its set lines. **All lessons** below opens every line.
+- **Long slokas in sections:** when `assignment.txt` lists the same lesson
+  several times in a row with different ranges, home shows one row
+  ("10 slokas"). Each range is its own page, with "2 of 10" under the name.
 - **Home icon** returns to the home page. **Arrows either side of the name**
   open the previous and next sloka in the list it was opened from (Current
   lessons or All lessons), going round at the ends.

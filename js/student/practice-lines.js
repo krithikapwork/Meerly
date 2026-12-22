@@ -237,7 +237,20 @@
   }
   $("prevCard").onclick=()=>go(-1);
   $("nextCard").onclick=()=>go(1);
+  /* "2 of 10" when a long sloka is practised in sections. */
+  function paintPart(){
+    const cards=M.openRange?window.MeerlyAssignment.resolveAll(M.assignments,M.lessons):[];
+    const at=cards.findIndex(c=>c.lesson===M.current&&c.start===M.openRange.start&&c.end===M.openRange.end);
+    let first=at,last=at;
+    if(at>=0){
+      while(cards[first-1]?.lesson===M.current)first--;
+      while(cards[last+1]?.lesson===M.current)last++;
+    }
+    $("lessonPart").textContent=last>first?at-first+1+" of "+(last-first+1):"";
+    $("lessonPart").classList.toggle("hidden",last===first);
+  }
   M.paintArrows=function(){
+    paintPart();
     for(const [id,step,word] of [["prevCard",-1,"Previous"],["nextCard",1,"Next"]]){
       const card=beside(step);
       $(id).style.visibility=card?"":"hidden";

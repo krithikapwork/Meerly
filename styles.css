@@ -656,6 +656,8 @@ body{overflow-x:hidden}
 .student #practiceScreen .title-nav-row{justify-content:space-between}
 #lessonNav{flex:none;display:flex;align-items:center;gap:4px}
 #lessonNav .back-btn{flex:none;color:#721933}
+.lesson-name{flex:1;min-width:0;text-align:center}
+#lessonPart{color:#815848;font:500 13px/18px system-ui}
 @media(max-height:680px){#lessonNav .back-btn{height:36px}}
 #lineTools{flex:none;display:flex;align-items:center}
 #checkAll{margin-right:auto}

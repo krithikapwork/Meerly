@@ -263,21 +263,30 @@ M.currentLessonCard=function currentLessonCard(list){
     M.assignments&&M.assignments.length?M.assignments:M.assignment,
     M.lessons):[];
   if(!resolved.length||!list)return;
+  /* A long lesson set as several ranges in a row is one row here;
+     its sections open one at a time. */
+  var rows=[];
+  resolved.forEach(function(r){
+    var last=rows[rows.length-1];
+    if(last&&last.lesson===r.lesson)last.sections++;
+    else rows.push(Object.assign({},r,{sections:1}));
+  });
   var card=document.createElement("div");
   card.className="current-lesson";
   card.innerHTML='<div class="current-eyebrow">'+
-     (resolved.length>1?"Current lessons":"Current lesson")+'</div>';
-  resolved.forEach(function(r){
+     (rows.length>1?"Current lessons":"Current lesson")+'</div>';
+  rows.forEach(function(r){
+    var about=r.sections>1?r.sections+" slokas":A.label(r.start,r.end);
     var snippet=A.snippet(r.lesson,r.start);
     var row=document.createElement("div");
     row.className="current-row";
     row.innerHTML='<button class="current-practice" type="button">'+
       '<span class="current-name">'+esc(r.lesson.name)+
-      ' <span class="current-range">'+esc(A.label(r.start,r.end))+'</span></span>'+
+      ' <span class="current-range">'+esc(about)+'</span></span>'+
       (snippet?'<span class="current-snippet">'+esc(snippet)+'</span>':'')+
       CHEV+'</button>';
     var practice=row.querySelector(".current-practice");
-    practice.setAttribute("aria-label","Practice "+r.lesson.name+", "+A.label(r.start,r.end));
+    practice.setAttribute("aria-label","Practice "+r.lesson.name+", "+about);
     practice.onclick=function(){
       M.picked=r.index;M.openLesson(r.index,{start:r.start,end:r.end})};
     card.appendChild(row);
