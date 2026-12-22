@@ -60,7 +60,7 @@ M.openLesson=function openLesson(i,range){
       line.hStart=null;line.hEnd=null;line.badge=null;
       line.durEl=null;return}
     var d=document.createElement("div");d.className="line"+(line.sel?" selected":"")+(M.captionMode?" caption-line":"");
-    d.setAttribute("role",M.addTrims?"checkbox":"button");d.setAttribute(M.addTrims?"aria-checked":"aria-pressed",String(line.sel));d.tabIndex=0;
+    d.setAttribute("role","button");d.setAttribute("aria-pressed",String(line.sel));d.tabIndex=0;
     d.innerHTML=M.captionMode?
       '<span class="caption-num">'+(idx+1)+'</span>'+
       (window.MeerlyCaptionText(line,idx)?'<span class="caption-text">'+esc(window.MeerlyCaptionText(line,idx))+'</span>':'')+
@@ -100,7 +100,7 @@ M.openLesson=function openLesson(i,range){
     d.onclick=function(e){
       if((line.cv&&line.cv.contains(e.target))||line.error)return;
       if(line._suppressUntil&&Date.now()<line._suppressUntil)return;
-      M.setSel(line,!line.sel);
+      if(M.pickLine)M.pickLine(idx);else M.setSel(line,!line.sel);
     };
     /* Long-press a line: play from that line, then the selected
        lines in order, looping around. Feedback at the threshold;
@@ -148,7 +148,7 @@ M.openLesson=function openLesson(i,range){
     d.addEventListener("pointerleave",function(){if(lpTimer)lpCancel()});
     d.onkeydown=function(e){
       if(line.error)return;
-      if(e.key==="Enter"||e.key===" "){e.preventDefault();M.setSel(line,!line.sel)}
+      if(e.key==="Enter"||e.key===" "){e.preventDefault();if(M.pickLine)M.pickLine(idx);else M.setSel(line,!line.sel)}
     };
     /* Tap anywhere on the line (waveform included) selects/deselects.
        Dragging on the waveform trims just this line; a tap must not
@@ -202,6 +202,7 @@ M.openLesson=function openLesson(i,range){
 M.loadLine=function loadLine(line,idx){
   window.MeerlyQueueLine(M,line,line.mediaEl,function(r){
     line.error=false;
+    if(M.findHalf)M.findHalf(line);
     if(M.audioStore)M.refreshButtons();
     if(!r)return; /* waveform only — the line still plays */
     if(window.MeerlyFullSong&&window.MeerlyFullSong.isSegment(line)&&r.dur){

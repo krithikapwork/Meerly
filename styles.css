@@ -589,12 +589,14 @@ body{overflow-x:hidden}
 #views button[aria-pressed=true]{box-shadow:inset 0 -3px currentColor}
 #phase{text-align:center;font:700 22px/1.45 system-ui;min-height:32px;color:#761b31}
 .single #phase{margin-top:auto}
+#verse div+div{margin-top:14px}
+.running #verse div:not(.now){color:#745c50}
 .quiet #phase{color:#11634c}
 #focusPanel{overflow:auto;text-align:center;margin:12px 0 auto;padding-bottom:16px}
 #lineNo{font:600 13px system-ui;color:#815848;margin-bottom:16px}
 #verse{font:clamp(23px,7vw,33px)/1.65 Georgia,serif;white-space:pre-line;overflow-wrap:anywhere}
-.running #verse{background:linear-gradient(to right,#831637 var(--read,0%),#745c50 0);background-clip:text;-webkit-background-clip:text;color:transparent}
-.running.quiet #verse{background-image:linear-gradient(to right,#086044 var(--read,0%),#745c50 0)}
+.running #verse .now{background:linear-gradient(to right,#831637 var(--read,0%),#745c50 0);background-clip:text;-webkit-background-clip:text;color:transparent}
+.running.quiet #verse .now{background-image:linear-gradient(to right,#086044 var(--read,0%),#745c50 0)}
 .student #practiceScreen .line.caption-line.selected{background:#fae9d5;opacity:1;color:#442524}
 .student #practiceScreen .line.caption-line:not(.selected){opacity:1;color:#826e61;background:transparent}
 .student #practiceScreen .line.caption-line.playing-now{background:#721933;color:white}
@@ -642,41 +644,24 @@ body{overflow-x:hidden}
  .student .current-practice{padding:0 9px}
 }
 
-/* Student portion controls. Their 44px touch area sits below the whole caption. */
-.student #views{gap:14px;padding:3px 0}
-.student #practiceScreen.listMode .select-row{display:block}
-.student .listMode .select-btns{display:flex;justify-content:space-between;gap:0}
-.student .listMode .select-btns button{min-height:44px;padding:0 5px;font-size:14px}
-.student .listMode .select-btns button:disabled{opacity:.45}
-.student .listMode #selectCount,.student .line-error+.portionBar{display:none}
-.student #practiceScreen.listMode #lines{gap:0}
-.portionBar{box-sizing:border-box;flex:none;display:flex;align-items:center;height:44px;padding:0 20px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:ew-resize}
-.portionBar .rail{position:relative;width:100%;height:2px;background:#e1d6c7;border-radius:4px}
-.portionBar .rangeFill{position:absolute;inset:0 calc(100% - var(--b)) 0 var(--a);background:#c59d64;cursor:grab}
-.portionBar [role=slider]{position:absolute;top:50%;transform:translate(-50%,-50%);background:#fffaf0;border:2px solid #a66d42;width:14px;height:14px;border-radius:50%}
-.portionBar [role=slider]:focus-visible{outline:3px solid #08674d;outline-offset:2px}
-.portionBar .start{left:var(--a)}
-.portionBar .end{left:var(--b)}
-.dragging .rangeFill{background:#721933}
-.student .listMode .line:not(.selected)+.portionBar{opacity:.62}
-.student .listMode #phase:empty{min-height:0}
-@media(max-width:360px){
- .student #views{gap:9px}
- .student .listMode .select-btns button{font-size:13px;padding:0 3px}
-}
-.student #practiceScreen.listMode .line{scroll-margin-bottom:44px}
-.student #views{justify-content:center;gap:0}
+/* Choose a run of lines and how much to repeat. */
+.student #practiceScreen .select-row,
+.student .loading-lesson #practiceSetup{display:none}
+.student #views{padding:3px 0;justify-content:center;gap:0}
 .student #views button{flex:1}
-.student .listMode #lines .line.caption-line{align-items:flex-start;gap:8px;padding:7px 6px;border:0}
-.student .listMode .line[role=checkbox]:before{content:"";box-sizing:border-box;width:19px;height:19px;flex:none;margin-top:4px;border:1.5px solid #907a63;border-radius:5px}
-.student .listMode .line[aria-checked=true]:before{content:"✓";text-align:center;font:700 15px/17px system-ui;background:#761a30;color:white;border-color:#761a30}
-.student .listMode .line[aria-checked=true].playing-now:before{background:#fffaf0;color:#721933;border-color:#fffaf0}
-.student .listMode .caption-num{margin-top:4px;min-width:16px;line-height:20px}
-.student .listMode .caption-text{line-height:1.45}
-.student .listMode #lines .line.selected:not(.playing-now):not(.waiting){background:transparent}
-.student .listMode .portionBar{padding-left:56px;padding-right:14px}
-.student .listMode .trimmed+.portionBar .rangeFill{background:#934328;height:3px}
-.student .listMode .portionBar.dragging [role=slider]{border-color:#721933;width:18px;height:18px}
+#practiceSetup{flex:none;color:#721933}
+#rangeRow,#sizeRow{display:flex;align-items:center;min-height:44px}
+#rangeText{flex:1;min-width:0;font:600 15px/1.3 system-ui}
+#rangeBtn{min-height:44px;padding:0 4px;border:0;background:none;color:inherit;font:600 15px system-ui;text-decoration:underline;text-underline-offset:3px}
+#sizeRow{gap:6px}
+#sizeRow.hidden,#rangeBtn.hidden{display:none}
+#sizeRow span{font:600 15px system-ui;margin-right:4px}
+#sizeRow button{flex:1;min-height:44px;padding:0 4px;border:1px solid #d9b98a;border-radius:22px;background:none;color:inherit;font:600 15px system-ui;white-space:nowrap}
+#sizeRow button[aria-pressed=true]{background:#721933;border-color:#721933;color:white}
+.student .listMode #phase:empty{min-height:0}
+.student #practiceScreen.listMode #lines{gap:0;margin-top:6px}
+.student .listMode #lines .line.caption-line{border-radius:0;min-height:44px}
+.student .listMode #lines .line.selected:not(.playing-now):not(.waiting){box-shadow:inset 4px 0 #c59d64}
 
 .student #rate{display:grid;grid-template-columns:repeat(3,44px);align-items:center;background:#f6e9d5;color:#721933;border-radius:24px;overflow:hidden}
 .student #rate button{width:44px;height:46px;padding:0;background:none;color:inherit;border:none;font:500 24px system-ui;touch-action:manipulation}

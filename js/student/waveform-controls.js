@@ -72,8 +72,8 @@ M.refreshButtons=function refreshButtons(){
   M.$("stopBtn").disabled=!M.playing;
   M.$("selectAll").disabled=!M.current||selable===0||sel>=selable;
   M.$("clearAll").disabled=!M.current||sel===0;
-  if(!M.addTrims)M.$("clearPortions").classList.toggle("hidden",!!M.captionMode);
-  M.$("clearPortions").disabled=!M.current||portions===0||(!M.addTrims&&!!M.captionMode);
+  M.$("clearPortions").classList.toggle("hidden",!!M.captionMode);
+  M.$("clearPortions").disabled=!M.current||portions===0||!!M.captionMode;
   M.$("connectBtn").disabled=M.connecting||!M.$("folder").value.trim();
   M.$("pasteBtn").disabled=M.connecting;
   M.$("folder").disabled=M.connecting;

@@ -42,6 +42,7 @@
     mode("twice").click();
     $("scriptDevanagari").click();
     setSpeed(1);
+    M.setSize(1);
     $("settingsDone").click();
   };
   settings.onclick=()=>{M.stop();M.show("settingsScreen")};
@@ -56,12 +57,14 @@
   $("yourTurnVolume").value=ios||fixedVolume?0:repeatPercent;
   const guide=new Audio();
   guide.setAttribute("playsinline","");
-  let source="",guideUrl="",pending=0;
+  // Quiet copies by source. A two-line chunk needs both of its clips.
+  const guides=new Map();
+  let opened=0;
   function releaseGuide(){
-    pending++;source="";
+    opened++;
     guide.onended=null;guide.pause();
-    if(guideUrl)URL.revokeObjectURL(guideUrl);
-    guideUrl="";
+    for(const url of guides.values())if(url)URL.revokeObjectURL(url);
+    guides.clear();
   }
   async function quietWav(bytes){
     // The aligner emits PCM16. Scale these samples directly so that
@@ -97,22 +100,26 @@
     return wav;
   }
   async function prepare(media){
-    if(!media.src||source===media.src)return;
-    releaseGuide();
-    const token=pending;
-    source=media.src;
+    const source=media.src,token=opened;
+    if(!source||guides.has(source))return;
+    guides.set(source,"");
     try{
       const bytes=await (await fetch(source)).arrayBuffer();
-      if(token!==pending)return;
       const wav=await quietWav(bytes);
-      if(token!==pending)return;
-      guideUrl=URL.createObjectURL(new Blob([wav],{type:"audio/wav"}));
-      guide.src=guideUrl;
-    }catch{source=""} // Keep a silent turn if decoding is unavailable.
+      if(token!==opened)return;
+      const url=URL.createObjectURL(new Blob([wav],{type:"audio/wav"}));
+      guides.set(source,url);
+      if(M.curMedia!==guide)guide.src=url;
+      for(const [old,oldUrl] of guides){
+        if(guides.size<=3)break;
+        if(!oldUrl||guide.src===oldUrl)continue;
+        URL.revokeObjectURL(oldUrl);guides.delete(old);
+      }
+    }catch{if(token===opened)guides.delete(source)} // Keep a silent turn if decoding is unavailable.
   }
   if(fixedVolume){
     screen.addEventListener("click",()=>{
-      if(!guide._primed&&M.current?.type!=="youtube"&&!guideUrl){
+      if(!guide._primed&&M.current?.type!=="youtube"&&!guides.size){
         const src=M.current?.lines[M.playStartIndex()]?.mediaEl?.src;
         if(src){guide.src=src;M.primeEl(guide)}
       }
@@ -123,7 +130,10 @@
     if(!fixedVolume)return media;
     guide.onended=null;guide.pause();
     if(!turn&&M.mode()!=="along")prepare(media);
-    return turn&&guideUrl&&source===media.src?guide:media;
+    const url=turn&&guides.get(media.src);
+    if(!url)return media;
+    if(guide.src!==url)guide.src=url;
+    return guide;
   };
   M.setGuide=function(media,quiet){
     if(!fixedVolume){media.volume=quiet ? guideGain : 1;media.muted=false}
@@ -142,11 +152,15 @@
     M.paintView();
     if(!focus)M.current.lines[active]?.el?.scrollIntoView({block:"nearest"});
   }
-  M.openView=range=>{active=-1;M.addTrims?.();view(!!range)};
+  M.openView=range=>{active=-1;view(!!range);M.resetRange()};
   $("focusView").onclick=()=>view(true);
   $("listView").onclick=()=>view(false);
   M.paintProgress=fraction=>{
-    if(focus)$("verse").style.setProperty("--read",Math.min(100,Math.max(0,fraction*100))+"%");
+    const line=M.current?.lines[active];
+    if(!focus||!line)return;
+    // Half a line fills only its half of the words.
+    const read=M.playing?line.start+fraction*(line.end-line.start):0;
+    $("verse").style.setProperty("--read",Math.min(100,Math.max(0,read*100))+"%");
   };
   M.paintView=function(){
     if(!M.current?.lines||screen.classList.contains("loading-lesson"))return;
@@ -157,20 +171,32 @@
     screen.classList.toggle("running",!!M.playing);
     screen.classList.toggle("quiet",!!quiet);
     $("phase").textContent=quiet?"Your turn":M.playing&&M.mode()!=="along"?"Listen":"";
-    $("lineNo").textContent=line?"Line "+(i+1)+(line.start>0||line.end<1?" · ✂":""):"";
-    const text=line?window.MeerlyScript.text(line,i,M.captionScript)||"Line "+(i+1):"Choose lines in List to practise";
-    if($("verse").textContent!==text)$("verse").textContent=text;
-    if(active!==i||!M.playing)M.paintProgress(0);
-    if(i!==active&&line&&M.playing&&!focus)M.revealPortion(line);
+    $("lineNo").textContent=line?"Line "+(i+1)+M.partLabel(i):"";
+    // Show the whole chunk, so two lines can be read together.
+    const verse=$("verse"),parts=line?[...new Set(M.chunkOf(i).map(p=>p.idx))]:[];
+    const texts=parts.map(n=>window.MeerlyScript.text(lines[n],n,M.captionScript)||"Line "+(n+1));
+    if(!texts.length)texts.push("Choose lines in List to practise");
+    if([...verse.children].map(el=>el.textContent).join("\n")!==texts.join("\n")){
+      verse.replaceChildren(...texts.map(text=>{
+        const el=document.createElement("div");el.textContent=text;return el;
+      }));
+    }
+    [...verse.children].forEach((el,n)=>el.classList.toggle("now",parts[n]===i));
+    const moved=active!==i;
     active=i;
-    $("previous").disabled=$("next").disabled=lines.filter(l=>l.sel&&l.el&&!l.error).length<2;
+    if(moved||!M.playing)M.paintProgress(0);
+    $("previous").disabled=$("next").disabled=starts().length<2;
+    M.paintSetup();
 
   };
+  /* Previous and next move by chunk; both halves count as one line. */
+  function starts(){return [...new Set(M.chunks().map(c=>c[0].idx))]}
   for(const [id,step] of [["previous",-1],["next",1]]){
     $(id).onclick=()=>{
-      const indices=M.current.lines.map((l,i)=>l.sel&&!l.error&&l.inScope!==false?i:-1).filter(i=>i>=0);
+      const indices=starts();
       if(!indices.length)return;
-      const index=indices[(indices.indexOf(active)+step+indices.length)%indices.length];
+      const here=indices.indexOf(M.chunkOf(active)[0]?.idx);
+      const index=indices[(here+step+indices.length)%indices.length];
       if(M.playing)M.startFromLine(index,false);
       else{active=index;M.resumeIdx=index;M.refreshButtons()}
     };

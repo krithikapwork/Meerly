@@ -37,7 +37,7 @@ M.setSel=function setSel(line,val){
   if(line.inScope===false)val=false; /* scoped out: never joins */
   line.sel=val;
   if(line.el){line.el.classList.toggle("selected",val);
-    line.el.setAttribute(M.addTrims?"aria-checked":"aria-pressed",String(val))}
+    line.el.setAttribute("aria-pressed",String(val))}
   M.updateCount();
   /* Deselecting the line that is playing (or in its repeat pause)
      skips it straight away. Any other deselection simply removes
@@ -103,6 +103,7 @@ M.startPlayback=function startPlayback(idx,fromTimer){
   if(!M.current||idx<0)return;
   window.MeerlyPlayError.clear(M);
   M.resumeIdx=null;
+  if(M.beginStep)idx=M.beginStep(idx);
   M.playing=true;M.cur=-1;
   M.$("playBtn").classList.add("is-playing");
   M.$("playBtn").setAttribute("aria-pressed","true");
@@ -117,7 +118,7 @@ M.startFromLine=function startFromLine(idx,fromTimer){
   if(!M.current)return;
   var line=M.current.lines[idx];
   if(!line||line.error||line.inScope===false)return;
-  if(!line.sel)M.setSel(line,true);
+  if(!line.sel){if(M.includeLine)M.includeLine(idx);else M.setSel(line,true)}
   M.startPlayback(idx,fromTimer);
 }
 M.mode=function mode(){var m=document.querySelector('#modeList .mode[aria-checked="true"]');
@@ -150,6 +151,7 @@ M.playLine=function playLine(idx,fromTimer,turn){
       else M.failStop(idx,{reason:"file couldn't load"},waitLine.mediaEl)});
     return;
   }
+  if(M.applyPart)M.applyPart(waitLine);
   var mySeg=++M.seg;
   M.cur=idx;
   var line=M.current.lines[idx],m=M.mediaFor(line);
@@ -167,7 +169,7 @@ M.playLine=function playLine(idx,fromTimer,turn){
   try{m.preservesPitch=true}catch(e){}
   m.playbackRate=(+M.$("speed").value>0?+M.$("speed").value:1);
   if(line.end-line.start<0.02999){line.start=0;line.end=1}
-  var startFrac=line.start,previousEnd=line.end;
+  var startFrac=line.start;
   var FS=window.MeerlyFullSong,seg=FS&&FS.isSegment(line);
   function segStartT(){return seg?FS.segStart(line):startFrac*dur}
   function segEndT(d){return seg?FS.segEnd(line):
@@ -238,10 +240,9 @@ M.playLine=function playLine(idx,fromTimer,turn){
        advancing from a rAF poll is what stranded line 2. */
     if(seg||line.end<0.999)m.pause();
     // Replay through the same segment boundaries, including full recordings.
-    if(M.setGuide){
-      const repeats={along:0,repeat:1,twice:2}[M.mode()];
-      if((turn||0)<repeats)M.playLine(idx,false,(turn||0)+1);
-      else M.advance();
+    if(M.nextStep){
+      const step=M.nextStep(turn||0);
+      if(step)M.playLine(step.idx,false,step.turn);else M.stop();
       return;
     }
     M.finish(line,Math.max(0,endT-startT),+M.$("speed").value,mySeg);
@@ -311,12 +312,6 @@ M.playLine=function playLine(idx,fromTimer,turn){
     var endT=seg?FS.segEnd(line):
       (dur?(line.end<0.999?line.end*dur:dur):Infinity);
     var ct=m.currentTime;
-    // When a handle moves past the playhead, stay on this line.
-    const shortened=line.end<previousEnd;
-    previousEnd=line.end;
-    if(M.addTrims&&dur&&!seekPending&&(ct<startT-.025||(shortened&&ct>=endT))){
-      armed=false;seekToStart();
-    }
     if(M.paintProgress&&endT>startT)M.paintProgress((ct-startT)/(endT-startT));
     if(Math.abs(ct-lastCt)>0.01){lastCt=ct;lastProgress=Date.now()}
     else if(Date.now()-lastProgress>3000&&!endHandled){

@@ -193,3 +193,23 @@ controls — and none of that code is even shipped on this page.
   view inside the teacher link shows the same card (test mode
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
+
+## Choosing lines and repeat size (R2 student app, v60)
+
+Replaces line checkboxes, Select all / Clear all and portion sliders in
+the R2 student app. The teacher link is unchanged.
+
+- Practice always covers one unbroken run of lines, initially the whole
+  assignment (or the whole lesson from the library).
+- In List, the first tap picks the first line and the second tap picks
+  the last. Another tap starts a new choice. **All lines** restores the
+  full run. In Focus, **Change** opens List.
+- **Repeat** offers **½ line**, **1 line** (default) or **2 lines**. The
+  size is remembered on the device. The voice recites one whole chunk,
+  then the learner repeats that chunk once or twice, per the play mode.
+  An odd last line is practised alone. Recite along has no repeats, so
+  the choice is hidden.
+- A half line is cut at the quietest 0.1 s between 35% and 65% of a
+  PCM16 WAV clip. YouTube, compressed audio and segments of a full
+  recording use the midpoint.
+- Both choices can change during playback. Code: `repeat-size.js`.

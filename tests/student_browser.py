@@ -136,61 +136,37 @@ with sync_playwright() as pw:
         tap('#scriptEnglish')
         tap('#settingsDone')
         tap('#listView')
-        tap('#clearAll')
-        assert t.is_disabled('#playBtn')
-        tap('#selectAll')
-        def drag_range(sel,at,delta):
-            rail=t.locator(sel+' .rail').first
-            rail.scroll_into_view_if_needed()
-            box=rail.bounding_box()
-            x,y=box['x']+at*box['width'],box['y']+2
-            t.mouse.move(x,y)
-            t.mouse.down()
-            t.mouse.move(x+delta*box['width'],y,steps=5)
-            t.mouse.up()
-        assert t.is_disabled('#clearPortions')
-        assert t.is_visible('#lines .rail')
-        drag_range('#lines',0,.15)
-        drag_range('#lines',1,-.25)
-        assert t.locator('.trimmed').count()==1
-        tap('#listView')
-        assert t.locator('#lines .portionBar:visible').count()==9
-        drag_range('#lines',.5,.1)
-        assert t.evaluate('()=>{const l=MeerlyStudent.current.lines[3];return Math.abs(l.start-.25)<.02 && Math.abs(l.end-l.start-.6)<.02}')
-        assert t.get_by_role('checkbox',checked=True).count()==9
-        assert t.evaluate('''() => [...document.querySelectorAll("#lines .line")].every(row=>{
-          const caption=row.querySelector('.caption-text'),box=caption.getBoundingClientRect();
-          const bar=row.nextElementSibling;
-          return box.height>1.8*parseFloat(getComputedStyle(caption).lineHeight)
-            &&bar.matches('.portionBar')&&bar.getBoundingClientRect().top>=box.bottom-1
-            &&row.getBoundingClientRect().top+12<box.top+parseFloat(getComputedStyle(caption).lineHeight)
-        })''')
-        snap('portion')
-        t.locator('.line').nth(1).tap()
-        assert t.get_by_role('checkbox',checked=False).count()==1
-        tap('#clearPortions')
-        assert t.locator('.trimmed').count()==0 and t.locator('.line.selected').count()==8
-        assert t.is_disabled('#clearPortions')
-        tap('#selectAll')
+        selected=lambda: t.evaluate("MeerlyStudent.current.lines.flatMap((l,i)=>l.sel?[i+1]:[])")
+        chunks=lambda: t.evaluate("MeerlyStudent.chunks().map(c=>c.map(p=>[p.idx+1,p.half]))")
+        line=lambda n: t.locator('.line').nth(n-4).tap()
+        # The assignment is lines 4-12. Every choice stays one unbroken run.
+        assert selected()==list(range(4,13))
+        line(5); assert selected()==[5]
+        line(7); assert selected()==[5,6,7]
+        assert t.inner_text('#rangeText')=='Lines 5–7'
+        tap('[data-size="2"]')
+        assert chunks()==[[[5,0],[6,0]],[[7,0]]]
+        tap('[data-size="0.5"]')
+        assert chunks()[:3]==[[[5,1]],[[5,2]],[[6,1]]]
+        line(9); line(6); assert selected()==[6,7,8,9]
+        snap('range')
+        tap('#rangeBtn')
+        assert selected()==list(range(4,13)) and not t.is_visible('#rangeBtn')
+        if w!=390: tap('[data-size="1"]')
         if w==390:
-            drag_range('#lines',0,.25)
             for _ in range(4): tap('#faster')
             assert t.is_disabled('#faster') and t.inner_text('#rateLabel')=='2×'
         tap('#focusView')
         tap('#playBtn')
         t.wait_for_function('document.querySelector("audio").currentTime>0.05')
         if w==390:
-            assert t.evaluate('MeerlyStudent.curMedia.playbackRate===2 && MeerlyStudent.curMedia.currentTime>=0.59')
+            assert t.evaluate('MeerlyStudent.curMedia.playbackRate===2')
             t.wait_for_function("phase.innerText==='Your turn'")
-            assert t.evaluate('MeerlyStudent.curMedia.currentTime>=0.59')
+            assert 'first half' in t.inner_text('#lineNo')
             assert t.evaluate('MeerlyStudent.curMedia.volume > .006 && MeerlyStudent.curMedia.volume < .008')
         tap('#listView')
         assert t.is_visible('#lines') and t.is_visible('#stopBtn')
-        assert t.is_visible('#lines .rail')
-        drag_range('#lines',1,-.1)
-        assert t.is_visible('#stopBtn')
         tap('#focusView')
-        assert not t.is_visible('#lines .rail')
         for _ in range(6 if w==390 else 2): tap('#slower')
         assert t.is_disabled('#slower') and t.inner_text('#rateLabel')=='0.5×'
         tap('#faster')
@@ -213,9 +189,6 @@ with sync_playwright() as pw:
         for lesson in ['Full', 'Broken', 'Video']:
             tap('button.lesson:has-text("' + lesson + '")')
             t.wait_for_selector('.lesson-retry' if lesson == 'Broken' else '.line')
-            if w==390 and lesson in ('Full','Video'):
-                drag_range('#lines',1,-.3)
-                assert t.locator('.trimmed').count()==1
             if lesson == 'Full':
                 tap('#playBtn')
                 t.wait_for_function('document.querySelector("audio").currentTime>0.05')
