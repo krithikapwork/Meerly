@@ -109,7 +109,7 @@ M.startPlayback=function startPlayback(idx,fromTimer){
   M.$("playBtn").setAttribute("aria-pressed","true");
   M.$("playLabel").textContent="Playing";
   M.refreshButtons();
-  M.playLine(idx,fromTimer);
+  M.playLine(idx,fromTimer,M.turnNow?M.turnNow():0);
 }
 /* Long-press entry point: this line first (selected if it wasn't),
    then the selected lines in order, wrapping — advance() already
@@ -210,7 +210,17 @@ M.playLine=function playLine(idx,fromTimer,turn){
     try{m.currentTime=startT;watchSeeked()}
     catch(e){seekPending=false}
   }
-  if(m.ended||(dur&&Math.abs(m.currentTime-startT)>0.08))seekToStart();
+  /* Resume, and the long line on the waveform: a share of the part played. */
+  function spot(share){return startT+share*(segEndT(dur)-startT)}
+  M.seekTo=function(share){
+    if(mySeg!==M.seg||!M.playing||!dur)return;
+    seekPending=true;lastProgress=Date.now();
+    try{m.currentTime=spot(Math.min(share,.98));watchSeeked()}catch(e){seekPending=false}
+  };
+  var from=M.resumeAt;M.resumeAt=null;
+  if(from!=null&&dur){
+    if(m.ended||Math.abs(m.currentTime-spot(from))>0.08)M.seekTo(from);
+  }else if(m.ended||(dur&&Math.abs(m.currentTime-startT)>0.08))seekToStart();
   if(!metaReady){
     m.addEventListener("loadedmetadata",function h(){
       m.removeEventListener("loadedmetadata",h);

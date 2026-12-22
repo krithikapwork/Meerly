@@ -168,7 +168,7 @@ with sync_playwright() as pw:
         route(held.pop())
         t.wait_for_function('MeerlyStudent.curMedia?.currentTime>0')
         tap('#stopBtn')
-        assert t.is_enabled('#playBtn') and t.inner_text('#playLabel')=='Play'
+        assert t.is_enabled('#playBtn') and t.inner_text('#playLabel')=='Resume'
         assert not t.is_visible('#settingsBtn')
         tap('#scriptEnglish')
         line=lambda n: t.locator('#lines .line').nth(n-4)
@@ -308,7 +308,12 @@ with sync_playwright() as pw:
             tap("#downloads form button")
             open_audio()
             assert t.get_attribute("[data-voice=soft]","aria-checked")=="true"
-            tap("[data-voice=medium]")
+            tap("#downloads form button")
+            tap(".current-practice")
+            tap("[data-mode=along]"); assert not t.is_visible("#voiceBtn")
+            tap("[data-mode=twice]"); tap("#voiceBtn"); tap("[data-voice=medium]")
+            assert not t.is_visible("#voicePanel")
+            tap("[data-mode=along]"); tap("#practiceBack"); tap("#gearBtn")
             refresh("#clearDownloads")
             assert t.get_attribute("[data-voice=medium]","aria-checked")=="true"
             assert t.evaluate("localStorage['meerly.student.meerlyMode']")=="along"

@@ -42,7 +42,7 @@ try {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=90">
+<link rel="stylesheet" href="styles.css?v=91">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -162,7 +162,14 @@ try {
       <button class="yt-expand-btn" id="ytExpandBtn" type="button" aria-expanded="false" aria-label="Expand video" title="Expand">⛶</button>
       <p class="yt-error hidden" id="ytError" role="status"></p>
     </div>
-    <div id="phase" role="status"></div>
+    <div id="phaseRow">
+      <div id="phase" role="status"></div>
+      <button type="button" id="voiceBtn" aria-label="Voice in background" aria-expanded="false" aria-controls="voicePanel"></button>
+      <div id="voicePanel" class="hidden">
+        <p id="turnVoiceTitle">Play the teacher voice in background?</p>
+        <div id="turnVoice" role="radiogroup" aria-labelledby="turnVoiceTitle"></div>
+      </div>
+    </div>
     <div class="lines" id="lines"></div>
     <p class="yt-error hidden" id="playError" role="status"></p>
     <div class="bottom-bar">
@@ -177,8 +184,8 @@ try {
         <span id="playLabel">Play</span>
       </button>
       <button class="big-btn" id="stopBtn" type="button">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>
-        <span>Stop</span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.5" height="14" rx="1.5"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.5"/></svg>
+        <span>Pause</span>
       </button>
       <button class="big-btn" id="settingsBtn" type="button">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
@@ -253,38 +260,34 @@ try {
 </div><p class="build-stamp" data-build-stamp></p></div></main>
 <dialog id="downloads" aria-labelledby="storageTitle">
   <form method="dialog"><h2 id="storageTitle">Settings</h2><button aria-label="Close settings">✕</button></form>
-  <h3>Playback settings</h3>
-  <p id="turnVoiceTitle">When it's my turn, play the voice:</p>
-  <div id="turnVoice" role="radiogroup" aria-labelledby="turnVoiceTitle"></div>
   <h3>Class &amp; downloads</h3>
   <p id="storageStatus" role="status"></p>
-  <p>Refresh to check for new assignments. Clearing downloads or resetting takes you back to Lessons.</p>
   <p id="classNow" class="hidden"></p>
   <button type="button" id="changeClass">My Classes</button>
-  <button type="button" id="refreshLessons">Refresh lessons</button>
-  <button type="button" id="clearDownloads">Clear downloads</button>
-  <button type="button" id="resetStudent">Reset app</button>
+  <button type="button" id="refreshLessons">Refresh lessons<small>Checks for new lessons.</small></button>
+  <button type="button" id="clearDownloads">Clear downloads<small>Deletes saved audio. Your settings stay.</small></button>
+  <button type="button" id="resetStudent">Reset app<small>Deletes saved audio and your settings.</small></button>
   <h3>About Meerly</h3>
   <p>Meerly helps you learn by merely listening and repeating, one line at a time.</p>
   <p><b>Questions or ideas?</b> Send a message in your class WhatsApp group.</p>
   <p id="aboutVersion"></p>
 </dialog>
-<script src="config.js?v=90"></script>
-<script src="assets/mirabai.js?v=90"></script>
-<script src="assets/bundled-lesson.js?v=90"></script>
-<script src="js/shared/helpers.js?v=90"></script>
-<script src="js/shared/youtube.js?v=90"></script>
-<script src="js/shared/full-song.js?v=90"></script>
-<script src="js/student/state.js?v=90"></script>
-<script src="js/student/downloads.js?v=90"></script>
-<script src="js/student/lessons-drive.js?v=90"></script>
-<script src="js/student/waveform-controls.js?v=90"></script>
-<script src="js/student/lesson-lines.js?v=90"></script>
-<script src="js/student/playback.js?v=90"></script>
-<script src="js/student/controls-settings.js?v=90"></script>
-<script src="js/student/views.js?v=90"></script>
-<script src="js/student/practice-lines.js?v=90"></script>
-<script src="js/student/connect-settings.js?v=90"></script>
-<script src="js/student/youtube-playback.js?v=90"></script>
+<script src="config.js?v=91"></script>
+<script src="assets/mirabai.js?v=91"></script>
+<script src="assets/bundled-lesson.js?v=91"></script>
+<script src="js/shared/helpers.js?v=91"></script>
+<script src="js/shared/youtube.js?v=91"></script>
+<script src="js/shared/full-song.js?v=91"></script>
+<script src="js/student/state.js?v=91"></script>
+<script src="js/student/downloads.js?v=91"></script>
+<script src="js/student/lessons-drive.js?v=91"></script>
+<script src="js/student/waveform-controls.js?v=91"></script>
+<script src="js/student/lesson-lines.js?v=91"></script>
+<script src="js/student/playback.js?v=91"></script>
+<script src="js/student/controls-settings.js?v=91"></script>
+<script src="js/student/views.js?v=91"></script>
+<script src="js/student/practice-lines.js?v=91"></script>
+<script src="js/student/connect-settings.js?v=91"></script>
+<script src="js/student/youtube-playback.js?v=91"></script>
 </body>
 </html>

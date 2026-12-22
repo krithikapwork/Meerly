@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v90)
+## One practice screen (R2 student app, v1.0)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -211,9 +211,17 @@ mode settings in the R2 student app. The teacher link is unchanged.
   nothing checked Play is disabled until a line is tapped or checked.
 - **The playing line** is larger and stays in the middle of the list, and the
   others fade back.
-- **Stop** remembers the line: Play carries on from there. After playing to
-  the end, or reopening the lesson, it starts from the first checked line.
+- **Pause**, at the bottom or on the playing line, keeps the exact spot, and
+  **Resume** carries on from it, in the same turn. Tapping a line's words starts
+  that line again. After playing to the end, or reopening the lesson, Play
+  starts from the first checked line.
+- **The long line** on the waveform drags to any spot in the line; a tap on
+  the waveform plays from there. The handles at its ends cut the line
+  short.
 - Checking never interrupts sound; clearing the last checked line stops it.
+- **Version numbers:** people see v1.0, then v1.1, v1.2 and so on, set in
+  `config.js`. The build number (91 for v1.0) is internal: it goes up with every
+  release in `sw.js` and the `?v=` links, so phones fetch the new files.
 - **New releases** load by themselves: Meerly checks when it opens, comes back
   into view or returns to home, and reloads only on a quiet home page.
 - **About Meerly** ends Settings with the version and class, and points
@@ -265,8 +273,8 @@ mode settings in the R2 student app. The teacher link is unchanged.
   still open, with the audio that finished downloading. Home says "No
   internet" with **Retry**, and reloads itself when the connection returns.
   Lists and captions are always read fresh when online.
-- **Playback settings** behind the home gear has "When it's my turn, play
-  the voice": Off, Soft
-  (default), Medium or Loud. Saved on the device. YouTube lessons on iPhone
-  are always silent in these turns, because iOS does not allow the change.
+- **The speaker icon** beside "Your turn" opens "Play the teacher
+  voice in background?": Off, Soft (default), Medium or Loud. One choice serves every lesson
+  and is saved on the device. It is hidden in Recite along, which has no turns,
+  and for YouTube on iPhone, where these turns are always silent.
 - Code: `practice-lines.js`, `views.js`, `downloads.js`, `lessons-drive.js`.

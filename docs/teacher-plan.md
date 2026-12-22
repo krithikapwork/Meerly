@@ -25,7 +25,7 @@ notes; where they differ, the teach page notes win.
 - **Live site:** GitHub Pages serves branch `student-r2-pilot`. Every push to it
   goes live at https://krithikapwork.github.io/Meerly/ . Start teacher work from
   that branch, not `main`, on a branch of its own.
-- **Student app:** v90, `js/student/`, described in
+- **Student app:** v1.0 (build 91), `js/student/`, described in
   [student view](features/student-view.md). Don't change how it behaves as part
   of the teacher work.
 - **Teacher page today:** `teacher-596998.html`, `js/teacher/`,

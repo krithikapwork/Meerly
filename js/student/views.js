@@ -11,8 +11,8 @@
     $(id).textContent=short;
     $(id).setAttribute("aria-label",name);
   }
-  /* Loudness of the guide voice in the learner's own turns, chosen in the
-     home settings. Soft is about -27 dB: just audible on a phone speaker. */
+  /* Loudness of the guide voice in the learner's own turns, chosen from the
+     speaker icon beside "Your turn" and used for every lesson. Soft is about -27 dB: just audible on a phone speaker. */
   const levels={off:0,soft:.043,medium:.13,loud:.35};
   let guideGain=levels.soft;
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||
@@ -122,14 +122,37 @@
     $("yourTurnVolume").value=fixedVolume?0:Math.round(guideGain*100);
     for(const b of $("turnVoice").children)
       b.setAttribute("aria-checked",String(b.dataset.voice===name));
+    const waves={off:'<path d="m16.5 9.5 5 5m0-5-5 5"/>',soft:'<path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/>'};
+    waves.medium=waves.soft+'<path d="M18 7a7 7 0 0 1 0 10"/>';
+    waves.loud=waves.medium+'<path d="M20.5 4.5a10.5 10.5 0 0 1 0 15"/>';
+    $("voiceBtn").innerHTML='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M3 9.5h3.5L12 5v14l-5.5-4.5H3Z"/>'+waves[name]+"</svg>";
   }
+  /* A choice made while practising is heard at once. */
+  async function changeVoice(name){
+    const line=M.current?.type!=="youtube"&&M.current?.lines[M.playing?M.cur:M.playStartIndex()];
+    const mine=!!line&&M.playing&&line.el?.classList.contains("waiting");
+    if(fixedVolume&&mine)M.stopHere(); // its quiet copy is about to be replaced
+    setVoice(name);
+    if(!line?.mediaEl)return;
+    if(!fixedVolume){if(mine)M.setGuide(M.curMedia,true);return}
+    if(guideGain)await prepare(line.mediaEl);
+    if(mine)M.resume();
+  }
+  function showVoices(on){
+    $("voicePanel").classList.toggle("hidden",!on);
+    $("voiceBtn").setAttribute("aria-expanded",String(on));
+  }
+  $("voiceBtn").onclick=()=>showVoices($("voicePanel").classList.contains("hidden"));
+  document.addEventListener("pointerdown",e=>{if(!e.target.closest("#voicePanel,#voiceBtn"))showVoices(false)});
+  $("practiceBack").addEventListener("click",()=>showVoices(false));
   for(const name of Object.keys(levels)){
     const button=document.createElement("button");
     button.type="button";button.dataset.voice=name;
     button.setAttribute("role","radio");
     button.textContent=name[0].toUpperCase()+name.slice(1);
     button.onclick=()=>{
-      setVoice(name);
+      showVoices(false);
+      changeVoice(name);
       try{M.preferences.meerlyTurnVoice=name}catch{}
     };
     $("turnVoice").append(button);
@@ -157,6 +180,9 @@
     const quiet=M.playing&&M.current.lines.some(l=>l.el?.classList.contains("waiting"));
     screen.classList.toggle("running",!!M.playing);
     screen.classList.toggle("quiet",!!quiet);
+    // No turns when reciting along, and an iPhone cannot quieten a video.
+    $("voiceBtn").classList.toggle("hidden",M.mode()==="along"||(fixedVolume&&M.current.type==="youtube"));
+    if($("voiceBtn").classList.contains("hidden"))showVoices(false);
     const text=M.phaseText();
     if($("phase").textContent!==text)$("phase").textContent=text;
     M.paintSetup();
