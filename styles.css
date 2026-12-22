@@ -653,12 +653,15 @@ body{overflow-x:hidden}
 #checkAll{flex:none;display:flex;align-items:center;gap:10px;width:auto;height:44px;padding:0 12px 0 10px;color:#815848;font:500 12px/1 system-ui}
 #checkAll:before{width:20px;height:20px;margin:0 2px;border-radius:6px;font-size:14px;line-height:16px}
 #checkAll[aria-checked=mixed]:before{content:"–";background:#721933;border-color:#721933}
+.student #practiceScreen .title-nav-row{justify-content:space-between}
+#lessonNav{flex:none;display:flex;align-items:center;gap:4px}
+#lessonNav .back-btn{flex:none;color:#721933}
+@media(max-height:680px){#lessonNav .back-btn{height:36px}}
 #lineTools{flex:none;display:flex;align-items:center}
 #checkAll{margin-right:auto}
-#lineTools :is(#clearPortions,#nextCard){min-height:44px;padding:0 8px;border:0;background:none;color:#815848;white-space:nowrap;font:500 12px/1 system-ui;text-decoration:underline;text-underline-offset:3px}
-#lineTools #nextCard{color:#721933;font-weight:600;text-decoration:none}
+#lineTools #clearPortions{min-height:44px;padding:0 8px;border:0;background:none;color:#815848;white-space:nowrap;font:500 12px/1 system-ui;text-decoration:underline;text-underline-offset:3px}
 #lineTools .hidden,.student .loading-lesson #lineTools{display:none}
-@media(max-height:680px){.student #checkAll{height:32px}.student #lineTools :is(#clearPortions,#nextCard){min-height:32px}.student #phase{min-height:0;margin:2px 0}}
+@media(max-height:680px){.student #checkAll{height:32px}.student #lineTools #clearPortions{min-height:32px}.student #phase{min-height:0;margin:2px 0}}
 .playing-now .check:before{border-color:#fffaf0!important}
 .student #practiceScreen.running #lines .playing-now{background:#721933;color:white}
 .student #practiceScreen.running #lines .waiting{background:#d4f2e7;color:#084b36}

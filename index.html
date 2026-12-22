@@ -29,7 +29,7 @@ try {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=69">
+<link rel="stylesheet" href="styles.css?v=70">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -120,8 +120,12 @@ try {
   <!-- 3 · Practice (+ E3 line couldn't load) -->
   <section class="screen hidden" id="practiceScreen">
     <div class="title-nav-row">
-      <button class="back-btn" id="practiceBack" type="button" aria-label="Back — Lessons" title="Back — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+      <button class="back-btn" id="practiceBack" type="button" aria-label="Home" title="Home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4.5l8 7M6 10v9.5h4.5v-5h3v5H18V10"/></svg></button>
+    </div>
+    <div id="lessonNav">
+      <button class="back-btn" id="prevCard" type="button" aria-label="Previous sloka"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
       <h2 class="app-title" id="lessonTitle"></h2>
+      <button class="back-btn" id="nextCard" type="button" aria-label="Next sloka"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button>
     </div>
     <div id="scriptToggle" class="script-toggle hidden" role="group" aria-label="Caption language">
       <button id="scriptDevanagari" type="button" aria-pressed="false">देवनागरी</button>
@@ -245,22 +249,22 @@ try {
   <button type="button" id="resetStudent">Reset app</button>
   <form method="dialog"><button>Close</button></form>
 </dialog>
-<script src="config.js?v=69"></script>
-<script src="assets/mirabai.js?v=69"></script>
-<script src="assets/bundled-lesson.js?v=69"></script>
-<script src="js/shared/helpers.js?v=69"></script>
-<script src="js/shared/youtube.js?v=69"></script>
-<script src="js/shared/full-song.js?v=69"></script>
-<script src="js/student/state.js?v=69"></script>
-<script src="js/student/downloads.js?v=69"></script>
-<script src="js/student/lessons-drive.js?v=69"></script>
-<script src="js/student/waveform-controls.js?v=69"></script>
-<script src="js/student/lesson-lines.js?v=69"></script>
-<script src="js/student/playback.js?v=69"></script>
-<script src="js/student/controls-settings.js?v=69"></script>
-<script src="js/student/views.js?v=69"></script>
-<script src="js/student/practice-lines.js?v=69"></script>
-<script src="js/student/connect-settings.js?v=69"></script>
-<script src="js/student/youtube-playback.js?v=69"></script>
+<script src="config.js?v=70"></script>
+<script src="assets/mirabai.js?v=70"></script>
+<script src="assets/bundled-lesson.js?v=70"></script>
+<script src="js/shared/helpers.js?v=70"></script>
+<script src="js/shared/youtube.js?v=70"></script>
+<script src="js/shared/full-song.js?v=70"></script>
+<script src="js/student/state.js?v=70"></script>
+<script src="js/student/downloads.js?v=70"></script>
+<script src="js/student/lessons-drive.js?v=70"></script>
+<script src="js/student/waveform-controls.js?v=70"></script>
+<script src="js/student/lesson-lines.js?v=70"></script>
+<script src="js/student/playback.js?v=70"></script>
+<script src="js/student/controls-settings.js?v=70"></script>
+<script src="js/student/views.js?v=70"></script>
+<script src="js/student/practice-lines.js?v=70"></script>
+<script src="js/student/connect-settings.js?v=70"></script>
+<script src="js/student/youtube-playback.js?v=70"></script>
 </body>
 </html>

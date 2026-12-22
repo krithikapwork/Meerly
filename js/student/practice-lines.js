@@ -85,16 +85,7 @@
   all.setAttribute("role","checkbox");
   /* Beside it, only while some line is cut short. */
   const whole=$("clearPortions"),tools=document.createElement("div");
-  const next=document.createElement("button");
-  next.type="button";next.id="nextCard";next.className="hidden";next.textContent="Next lesson ›";
-  next.onclick=()=>{
-    const card=nextCard();
-    // Keep the sound going if it was already on.
-    arriving=card&&M.playing?card.lesson:null;
-    if(arriving)readySpare(-1);
-    if(card)openCard(card);
-  };
-  tools.id="lineTools";tools.append(all,whole,next);
+  tools.id="lineTools";tools.append(all,whole);
   $("lines").before(tools);
   whole.onclick=()=>{
     for(const line of M.current.lines){line.start=0;line.end=1;if(line.wave)paintTrim(line)}
@@ -227,13 +218,32 @@
   }
 
   /* Practice cards follow one another, and the first follows the last. */
-  function nextCard(){
+  function nextCard(){return M.openRange?beside(1):null}
+  /* The sloka before or after this one, in the list it was opened from. */
+  function beside(step){
     const range=M.openRange;
-    if(!range)return null; // opened from All lessons
-    const cards=window.MeerlyAssignment.resolveAll(M.assignments,M.lessons);
-    const at=cards.findIndex(c=>c.lesson===M.current&&c.start===range.start&&c.end===range.end);
-    return at<0||cards.length<2?null:cards[(at+1)%cards.length];
+    const list=range?window.MeerlyAssignment.resolveAll(M.assignments,M.lessons):
+      M.lessons.map((lesson,index)=>({lesson,index}));
+    const at=list.findIndex(c=>c.lesson===M.current&&(!range||c.start===range.start&&c.end===range.end));
+    return at<0||list.length<2?null:list[(at+step+list.length)%list.length];
   }
+  function go(step){
+    const card=beside(step);
+    if(!card)return;
+    // Between practice cards, keep the sound going if it was already on.
+    arriving=M.playing&&card.start?card.lesson:null;
+    if(arriving)readySpare(-1);
+    openCard(card);
+  }
+  $("prevCard").onclick=()=>go(-1);
+  $("nextCard").onclick=()=>go(1);
+  M.paintArrows=function(){
+    for(const [id,step,word] of [["prevCard",-1,"Previous"],["nextCard",1,"Next"]]){
+      const card=beside(step);
+      $(id).style.visibility=card?"":"hidden";
+      if(card)$(id).setAttribute("aria-label",word+": "+card.lesson.name+(card.start?", "+window.MeerlyAssignment.label(card.start,card.end):""));
+    }
+  };
   function openCard(card){
     M.stop();
     // iOS lets these start without a tap, so the next card reuses them.
@@ -247,7 +257,7 @@
     }
     $("lines").scrollTop=0;
     M.picked=card.index;
-    M.openLesson(card.index,{start:card.start,end:card.end});
+    M.openLesson(card.index,card.start?{start:card.start,end:card.end}:undefined);
   }
   const spare=[];
   M.takeAudio=()=>spare.pop()||document.createElement("audio");
@@ -301,9 +311,7 @@
       if(line.waveBars)M.showWave(line);
     });
     chooseAll();
-    const card=nextCard();
-    next.classList.toggle("hidden",!card);
-    if(card)next.setAttribute("aria-label","Next lesson, "+card.lesson.name);
+    M.paintArrows();
     if(arriving===M.current&&M.current.type!=="youtube")setTimeout(()=>{
       const here=arriving&&arriving===M.current&&!$("practiceScreen").classList.contains("hidden");
       arriving=null;

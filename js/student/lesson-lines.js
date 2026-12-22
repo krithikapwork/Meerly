@@ -15,6 +15,7 @@ M.openLesson=function openLesson(i,range){
     M.openRange=range||null;M.current=target;
     M.stop();var gen=(M._openGen=(M._openGen||0)+1);
     M.$("lessonTitle").textContent=target.name;
+    if(M.paintArrows)M.paintArrows();
     M.$("practiceScreen").classList.add("loading-lesson");
     M.$("scriptToggle").classList.add("hidden");
     window.MeerlyPlayError.clear(M);
