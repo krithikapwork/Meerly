@@ -1,5 +1,5 @@
-/* The practice list. Lines play in order from wherever the learner taps.
-   Check boxes keep playback on one line or a few lines in a row. The active line shows a short
+/* The practice list. Play goes through every line. Tapping a line, or
+   checking a few in a row, loops just those. The active line shows a short
    waveform whose ends can be dragged to practise only part of it. The player asks
    nextStep() what follows each clip. */
 (function(M){
@@ -49,7 +49,8 @@
     M.startFromLine(i,false);
   }
   M.tapLine=function(i){
-    if(!inLoop(i))loop=null;
+    // The pressed line becomes the choice, unless it is already in it.
+    if(!inLoop(i))loop={from:i,to:i};
     play(i);
   };
   /* Check boxes choose a block of lines in a row; nothing checked means
@@ -63,6 +64,20 @@
     else if(i===loop.from)loop={from:i+1,to:loop.to};
     else loop={from:loop.from,to:i-1};
     if(loop.to<loop.from)loop=null;
+    chosen();
+  }
+  const usable=()=>M.current.lines.flatMap((l,i)=>l.sel&&!l.error?[i]:[]);
+  /* The box above the lines: checks every line, or clears any choice. */
+  const all=document.createElement("button");
+  all.type="button";all.id="checkAll";all.className="check";
+  all.setAttribute("role","checkbox");
+  $("lines").before(all);
+  all.onclick=()=>{
+    const lines=usable();
+    loop=loop||!lines.length?null:{from:lines[0],to:lines.at(-1)};
+    chosen();
+  };
+  function chosen(){
     if(!M.playing)setActive(M.playStartIndex());
     M.refreshButtons();
   }
@@ -207,12 +222,16 @@
       "Your turn"+(repeats()>1?" · "+turnNow+" of 2":"");
     if(wanted!==null&&M.current.lines[wanted]?.ready===false)
       return "Line "+(wanted+1)+" is still loading";
-    return loop?"Press Loop to repeat this block":"Tap a line to play. Check lines to loop.";
+    return loop?"Press Loop to repeat this block":"Tap a line to loop it, or play them all";
   };
   M.paintSetup=function(){
     if(!M.playing&&loop&&$("playLabel").textContent!=="Loading…")
       $("playLabel").textContent=loop.from===loop.to?"Loop line "+(loop.from+1):
         "Loop lines "+(loop.from+1)+"–"+(loop.to+1);
+    const lines=usable();
+    const every=!!loop&&loop.from<=lines[0]&&loop.to>=lines.at(-1);
+    all.setAttribute("aria-checked",every?"true":loop?"mixed":"false");
+    all.textContent=loop?"Clear selection":"Select all";
     M.current.lines.forEach((l,i)=>{
       l.check?.setAttribute("aria-checked",String(inLoop(i)));
       l.el?.classList.toggle("in-loop",inLoop(i));

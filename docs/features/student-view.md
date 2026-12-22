@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v64)
+## One practice screen (R2 student app, v65)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -211,8 +211,10 @@ mode settings in the R2 student app. The teacher link is unchanged.
   it, filling gaps. Unchecking the first line drops only that line;
   unchecking another drops it and those after it. Checking never starts or
   interrupts sound: a playing line finishes its turns, then the block plays.
-  Tapping the words of a line in the block starts there; tapping outside
-  the block clears it.
+  Tapping the words of a line in the block starts there; tapping a line
+  outside it checks and loops that line instead.
+- **Box above line 1**: "Select all" checks every line shown. Once anything
+  is checked it reads "Clear selection" and unchecks everything.
 - **Short waveform** under the active line (playing or last tapped, the
   first line on opening) and under any line cut short: drag either end to practise part of
   that line. Every turn uses the same part, also when changed while

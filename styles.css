@@ -647,6 +647,10 @@ body{overflow-x:hidden}
 .check{grid-column:1;grid-row:1;align-self:center;width:44px;height:48px;padding:0;border:0;background:none;display:grid;place-items:center}
 .check:before{content:"";box-sizing:border-box;width:24px;height:24px;border:2px solid #907a63;border-radius:7px;background:#fffaf0;color:white;text-align:center;font:700 17px/20px system-ui}
 .check[aria-checked=true]:before{content:"✓";background:#721933;border-color:#721933}
+#checkAll{flex:none;display:flex;align-items:center;gap:10px;width:auto;height:44px;padding:0 12px 0 10px;align-self:flex-start;color:#721933;font:600 15px/1 system-ui}
+#checkAll[aria-checked=mixed]:before{content:"–";background:#721933;border-color:#721933}
+.student .loading-lesson #checkAll{display:none}
+@media(max-height:680px){.student #checkAll{height:32px}.student #phase{min-height:0;margin:2px 0}}
 .playing-now .check:before{border-color:#fffaf0!important}
 .student #practiceScreen.running #lines .playing-now{background:#721933;color:white}
 .student #practiceScreen.running #lines .waiting{background:#d4f2e7;color:#084b36}
