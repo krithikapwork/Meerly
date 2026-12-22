@@ -220,6 +220,7 @@ mode settings in the R2 student app. The teacher link is unchanged.
   checked it reads "Clear all". With nothing checked, Play still plays all.
 - **Current lessons** on home lists the practice cards; the whole row opens
   one with only its set lines. **All lessons** below opens every line.
+- More than three current lessons show as the first three and **Show more**.
 - **Long slokas in sections:** when `assignment.txt` lists the same lesson
   several times in a row with different ranges, home shows one row
   ("10 slokas"). Each range is its own page, with "2 of 10" under the name.

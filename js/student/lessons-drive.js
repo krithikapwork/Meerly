@@ -275,7 +275,10 @@ M.currentLessonCard=function currentLessonCard(list){
   card.className="current-lesson";
   card.innerHTML='<div class="current-eyebrow">'+
      (rows.length>1?"Current lessons":"Current lesson")+'</div>';
-  rows.forEach(function(r){
+  /* A long list shows its first three until asked for the rest. */
+  var few=!M.allCurrent;
+  rows.forEach(function(r,n){
+    if(few&&n>=3)return;
     var about=r.sections>1?r.sections+" slokas":A.label(r.start,r.end);
     var snippet=A.snippet(r.lesson,r.start);
     var row=document.createElement("div");
@@ -291,6 +294,13 @@ M.currentLessonCard=function currentLessonCard(list){
       M.picked=r.index;M.openLesson(r.index,{start:r.start,end:r.end})};
     card.appendChild(row);
   });
+  if(rows.length>3){
+    var more=document.createElement("button");
+    more.type="button";more.className="current-more";
+    more.textContent=few?"Show more":"Show less";
+    more.onclick=function(){M.allCurrent=few;M.renderLessons()};
+    card.appendChild(more);
+  }
   list.appendChild(card);
 };
 /* Home paints from the ROOT LIST ONLY (v49): each lesson
