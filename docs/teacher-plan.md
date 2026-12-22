@@ -69,6 +69,14 @@ still open. Plan with the owner first. No teacher code until they agree.
 4. Several practice cards per class, not just one.
 5. The same lesson can be used in more than one class.
 
+## Decided while brainstorming
+
+- Other teachers will use the page, not only the owner. It has to be as simple
+  as the student app.
+
+Suggested, not agreed: the first screen is the weekly job (open a class, choose
+lessons and lines, save), with **Add a lesson** beside it.
+
 ## Suggested flow, to discuss
 
 1. Open the teacher page and enter the passcode.
@@ -94,8 +102,9 @@ still open. Plan with the owner first. No teacher code until they agree.
 
 ## Open questions for the owner
 
-1. Who will use it: only the owner, or other teachers too? One passcode for
-   everyone, or one per class?
+1. Other teachers will use it, so how do they get in: one passcode for
+   everyone, or one per teacher or class? This also changes point 2 above, a
+   passcode only the owner knows.
 2. Phone or computer? Splitting is much easier on a larger screen.
 3. Where should the aligner run: on a computer, with the ZIP added to the page,
    or is pause splitting on the page enough for the first version?
