@@ -118,7 +118,7 @@ M.startFromLine=function startFromLine(idx,fromTimer){
   if(!M.current)return;
   var line=M.current.lines[idx];
   if(!line||line.error||line.inScope===false)return;
-  if(!line.sel){if(M.includeLine)M.includeLine(idx);else M.setSel(line,true)}
+  if(!line.sel&&!M.beginStep)M.setSel(line,true);
   M.startPlayback(idx,fromTimer);
 }
 M.mode=function mode(){var m=document.querySelector('#modeList .mode[aria-checked="true"]');

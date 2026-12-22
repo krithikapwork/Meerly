@@ -130,56 +130,58 @@ with sync_playwright() as pw:
         fail = ''
         route(held.pop())
         t.wait_for_function('!document.querySelector("#playBtn").disabled')
-        assert t.inner_text('#playLabel') == 'Play'
-        assert t.is_visible('#focusPanel')
+        assert t.inner_text('#playLabel') == 'Loop all 9'
         tap('#settingsBtn')
         tap('#scriptEnglish')
         tap('#settingsDone')
-        tap('#listView')
         selected=lambda: t.evaluate("MeerlyStudent.current.lines.flatMap((l,i)=>l.sel?[i+1]:[])")
         chunks=lambda: t.evaluate("MeerlyStudent.chunks().map(c=>c.map(p=>[p.idx+1,p.half]))")
-        line=lambda n: t.locator('.line').nth(n-4).tap()
+        check=lambda n: t.locator('#lines .check').nth(n-4).tap()
         # The assignment is lines 4-12. Every choice stays one unbroken run.
         assert selected()==list(range(4,13))
-        line(5); assert selected()==[5]
-        line(7); assert selected()==[5,6,7]
-        assert t.inner_text('#rangeText')=='Lines 5–7'
+        check(8); assert selected()==[4,5,6,7]
+        check(4); assert selected()==[5,6,7]
+        assert t.inner_text('#playLabel')=='Loop lines 5–7'
+        check(10); assert selected()==[5,6,7,8,9,10]
+        tap('#allLines'); assert selected()==list(range(4,13))
+        tap('#allLines'); assert selected()==[] and t.is_disabled('#playBtn')
+        check(6); assert selected()==[6] and t.inner_text('#playLabel')=='Loop line 6'
+        # Drag from line 4 beyond the bottom edge: the list scrolls along.
+        t.evaluate("lines.scrollTop=0")
+        a=t.locator('#lines .check').first.bounding_box()
+        bottom=t.evaluate("lines.getBoundingClientRect().bottom")
+        t.mouse.move(a['x']+20,a['y']+20); t.mouse.down(); t.mouse.move(a['x']+20,bottom-4,steps=6)
+        t.wait_for_function("MeerlyStudent.current.lines[11].sel",timeout=9000); t.mouse.up()
+        assert selected()==list(range(4,13))
+        check(7); assert selected()==[4,5,6]
         tap('[data-size="2"]')
-        assert chunks()==[[[5,0],[6,0]],[[7,0]]]
+        assert chunks()==[[[4,0],[5,0]],[[6,0]]]
         tap('[data-size="0.5"]')
-        assert chunks()[:3]==[[[5,1]],[[5,2]],[[6,1]]]
-        line(9); line(6); assert selected()==[6,7,8,9]
+        assert chunks()[:3]==[[[4,1]],[[4,2]],[[5,1]]]
         snap('range')
-        tap('#rangeBtn')
-        assert selected()==list(range(4,13)) and not t.is_visible('#rangeBtn')
+        tap('#allLines')
         if w!=390: tap('[data-size="1"]')
         if w==390:
             for _ in range(4): tap('#faster')
             assert t.is_disabled('#faster') and t.inner_text('#rateLabel')=='2×'
-        tap('#focusView')
         tap('#playBtn')
         t.wait_for_function('document.querySelector("audio").currentTime>0.05')
         if w==390:
             assert t.evaluate('MeerlyStudent.curMedia.playbackRate===2')
-            t.wait_for_function("phase.innerText==='Your turn'")
-            assert 'first half' in t.inner_text('#lineNo')
+            t.wait_for_function("phase.innerText==='Your turn · first half'")
             assert t.evaluate('MeerlyStudent.curMedia.volume > .006 && MeerlyStudent.curMedia.volume < .008')
-        tap('#listView')
         assert t.is_visible('#lines') and t.is_visible('#stopBtn')
-        tap('#focusView')
         for _ in range(6 if w==390 else 2): tap('#slower')
         assert t.is_disabled('#slower') and t.inner_text('#rateLabel')=='0.5×'
         tap('#faster')
         assert t.inner_text('#rateLabel')=='0.75×'
         assert t.evaluate('MeerlyStudent.playing && MeerlyStudent.curMedia.playbackRate===0.75')
-        tap('#focusView')
-        assert t.is_visible('#focusPanel')
         snap('play')
         tap('#stopBtn')
         tap('#settingsBtn')
         snap('settings')
-        tap('[data-mode=repeat]')
         tap('#settingsDone')
+        tap('[data-size="0"]')
         tap('#practiceBack')
         tap('button.lesson')
         t.wait_for_selector('.line',state='attached')
@@ -207,7 +209,7 @@ with sync_playwright() as pw:
         t.wait_for_selector('.line',state='attached')
         tap('#settingsBtn')
         assert t.inner_text('#rateLabel')=='0.75×'
-        assert t.locator('[data-mode=repeat]').get_attribute('aria-checked') == 'true'
+        assert t.locator('[data-size="0"]').get_attribute('aria-pressed') == 'true'
         if w == 390:
             t.on("dialog", lambda dialog: dialog.accept())
             t.wait_for_function("document.querySelector('audio')?.src.startsWith('blob:')")
@@ -247,11 +249,11 @@ with sync_playwright() as pw:
             tap("#downloads form button")
             open_audio()
             refresh("#clearDownloads")
-            assert t.evaluate("localStorage['meerly.student.meerlyMode']")=="repeat"
+            assert t.evaluate("localStorage['meerly.student.meerlyChunk']")=="0"
             tap("#gearBtn")
             t.wait_for_function("storageStatus.innerText.includes('0 lessons')")
             refresh("#resetStudent")
-            assert t.evaluate("localStorage['meerly.student.meerlyMode']") is None
+            assert t.evaluate("localStorage['meerly.student.meerlyChunk']") is None
             assert t.evaluate("localStorage.meerlyMode")=="unchanged"
             t.evaluate("""async () => {
               const M=MeerlyStudent, store=M.audioStore;

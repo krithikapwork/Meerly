@@ -1,4 +1,4 @@
-/* R2 student presentation. Both views use the same player and selection. */
+/* R2 student presentation: one practice screen, quiet guide voice, settings. */
 (function(M){
   if(!M.useR2)return;
   const $=id=>document.getElementById(id),screen=$("practiceScreen");
@@ -8,23 +8,15 @@
   settings.className="gear-btn";
   settings.setAttribute("aria-label","Practice settings");
   settings.innerHTML=$("gearBtn").innerHTML;
-  for(const id of ["views","rate","previous","next","restoreDefaults"])$(id).classList.remove("hidden");
+  for(const id of ["rate","restoreDefaults"])$(id).classList.remove("hidden");
   $("restoreDefaults").before($("scriptToggle"));
   $("settingsScreen").querySelector(".app-title").textContent="Practice settings";
-  const mode=name=>document.querySelector('[data-mode="'+name+'"]');
-  mode("along").lastElementChild.textContent="Recite along";
-  mode("twice").lastElementChild.textContent="Repeat twice after teacher";
   // Approximate a halving in perceived loudness per 10 dB drop.
   // 5% on this scale is about -43 dB relative to the original.
   const repeatPercent=5;
   const guideGain=10**(Math.log2(repeatPercent/100)/2);
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||
     (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-  let initial="twice";
-  try{initial=M.preferences.meerlyMode||initial}catch{}
-  document.querySelectorAll("#modeList .mode").forEach(button=>{
-    button.setAttribute("aria-checked",String(button.dataset.mode===initial));
-  });
   // Reuse the speed input so audio, YouTube and saved preferences stay in sync.
   function setSpeed(value){
     const speed=$("speed");
@@ -39,7 +31,6 @@
   $("faster").onclick=()=>setSpeed(Number($("speed").value)+.25);
   setSpeed(Number($("speed").value));
   $("restoreDefaults").onclick=()=>{
-    mode("twice").click();
     $("scriptDevanagari").click();
     setSpeed(1);
     M.setSize(1);
@@ -140,67 +131,24 @@
     else media.muted=!!quiet&&media!==guide;
   };
 
-  let focus=false,active=-1;
-  function view(next){
-    focus=next;
-    screen.classList.toggle("single",focus);
-    screen.classList.toggle("listMode",!focus);
-    $("focusPanel").classList.toggle("hidden",!focus);
-    $("listView").setAttribute("aria-pressed",String(!focus));
-    $("focusView").setAttribute("aria-pressed",String(focus));
-
-    M.paintView();
-    if(!focus)M.current.lines[active]?.el?.scrollIntoView({block:"nearest"});
-  }
-  M.openView=range=>{active=-1;view(!!range);M.resetRange()};
-  $("focusView").onclick=()=>view(true);
-  $("listView").onclick=()=>view(false);
+  M.openView=()=>M.openSetup();
   M.paintProgress=fraction=>{
-    const line=M.current?.lines[active];
-    if(!focus||!line)return;
-    // Half a line fills only its half of the words.
-    const read=M.playing?line.start+fraction*(line.end-line.start):0;
-    $("verse").style.setProperty("--read",Math.min(100,Math.max(0,read*100))+"%");
+    const line=M.playing&&M.current?.lines[M.cur];
+    if(!line?.el)return;
+    // Half a line fills only its half of the bar.
+    const read=line.start+fraction*(line.end-line.start);
+    line.el.style.setProperty("--from",line.start*100+"%");
+    line.el.style.setProperty("--read",Math.min(100,Math.max(0,read*100))+"%");
   };
   M.paintView=function(){
     if(!M.current?.lines||screen.classList.contains("loading-lesson"))return;
-    const lines=M.current.lines;
-    const marked=M.playing&&lines.findIndex(l=>l.el?.matches(".playing-now,.waiting"));
-    const i=M.playing&&marked>=0?marked:M.playStartIndex();
-    const line=lines[i],quiet=M.playing&&line?.el?.classList.contains("waiting");
+    const quiet=M.playing&&M.current.lines.some(l=>l.el?.classList.contains("waiting"));
     screen.classList.toggle("running",!!M.playing);
     screen.classList.toggle("quiet",!!quiet);
-    $("phase").textContent=quiet?"Your turn":M.playing&&M.mode()!=="along"?"Listen":"";
-    $("lineNo").textContent=line?"Line "+(i+1)+M.partLabel(i):"";
-    // Show the whole chunk, so two lines can be read together.
-    const verse=$("verse"),parts=line?[...new Set(M.chunkOf(i).map(p=>p.idx))]:[];
-    const texts=parts.map(n=>window.MeerlyScript.text(lines[n],n,M.captionScript)||"Line "+(n+1));
-    if(!texts.length)texts.push("Choose lines in List to practise");
-    if([...verse.children].map(el=>el.textContent).join("\n")!==texts.join("\n")){
-      verse.replaceChildren(...texts.map(text=>{
-        const el=document.createElement("div");el.textContent=text;return el;
-      }));
-    }
-    [...verse.children].forEach((el,n)=>el.classList.toggle("now",parts[n]===i));
-    const moved=active!==i;
-    active=i;
-    if(moved||!M.playing)M.paintProgress(0);
-    $("previous").disabled=$("next").disabled=starts().length<2;
+    const text=M.phaseText(quiet);
+    if($("phase").textContent!==text)$("phase").textContent=text;
     M.paintSetup();
-
   };
-  /* Previous and next move by chunk; both halves count as one line. */
-  function starts(){return [...new Set(M.chunks().map(c=>c[0].idx))]}
-  for(const [id,step] of [["previous",-1],["next",1]]){
-    $(id).onclick=()=>{
-      const indices=starts();
-      if(!indices.length)return;
-      const here=indices.indexOf(M.chunkOf(active)[0]?.idx);
-      const index=indices[(here+step+indices.length)%indices.length];
-      if(M.playing)M.startFromLine(index,false);
-      else{active=index;M.resumeIdx=index;M.refreshButtons()}
-    };
-  }
   const refresh=M.refreshButtons;
   M.refreshButtons=function(){
     refresh();

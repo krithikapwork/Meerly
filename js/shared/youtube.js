@@ -672,8 +672,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (idx < 0) return;
       var line = M.current.lines[idx];
       if (!line || line.inScope === false) return;
-      if (!line.sel && M.includeLine) M.includeLine(idx);
-      if (!line.sel) {
+      if (!line.sel && !M.beginStep) {
         line.sel = true;
         if (line.el) { line.el.classList.add("selected"); line.el.setAttribute("aria-pressed", "true") }
         if (hooks.updateCount) hooks.updateCount();

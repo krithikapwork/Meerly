@@ -100,7 +100,7 @@ M.openLesson=function openLesson(i,range){
     d.onclick=function(e){
       if((line.cv&&line.cv.contains(e.target))||line.error)return;
       if(line._suppressUntil&&Date.now()<line._suppressUntil)return;
-      if(M.pickLine)M.pickLine(idx);else M.setSel(line,!line.sel);
+      if(M.tapLine)M.tapLine(idx);else M.setSel(line,!line.sel);
     };
     /* Long-press a line: play from that line, then the selected
        lines in order, looping around. Feedback at the threshold;
@@ -117,7 +117,7 @@ M.openLesson=function openLesson(i,range){
     }
     d.addEventListener("contextmenu",function(e){e.preventDefault()});
     d.addEventListener("pointerdown",function(e){
-      if(line.error||e.button>0)return;
+      if(line.error||e.button>0||M.tapLine)return; /* a tap already plays */
       M.primeSelected(line);
       lpX=e.clientX;lpY=e.clientY;line._longFired=false;
       /* Show the hold building on this line from the first touch:
@@ -148,7 +148,7 @@ M.openLesson=function openLesson(i,range){
     d.addEventListener("pointerleave",function(){if(lpTimer)lpCancel()});
     d.onkeydown=function(e){
       if(line.error)return;
-      if(e.key==="Enter"||e.key===" "){e.preventDefault();if(M.pickLine)M.pickLine(idx);else M.setSel(line,!line.sel)}
+      if(e.key==="Enter"||e.key===" "){e.preventDefault();if(M.tapLine)M.tapLine(idx);else M.setSel(line,!line.sel)}
     };
     /* Tap anywhere on the line (waveform included) selects/deselects.
        Dragging on the waveform trims just this line; a tap must not

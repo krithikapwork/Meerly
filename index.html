@@ -29,7 +29,7 @@ try {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=60">
+<link rel="stylesheet" href="styles.css?v=61">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -127,17 +127,13 @@ try {
       <button id="scriptDevanagari" type="button" aria-pressed="false">देवनागरी</button>
       <button id="scriptEnglish" type="button" aria-pressed="true">English</button>
     </div>
-    <div id="views" class="hidden">
-      <button id="listView" aria-pressed="false">List</button>
-      <button id="focusView" aria-pressed="false">Focus</button>
-    </div>
     <div id="practiceSetup" class="hidden">
-      <div id="rangeRow"><span id="rangeText" role="status"></span><button id="rangeBtn" type="button"></button></div>
-      <div id="sizeRow" role="group" aria-label="Repeat at a time">
-        <span>Repeat</span>
+      <div id="sizeLabel">Your turn after</div>
+      <div id="sizeRow" role="group" aria-labelledby="sizeLabel">
         <button type="button" data-size="0.5">½ line</button>
         <button type="button" data-size="1">1 line</button>
         <button type="button" data-size="2">2 lines</button>
+        <button type="button" data-size="0">No pause</button>
       </div>
     </div>
     <div class="select-row">
@@ -155,7 +151,10 @@ try {
       <p class="yt-error hidden" id="ytError" role="status"></p>
     </div>
     <div id="phase" role="status"></div>
-    <div id="focusPanel" class="hidden"><div id="lineNo"></div><div id="verse"></div></div>
+    <div id="allRow" class="hidden">
+      <button id="allLines" class="check" type="button" role="checkbox" aria-labelledby="allText"></button>
+      <span id="allText"></span>
+    </div>
     <div class="lines" id="lines"></div>
     <p class="yt-error hidden" id="playError" role="status"></p>
     <div class="bottom-bar">
@@ -164,8 +163,6 @@ try {
         <output id="rateLabel" aria-live="polite">1×</output>
         <button type="button" id="faster" aria-label="Increase speed">+</button>
       </div>
-      <button class="step hidden" id="previous" aria-label="Previous line">‹</button>
-      <button class="step hidden" id="next" aria-label="Next line">›</button>
       <button class="big-btn primary" id="playBtn" type="button" aria-pressed="false">
         <svg class="play-ico" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5Z"/></svg>
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -257,22 +254,22 @@ try {
   <button type="button" id="resetStudent">Reset app</button>
   <form method="dialog"><button>Close</button></form>
 </dialog>
-<script src="config.js?v=60"></script>
-<script src="assets/mirabai.js?v=60"></script>
-<script src="assets/bundled-lesson.js?v=60"></script>
-<script src="js/shared/helpers.js?v=60"></script>
-<script src="js/shared/youtube.js?v=60"></script>
-<script src="js/shared/full-song.js?v=60"></script>
-<script src="js/student/state.js?v=60"></script>
-<script src="js/student/downloads.js?v=60"></script>
-<script src="js/student/lessons-drive.js?v=60"></script>
-<script src="js/student/waveform-controls.js?v=60"></script>
-<script src="js/student/lesson-lines.js?v=60"></script>
-<script src="js/student/playback.js?v=60"></script>
-<script src="js/student/controls-settings.js?v=60"></script>
-<script src="js/student/views.js?v=60"></script>
-<script src="js/student/repeat-size.js?v=60"></script>
-<script src="js/student/connect-settings.js?v=60"></script>
-<script src="js/student/youtube-playback.js?v=60"></script>
+<script src="config.js?v=61"></script>
+<script src="assets/mirabai.js?v=61"></script>
+<script src="assets/bundled-lesson.js?v=61"></script>
+<script src="js/shared/helpers.js?v=61"></script>
+<script src="js/shared/youtube.js?v=61"></script>
+<script src="js/shared/full-song.js?v=61"></script>
+<script src="js/student/state.js?v=61"></script>
+<script src="js/student/downloads.js?v=61"></script>
+<script src="js/student/lessons-drive.js?v=61"></script>
+<script src="js/student/waveform-controls.js?v=61"></script>
+<script src="js/student/lesson-lines.js?v=61"></script>
+<script src="js/student/playback.js?v=61"></script>
+<script src="js/student/controls-settings.js?v=61"></script>
+<script src="js/student/views.js?v=61"></script>
+<script src="js/student/repeat-size.js?v=61"></script>
+<script src="js/student/connect-settings.js?v=61"></script>
+<script src="js/student/youtube-playback.js?v=61"></script>
 </body>
 </html>
