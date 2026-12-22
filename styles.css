@@ -668,8 +668,12 @@ body{overflow-x:hidden}
 #repeatLesson{display:grid;place-items:center;width:52px;height:52px;padding:0;border:2px solid #b5803f;border-radius:26px;background:none;color:#721933}
 #repeatLesson svg{width:22px;height:22px}
 #repeatLesson[aria-pressed=true]{background:#721933;border-color:#721933;color:#fffaf0}
-.student .lesson.reading{opacity:.55}
-.student .lesson[aria-expanded=true] svg{transform:rotate(90deg)}
+.lesson-row{display:grid;grid-template-columns:minmax(0,1fr) 52px;align-items:center;border-bottom:1px solid #eadcc4}
+.student .lesson-row .lesson{border:0}
+.lesson-more{display:grid;place-items:center;width:52px;height:52px;padding:0;border:0;background:none}
+.lesson-more .chev{color:#3a2a05;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(180deg,#ecd08a,#cfa34c)}
+.lesson-more.reading{opacity:.5}
+.lesson-more[aria-expanded=true] svg{transform:rotate(90deg)}
 .lesson-parts{display:grid;gap:8px;padding:10px 0 12px;border-bottom:1px solid #ecdfc9}
 .lesson-part{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:10px;min-height:48px;padding:6px 14px;border:1px solid #e6cfa6;border-radius:14px;background:#fcefd9;color:#721933;text-align:left}
 .part-lines{font:600 13px system-ui;color:#815848}

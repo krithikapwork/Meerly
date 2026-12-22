@@ -299,7 +299,8 @@ M.currentLessonCard=function currentLessonCard(list){
     var practice=row.querySelector(".current-practice");
     practice.setAttribute("aria-label","Practice "+r.lesson.name+", "+about);
     practice.onclick=function(){
-      M.picked=r.index;M.openLesson(r.index,{start:r.start,end:r.end})};
+      if(M.startLesson)M.startLesson(true,r.lesson,r.start);
+      else{M.picked=r.index;M.openLesson(r.index,{start:r.start,end:r.end})}};
     card.appendChild(row);
   });
   if(rows.length>3){
@@ -530,27 +531,29 @@ M.refreshLessons=function refreshLessons(){
   if(!M.lessons.length)M.lessons=[M.DEFAULT_LESSON];
   M.renderLessons();
   if(link&&M.CFG.DRIVE_API_KEY&&M.folderId(link))M.connect(link,"lessonsScreen")};
-/* All Lessons: a short lesson opens; a long one shows its parts below its
-   row, each a card of its own. */
-M.openFromLibrary=function(i,row){
+/* All Lessons: tapping a lesson plays all of it. The arrow lists the parts of
+   a long lesson below its row; a short one has none, so it plays. */
+M.toggleParts=function(i,row){
   var lesson=M.lessons[i],turn=M._libraryTap=(M._libraryTap||0)+1;
-  if(row.nextElementSibling&&row.nextElementSibling.className==="lesson-parts"){
-    row.nextElementSibling.remove();row.setAttribute("aria-expanded","false");
-    M.partsShown=null;return}
-  function ready(){
-    row.classList.remove("reading");
-    if(turn!==M._libraryTap||!row.isConnected||M.$("lessonsScreen").classList.contains("hidden"))return;
-    if(M.lessonParts(lesson).length<2){M.openLesson(i);return}
-    var old=M.$("lessonList").querySelector(".lesson-parts");
-    if(old){old.previousElementSibling.setAttribute("aria-expanded","false");old.remove()}
-    M.showParts(i,row);
+  var arrow=row.querySelector(".lesson-more"),old=M.$("lessonList").querySelector(".lesson-parts");
+  if(old){
+    var mine=old.previousElementSibling===row;
+    old.previousElementSibling.querySelector(".lesson-more").setAttribute("aria-expanded","false");
+    old.remove();M.partsShown=null;
+    if(mine)return;
   }
-  if(!lesson.driveFolderId||lesson.loaded){ready();return}
-  row.classList.add("reading");
-  // The lesson page explains a failure and offers Retry.
-  M.loadLesson(lesson).then(ready,function(){
-    row.classList.remove("reading");
-    if(turn===M._libraryTap&&row.isConnected&&!M.$("lessonsScreen").classList.contains("hidden"))M.openLesson(i)});
+  function here(){return turn===M._libraryTap&&row.isConnected&&!M.$("lessonsScreen").classList.contains("hidden")}
+  if(!lesson.driveFolderId||lesson.loaded){
+    if(M.lessonParts(lesson).length>1)M.showParts(i,row);else M.startLesson(false,lesson);
+    return}
+  arrow.classList.add("reading");M.readyToStart();
+  M.loadLesson(lesson).then(function(){
+    arrow.classList.remove("reading");
+    if(!here())return;
+    if(M.lessonParts(lesson).length>1)M.showParts(i,row);else M.startLesson(false,lesson);
+  },function(){
+    // The lesson page explains a failure and offers Retry.
+    arrow.classList.remove("reading");if(here())M.openLesson(i)});
 };
 M.showParts=function(i,row){
   var lesson=M.lessons[i],A=window.MeerlyAssignment;
@@ -563,10 +566,10 @@ M.showParts=function(i,row){
     b.innerHTML='<span class="part-lines">'+esc(A.label(p.start,p.end))+'</span>'+
       '<span class="part-words">'+esc(words||"")+'</span>';
     b.setAttribute("aria-label",lesson.name+", "+A.label(p.start,p.end));
-    b.onclick=function(){M.picked=i;M.openLesson(i,{start:p.start,end:p.end,library:true})};
+    b.onclick=function(){M.startPart(i,p)};
     box.appendChild(b);
   });
-  row.after(box);row.setAttribute("aria-expanded","true");M.partsShown=lesson.name;
+  row.after(box);row.querySelector(".lesson-more").setAttribute("aria-expanded","true");M.partsShown=lesson.name;
 };
 M.renderLessons=function renderLessons(){
   M.lessons=M.studentLessons(M.lessons);
@@ -585,11 +588,18 @@ M.renderLessons=function renderLessons(){
     var b=document.createElement("button");
     b.className="lesson"+(i===M.picked&&!M.offline?" picked":"");
     b.innerHTML='<span class="name">'+esc(l.name)+'</span>'+(M.offline?'<span class="err-cached">On phone</span>':CHEV);
-    b.onclick=function(){
-      M.picked=i;
-      if(M.lessonParts)M.openFromLibrary(i,b);else M.openLesson(i)};
-    list.appendChild(b);
-    if(M.lessonParts&&M.partsShown===l.name)M.showParts(i,b);
+    if(!M.startLesson){
+      b.onclick=function(){M.picked=i;M.openLesson(i)};
+      list.appendChild(b);return}
+    b.onclick=function(){M.startLesson(false,l)};
+    var row=document.createElement("div");row.className="lesson-row";
+    var more=document.createElement("button");
+    more.type="button";more.className="lesson-more";
+    more.setAttribute("aria-label","Parts of "+l.name);more.setAttribute("aria-expanded","false");
+    var chev=b.querySelector(".chev");if(chev)more.appendChild(chev);
+    more.onclick=function(){M.toggleParts(i,row)};
+    row.append(b,more);list.appendChild(row);
+    if(M.partsShown===l.name)M.showParts(i,row);
   });
 }
 })(window.MeerlyStudent);

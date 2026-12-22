@@ -255,7 +255,7 @@
 
   /* Set by Play all on the home page: go on to the next lesson after the last
      checked line, unless the loop icon is on. */
-  let playAll=false;
+  let playAll=false,oneLesson=false; // oneLesson: only the parts of this one
   const again=document.createElement("button");
   again.type="button";again.id="repeatLesson";
   again.setAttribute("aria-label","Repeat the checked lines");
@@ -298,21 +298,42 @@
     });
   }
   const rangeOf=card=>card.start?{start:card.start,end:card.end,library:card.library}:undefined;
-  M.startAll=function(current){
-    const cards=cardsOf(current),first=cards[0];
-    if(!first)return;
-    playAll=true;
-    arriving=first.lesson;
+  // Inside a tap, let a lesson that is still to load start by itself.
+  M.readyToStart=function(){
     if(M.readyGuide)M.readyGuide();
-    fillSpare(spare.length,cards);
-    $("lines").scrollTop=0;
-    M.picked=first.index;
-    M.openLesson(first.index,rangeOf(first));
+    fillSpare(spare.length,[{}]);
   };
+  /* From a tap on the home page, open a card and start it. */
+  function begin(card){
+    if(!card)return;
+    arriving=card.lesson;
+    M.readyToStart();
+    $("lines").scrollTop=0;
+    M.picked=card.index;
+    M.openLesson(card.index,rangeOf(card));
+  }
+  M.startAll=function(current){
+    playAll=true;oneLesson=false;
+    begin(cardsOf(current)[0]);
+  };
+  /* One lesson: all its parts in order, or all its ranges in Current Lessons. */
+  M.startLesson=function(current,lesson,start){
+    playAll=oneLesson=true;
+    const cards=cardsOf(current).filter(c=>c.lesson===lesson);
+    begin(cards.find(c=>c.start===start)||cards[0]);
+  };
+  M.startPart=function(index,part){
+    playAll=false;
+    begin({lesson:M.lessons[index],index,...part,library:true});
+  };
+  function queue(){
+    const cards=cardsOf(listed());
+    return playAll&&oneLesson?cards.filter(c=>c.lesson===M.current):cards;
+  }
   function nextCard(){
     if(!playAll||repeat)return null;
     // A video cannot start by itself, so it is passed over.
-    const cards=cardsOf(listed());
+    const cards=queue();
     return cards.slice(cardAt(cards)+1).find(c=>c.lesson.type!=="youtube")||null;
   }
   function cardAt(cards){
@@ -328,16 +349,15 @@
   function go(step){
     const card=beside(step);
     if(!card)return;
-    // Keep the sound going if it was already on.
-    arriving=M.playing?card.lesson:null;
-    if(arriving)readySpare(-1,card);
+    arriving=card.lesson;
+    readySpare(-1,card);
     openCard(card);
   }
   $("prevCard").onclick=()=>go(-1);
   $("nextCard").onclick=()=>go(1);
   /* "Playing 2 of 4" during Play all, or "Part 2 of 8" of a long lesson. */
   function paintPart(){
-    const cards=cardsOf(listed()),at=cardAt(cards);
+    const cards=queue(),at=cardAt(cards);
     let first=at,last=at;
     if(M.openRange&&at>=0){
       while(cards[first-1]?.lesson===M.current)first--;
@@ -389,7 +409,7 @@
   }
   function fillSpare(ready,cards){
     // A lesson not read yet has an unknown length, so allow for a long one.
-    const most=Math.min(MOST,Math.max(...cards.map(c=>c.start?c.end-c.start+1:c.lesson.loaded?c.lesson.lines.length:MOST)));
+    const most=Math.min(MOST,Math.max(...cards.map(c=>c.start?c.end-c.start+1:c.lesson?.loaded?c.lesson.lines.length:MOST)));
     for(;ready<most;ready++){
       const m=document.createElement("audio");
       M.primeEl(m);

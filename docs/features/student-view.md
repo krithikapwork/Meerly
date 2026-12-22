@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v86)
+## One practice screen (R2 student app, v87)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -234,8 +234,12 @@ mode settings in the R2 student app. The teacher link is unchanged.
   the next lesson then follows, and it stops after the last one.
 - **At most 12 lines on a card.** A longer lesson, or a longer assigned
   range, becomes parts. A part ends where a sloka ends (its caption finishes
-  with `॥` or `||`), or else parts are of even size. In All Lessons, tapping
-  a long lesson lists its parts; the arrows and Play all go through them.
+  with `॥` or `||`), or else parts are of even size. In All Lessons,
+  the arrow at the end of a long lesson's row lists its parts. A part tapped
+  there plays alone.
+- **Opening starts the sound:** a lesson tapped on home plays straight away,
+  all its parts in order, and stops after the last. The arrows either side of
+  the name also start the lesson they open. A video waits for a tap.
 - **Loading:** three clips at a time, starting with the line that was tapped,
   which plays by itself once it is ready.
 - **Play all** beside Current Lessons and All Lessons on home starts at the

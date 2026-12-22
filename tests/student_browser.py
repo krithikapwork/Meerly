@@ -129,24 +129,24 @@ with sync_playwright() as pw:
         held = []
         fail = 'slow'
         tap('button.lesson:has-text("Prahlada")')
-        t.wait_for_selector('.lesson.reading')
-        assert t.is_visible('#lessonsScreen')
+        t.wait_for_selector('.lesson-loading')
+        tap('#practiceBack')
         fail = ''
         route(held.pop())
-        t.wait_for_selector('.line',state='attached')
-        assert t.inner_text('#lessonTitle')=='Prahlada'
-        tap('#practiceBack')
-        assert t.is_visible('#lessonsScreen')
+        t.wait_for_timeout(400)
+        assert t.is_visible('#lessonsScreen') and not t.evaluate('MeerlyStudent.playing')
         fail = '004.wav'
         tap('.current-practice')
         t.wait_for_selector('.line',state='attached')
         assert t.locator('.line').count() == 9
         snap('practice')
-        assert t.is_disabled('#playBtn') and t.inner_text('#playLabel') == 'Loading…'
+        # Opening starts it, once the first clip has loaded.
+        assert t.is_visible('#stopBtn') and not t.evaluate("document.querySelector('audio')?.currentTime")
         fail = ''
         route(held.pop())
-        t.wait_for_function('!document.querySelector("#playBtn").disabled')
-        assert t.inner_text('#playLabel').startswith('Play')
+        t.wait_for_function('MeerlyStudent.curMedia?.currentTime>0')
+        tap('#stopBtn')
+        assert t.is_enabled('#playBtn') and t.inner_text('#playLabel')=='Play'
         assert not t.is_visible('#settingsBtn')
         tap('#scriptEnglish')
         line=lambda n: t.locator('#lines .line').nth(n-4)
@@ -200,7 +200,7 @@ with sync_playwright() as pw:
             for _ in range(4): tap('#faster')
             assert t.is_disabled('#faster') and t.inner_text('#rateLabel')=='2×'
         tap('#playBtn')
-        t.wait_for_function('document.querySelector("audio").currentTime>0.05')
+        t.wait_for_function('MeerlyStudent.curMedia?.currentTime>0.05')
         if w==390:
             assert t.evaluate('MeerlyStudent.curMedia.playbackRate===2')
             t.wait_for_function("phase.innerText==='Your turn · 1 of 2'")
@@ -215,20 +215,22 @@ with sync_playwright() as pw:
         tap('#stopBtn')
         tap('[data-mode=along]')
         tap('#practiceBack')
-        tap('button.lesson') # 52 lines, listed as parts of at most 12
+        tap('.lesson-more') # 52 lines, listed as parts of at most 12
         t.wait_for_selector('.lesson-part')
         assert t.locator('.lesson-part').count()==5 and t.locator('.part-lines').last.inner_text().endswith('–52')
         snap('parts')
         t.locator('.lesson-part').nth(1).tap()
         t.wait_for_selector('.line',state='attached')
         assert 'Part 2 of 5' in t.inner_text('#lessonPart') and 10<=t.locator('.line').count()<=12
-        t.locator('.line').last.scroll_into_view_if_needed()
+        t.wait_for_function('MeerlyStudent.curMedia?.currentTime>0')
+        tap('#nextCard'); t.wait_for_function("lessonPart.textContent==='Part 3 of 5' && MeerlyStudent.curMedia?.currentTime>0")
+        tap('#practiceBack')
+        tap('button.lesson'); t.wait_for_function("lessonPart.textContent==='Playing 1 of 5' && MeerlyStudent.curMedia?.currentTime>0")
         tap('#practiceBack')
         for lesson in ['Full', 'Broken', 'Video']:
             tap('button.lesson:has-text("' + lesson + '")')
             t.wait_for_selector('.lesson-retry' if lesson == 'Broken' else '.line')
             if lesson == 'Full':
-                tap('#playBtn')
                 t.wait_for_function('document.querySelector("audio").currentTime>0.05')
             snap(lesson)
             tap('#practiceBack')
