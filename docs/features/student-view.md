@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v63)
+## One practice screen (R2 student app, v64)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -205,9 +205,12 @@ mode settings in the R2 student app. The teacher link is unchanged.
   **Repeat once after teacher**, **Recite along**. Remembered on the device.
 - **Tap any line** to play from there. After its turns, the next line
   plays, then the first again after the last, until Stop.
-- **Loop icon** on each line keeps repeating that line. Tapping it on
-  another line starts that line. Tapping it again moves on after the
-  current turns. Play starts at the looped line when there is one.
+- **Loop icon** on each line keeps repeating that line. Tapping the icon on
+  another line stretches the loop to it, including the lines between, so
+  2 then 3 loops lines 2–3. Each line still gets its own turns. Tapping a
+  lit icon ends the loop and playback moves on. Tapping the words of a line
+  inside the loop starts there; tapping outside it ends the loop. Play
+  starts at the first looped line when there is one.
 - **Short waveform** under the active line (playing or last tapped, the
   first line on opening) and under any line cut short: drag either end to practise part of
   that line. Every turn uses the same part, also when changed while

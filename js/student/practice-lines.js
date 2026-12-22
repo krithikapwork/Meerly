@@ -1,5 +1,5 @@
 /* The practice list. Lines play in order from wherever the learner taps.
-   Each line has a loop button, to stay on it. The active line shows a short
+   Loop buttons keep playback on one line or a few lines in a row. The active line shows a short
    waveform whose ends can be dragged to practise only part of it. The player asks
    nextStep() what follows each clip. */
 (function(M){
@@ -10,6 +10,14 @@
   let pos=-1,turnNow=0,loop=null,wanted=null,dragging=null;
   const repeats=()=>({along:0,repeat:1,twice:2})[M.mode()];
 
+  const inLoop=i=>!!loop&&i>=loop.from&&i<=loop.to;
+  /* The loop's next playable line after this one, wrapping to its first. */
+  function loopNext(after){
+    const lines=[];
+    for(let i=loop.from;i<=loop.to;i++)
+      if(M.current.lines[i].sel&&!M.current.lines[i].error)lines.push(i);
+    return lines.find(i=>i>after)??lines[0]??-1;
+  }
   M.liveTrim=true;
   /* Only the active line, and lines cut short, show their waveform. */
   function setActive(i){
@@ -22,14 +30,15 @@
     if(turn<repeats())turnNow=turn+1;
     else{
       turnNow=0;
-      if(loop!==pos)setActive(M.nextSelected(pos));
+      setActive(inLoop(pos)?loopNext(pos):M.nextSelected(pos));
     }
     return pos<0?null:{idx:pos,turn:turnNow};
   };
   const firstLine=M.playStartIndex;
-  M.playStartIndex=()=>loop!==null&&!M.current.lines[loop]?.error?loop:firstLine();
+  M.playStartIndex=()=>loop?loopNext(-1):firstLine();
 
   function play(i){
+    if(i<0)return;
     const line=M.current.lines[i];
     if(M.playing)M.stop();
     // iOS only allows sound straight from a tap, so wait for the clip.
@@ -40,16 +49,16 @@
     M.startFromLine(i,false);
   }
   M.tapLine=function(i){
-    if(loop!==i)loop=null;
+    if(!inLoop(i))loop=null;
     play(i);
   };
+  /* First tap loops one line. Tapping another line's button stretches the
+     loop to it, filling any gap. Tapping a lit button ends the loop. */
   function toggleLoop(i){
-    if(loop===i)loop=null;
-    else{
-      loop=i;
-      if(!M.playing||pos!==i){play(i);return}
-    }
-    M.refreshButtons();
+    if(inLoop(i)){loop=null;M.refreshButtons();return}
+    loop=loop?{from:Math.min(loop.from,i),to:Math.max(loop.to,i)}:{from:i,to:i};
+    if(M.playing&&inLoop(pos))M.refreshButtons();
+    else play(loopNext(-1));
   }
 
   /* Read PCM16 WAV samples directly because decoding many clips can stall
@@ -191,11 +200,13 @@
       "Your turn"+(repeats()>1?" · "+turnNow+" of 2":"");
     if(wanted!==null&&M.current.lines[wanted]?.ready===false)
       return "Line "+(wanted+1)+" is still loading";
+    if(loop)return "Play loops line"+(loop.from===loop.to?" "+(loop.from+1):
+      "s "+(loop.from+1)+"–"+(loop.to+1));
     return "Tap any line to start there";
   };
   M.paintSetup=function(){
     M.current.lines.forEach((l,i)=>{
-      l.loopBtn?.setAttribute("aria-pressed",String(loop===i));
+      l.loopBtn?.setAttribute("aria-pressed",String(inLoop(i)));
       if(l.wave&&(!M.playing||pos!==i))l.wave.style.setProperty("--read",l.start*100+"%");
     });
   };
