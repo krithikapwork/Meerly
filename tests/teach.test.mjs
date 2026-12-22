@@ -170,3 +170,19 @@ test("a long lesson is copied in steps, all backups before any replacement",asyn
   assert.equal((await finish(s,x)).status,200);
   assert.equal([...s.m.keys()].filter(k=>k.startsWith("lessons/Old/")).length,n+1);
 });
+test("splitting from a point leaves earlier pauses and left out parts alone",()=>{
+  const L=T.atPauses(quiet,0,8.4,0,5.2);           // after the breath and the first pause
+  assert.equal(L.length,2);assert.ok(L[0].s<.6&&Math.abs(L[0].e-5.96)<.05);
+  const S=T.atPauses(quiet,0,8.4,0,0,[{s:0,e:3}]); // the first line is left out
+  assert.equal(S.length,3);assert.ok(S[0].s>=3);
+  assert.equal(T.atPauses(quiet,0,8.4,2,0,[{s:0,e:3}]).length,2);
+  T.everySeconds(quiet,0,8.4,1,[{s:3,e:6}]).forEach(l=>assert.ok(l.e<=3||l.s>=6,JSON.stringify(l)));
+});
+test("leaving out a piece keeps every word, and putting it back undoes that",()=>{
+  const L=[0,1,2,3].map(i=>T.line(i,i+1));T.fill(L,["a","b","c","d"],0);
+  T.wordsUp(L,0,0);const gone=L.shift();
+  assert.deepEqual(L.map(l=>l.w[0]),["a","b","c\nd"]);
+  L.unshift(gone);T.wordsDown(L,0,0);assert.deepEqual(L.map(l=>l.w[0]),["a","b","c","d"]);
+  T.wordsUp(L,3,0);L.pop();assert.deepEqual(L.map(l=>l.w[0]),["a","b","c\nd"]);
+  L.push(T.line(3,4));T.wordsDown(L,3,0);assert.deepEqual(L.map(l=>l.w[0]),["a","b","c","d"]);
+});

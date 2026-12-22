@@ -34,8 +34,8 @@ nav button{flex:1;border:0;border-radius:12px 12px 0 0;background:transparent;co
 .st1 #top{flex:1;align-content:start;overflow-y:auto}.st1 .s2,.st2 .s1{display:none!important}
 .g{display:grid;gap:8px}
 canvas{display:block;width:100%;border-radius:10px;background:var(--card);touch-action:pan-y}
-#wave{height:clamp(150px,40dvh,420px);cursor:pointer}
-#map{height:20px;border-radius:6px;cursor:grab;touch-action:none}
+#wave{height:clamp(170px,36dvh,440px);cursor:ew-resize}
+#map{height:26px;border-radius:6px;cursor:grab;touch-action:none}
 .tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tools button{min-height:60px;font-size:19px;gap:8px}
 #cut{border:2px solid #c8201a;color:#a3120d}#glue{border:2px solid var(--gold)}
 .ev,.nud{display:flex;align-items:center;gap:6px}
@@ -51,7 +51,9 @@ canvas{display:block;width:100%;border-radius:10px;background:var(--card);touch-
 .tx{flex:1}
 .tx textarea{display:block;width:100%;font:19px/1.35 Newsreader,Georgia,serif;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:8px;padding:8px;resize:none;overflow:hidden}
 .tx textarea:focus,.on .tx textarea,.tx textarea:placeholder-shown{background:var(--card);border-color:var(--line)}
-.dl{display:none;flex:none}.on .dl{display:inline-flex}
+.ends{display:none;flex-basis:100%;gap:8px;justify-content:space-between;align-items:center}.on .ends{display:flex}.ends time{min-width:50px;text-align:center;font-variant-numeric:tabular-nums}
+.c.on{flex-wrap:wrap}.c.on .tx{flex:1 1 200px}
+#from{color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums;margin-bottom:-4px}
 footer{border-top:1px solid var(--line);background:var(--card);padding:8px var(--side) calc(8px + env(safe-area-inset-bottom));flex:none}
 
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:20px;width:min(420px,calc(100vw - 32px))}
@@ -61,6 +63,6 @@ dialog p{margin:0 0 12px}dialog input{width:100%;height:48px;font:17px Figtree,s
 @media(max-width:640px){
  h1{font-size:21px}#top{padding-block:8px;gap:6px}.row{gap:6px}#editor button{padding:0 10px;font-size:14px}#editor button.sq{padding:0;font-size:22px}
  #editor .tools button{font-size:18px}
- .st2 .c.on{flex-wrap:wrap}.st2 .c.on .dl{margin-left:auto}.st2 .c.on .tx{flex:1 1 200px}
- #wave{height:clamp(150px,32dvh,340px)}
+ .ends{gap:4px!important}.ends .nud{gap:0}#editor .ends .sq{width:40px}.ends time{min-width:48px!important;font-size:14px}
+ #wave{height:clamp(170px,34dvh,360px)}
 }

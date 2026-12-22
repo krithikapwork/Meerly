@@ -42,20 +42,21 @@
 
 <div id="editor" class="st1" hidden>
  <header><button class="sq" data-back aria-label="Back">‹</button><h1 id="name"></h1><button id="undo">Undo</button><button id="over" class="s1">Start over</button></header>
- <nav aria-label="Steps"><button data-step="1">1 Sound</button><button data-step="2">2 Words</button></nav>
+ <nav aria-label="Steps"><button data-step="1">Sound</button><button data-step="2">Words</button></nav>
  <section id="top">
   <div id="parts" class="row" role="group" aria-label="Parts" hidden></div>
   <div class="s1 g"><canvas id="wave" tabindex="0" aria-label="Recording. Left and right arrows move the playing point."></canvas><canvas id="map" aria-label="Whole recording"></canvas>
    <div class="tools"><button class="main" id="play">Play</button>
     <button id="cut"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.7 20 17M8.5 16.3 20 7"/></svg>Cut</button>
     <button id="glue"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 7V4l6-1.5V7M8 7h8v4H8zM7 11h10v10.5H7zM7 15h10"/></svg>Glue</button></div></div>
-  <div class="row s1"><button id="auto">Split at pauses</button><span class="ev"><button id="every">Split every</button><input id="sec" type="number" inputmode="decimal" min="1" max="60" step="0.5" value="5" aria-label="Seconds"><label for="sec">sec</label></span></div>
+  <span id="from" class="s1"></span>
+  <div class="row s1"><button id="auto">Split at pauses</button><span class="ev"><button id="every">Split every</button><input id="sec" type="number" inputmode="decimal" min="1" max="600" step="0.5" value="5" aria-label="Seconds"><label for="sec">sec</label></span></div>
   <div class="row s1"><span class="sw" id="speed" role="group" aria-label="Speed"></span><span class="sp"></span><span class="nud"><button class="sq" id="zo" aria-label="Zoom out">−</button>Zoom<button class="sq" id="zi" aria-label="Zoom in">+</button></span></div>
   <div class="row" id="info"><span id="say" role="status"></span><span id="clock" class="s1"></span><span class="sp"></span>
    <span class="sw s2" role="group" aria-label="How lines play"><button id="mall">Play all</button><button id="mone">Loop 1</button></span><button id="rest" class="s1"></button></div>
  </section>
  <main id="list" class="s2"></main>
- <footer class="row"><span class="sw s2" role="group" aria-label="Script"><button id="k0">English</button><button id="k1" lang="sa">देवनागरी</button></span><span class="sp"></span><button class="main" id="go"></button></footer>
+ <footer class="row"><span class="sw s2" role="group" aria-label="Script"><button id="k0">English</button><button id="k1" lang="sa">देवनागरी</button></span><span class="sp"></span><button id="keep">Save</button><button class="main" id="go">Publish</button></footer>
 </div>
 
 <dialog id="ask" aria-labelledby="askTitle"><form id="askForm"><h2 id="askTitle"></h2><p id="askText"></p><input id="askField"><p id="askError" class="bad" role="alert"></p>

@@ -40,19 +40,32 @@ T.trim=function(quiet,a,b){
   }
   return e-s<=MIN?{s:a,e:b}:{s:Math.max(a,s),e:Math.min(b,e)};
 };
-/* Lines between pauses. Given a number of lines, only the longest pauses count. */
-T.atPauses=function(quiet,a,b,lines){
-  const w=T.trim(quiet,a,b);
-  let c=quiet.filter(x=>x[1]-x[0]>=.3&&x[0]>w.s+MIN&&x[1]<w.e-MIN);
-  if(lines>1)c=c.sort((x,y)=>(y[1]-y[0])-(x[1]-x[0])).slice(0,lines-1).sort((x,y)=>x[0]-y[0]);
-  const out=[];let from=w.s;
-  for(const p of c){out.push(T.line(from,p[0]+PAD));from=p[1]-PAD}
-  out.push(T.line(from,w.e));
-  return out;
+/* Stretches of a..b that hold sound and are not left out. */
+function kept(quiet,a,b,skips){
+  const out=[];let from=a;
+  for(const x of (skips||[]).filter(x=>x.e>a&&x.s<b).sort((x,y)=>x.s-y.s)){if(x.s-from>MIN)out.push([from,x.s]);from=Math.max(from,x.e)}
+  if(b-from>MIN)out.push([from,b]);
+  const loud=out.filter(([s,e])=>!quiet.some(q=>q[0]<=s+.05&&q[1]>=e-.05));
+  return(loud.length?loud:out).map(([s,e])=>T.trim(quiet,s,e));
+}
+/* Lines between pauses. Given a number of lines, only the longest pauses
+   count. Pauses before "after" are ignored and left out parts stay out. */
+T.atPauses=function(quiet,a,b,lines,after,skips){
+  const parts=kept(quiet,a,b,skips);
+  let c=quiet.filter(x=>x[1]-x[0]>=.3&&x[1]>(after||0)&&parts.some(w=>x[0]>w.s+MIN&&x[1]<w.e-MIN));
+  if(lines>1)c=c.sort((x,y)=>(y[1]-y[0])-(x[1]-x[0])).slice(0,Math.max(0,lines-parts.length)).sort((x,y)=>x[0]-y[0]);
+  return parts.flatMap(w=>{
+    const out=[];let from=w.s;
+    for(const p of c)if(p[0]>w.s&&p[1]<w.e){out.push(T.line(from,p[0]+PAD));from=p[1]-PAD}
+    out.push(T.line(from,w.e));return out;
+  });
 };
 /* A cut every so many seconds, moved into a pause when one is right there. */
-T.everySeconds=function(quiet,a,b,seconds){
-  const w=T.trim(quiet,a,b),out=[];let from=w.s;
+T.everySeconds=function(quiet,a,b,seconds,skips){
+  return kept(quiet,a,b,skips).flatMap(w=>steps(quiet,w,seconds));
+};
+function steps(quiet,w,seconds){
+  const out=[];let from=w.s;
   for(let t=w.s+seconds;t<w.e-MIN*2;t+=seconds){
     let pause=null,best=.31;
     for(const q of quiet){const d=Math.max(0,q[0]-t,t-q[1]);if(d<best){best=d;pause=q}}
@@ -62,7 +75,7 @@ T.everySeconds=function(quiet,a,b,seconds){
   }
   out.push(T.line(from,w.e));
   return out;
-};
+}
 /* Where scissors at time t really cut: inside a pause when one is near.
    "late" allows for the hand being slower than the ear. */
 T.cutPoint=function(quiet,t,late){
@@ -81,6 +94,22 @@ T.fill=function(L,rows,k){
 T.joinWords=function(a,b,k){
   const x=a.w[k],y=b.w[k];
   a.w[k]=x&&y?x+(b.j[k]?"":/\n/.test(x+y)?"\n":" ")+y:x+y;
+};
+/* Leaving out a piece of sound keeps every word: they move up to the lines
+   that remain, and anything over waits in the last line. */
+T.wordsUp=function(L,i,k){
+  const w=L.map(l=>[l.w[k],l.j[k]]),n=w.length;
+  if(!T.rows(w[i][0]).length)return;
+  const last=[[w[n-2][0],w[n-1][0]].filter(Boolean).join("\n"),0];
+  const rest=L.filter((_,x)=>x!==i);
+  const flow=[...w.slice(0,n-2),last];
+  rest.forEach((l,x)=>{[l.w[k],l.j[k]]=flow[x]});
+};
+/* The reverse: waiting words move down again, otherwise the new line is empty. */
+T.wordsDown=function(L,i,k){
+  const w=L.filter((_,x)=>x!==i).map(l=>[l.w[k],l.j[k]]),over=T.rows(w[w.length-1][0]);
+  const flow=over.length>1?[...w.slice(0,-1),[over[0],w[w.length-1][1]],[over.slice(1).join("\n"),0]]:[...w.slice(0,i),["",0],...w.slice(i)];
+  L.forEach((l,x)=>{[l.w[k],l.j[k]]=flow[x]});
 };
 /* 16-bit mono WAV of one stretch. */
 T.wav=function(pcm,rate,s,e){
