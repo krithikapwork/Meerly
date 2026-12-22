@@ -40,7 +40,7 @@ a practice range and does not restrict access within a lesson.
 
 Open the home gear or Storage & downloads in playback settings.
 Refresh reloads the current class and assignments. Clear downloads removes
-student R2 audio. Reset also removes the five student playback preferences.
+student R2 audio. Reset also removes the four student playback preferences.
 Both preserve the link, installed app shell, legacy Drive storage and teacher data.
 
 The student stores up to 100 decimal MB of audio in IndexedDB, evicting the

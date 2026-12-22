@@ -547,7 +547,6 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       var line = M.current.lines[idx];
       if (!line) return;
       curIdx = idx; gen++;
-      if (M.applyPart) M.applyPart(line);
       var len = Math.max(0.1, line.ytEnd - line.ytStart);
       var a = line.ytStart + (line.start || 0) * len;
       segEnd = line.ytStart + (line.end == null ? 1 : line.end) * len;
@@ -607,6 +606,14 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         if (!M.playing || myGen !== gen || !player) return;
         var t = 0;
         try { t = player.getCurrentTime() || 0 } catch (e) {}
+        if (M.liveTrim) {
+          var from = line.ytStart + line.start * len, to = line.ytStart + line.end * len;
+          if (from !== segStart || to !== segEnd) {
+            segStart = from; segEnd = to; segLen = to - from;
+            if (t < from || t >= to) try { player.seekTo(from, true) } catch (e) {}
+          }
+          if (M.paintProgress) M.paintProgress((t - segStart) / segLen);
+        }
         if (Math.abs(t - lastT) > 0.01) { lastT = t; lastProgress = Date.now() }
         else if (Date.now() - lastProgress > 3000) {
           if (!stallRetried) {

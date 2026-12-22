@@ -194,23 +194,25 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v61)
+## One practice screen (R2 student app, v62)
 
-Replaces play modes, List / Focus, previous / next, Select all / Clear all
-and portion sliders in the R2 student app. The teacher link is unchanged.
+Replaces List / Focus, previous / next, line selection and separate play
+mode settings in the R2 student app. The teacher link is unchanged.
 
-- **Tap a line's words**: that line loops until it is tapped again or
-  stopped. The checked set does not change.
-- **Check marks** choose one unbroken set. Drag down them to choose a
-  range. Tapping an unchecked line extends the set to it, filling any gap.
-  Tapping a checked line unchecks it and those after it; tapping the first
-  unchecks only that line. The top check selects all or none.
-- The main button names what it plays: "Loop all 10", "Loop lines 1–3".
-- **Your turn after**: ½ line, 1 line (default), 2 lines or No pause.
-  The voice recites that much, then the learner has one turn. No pause
-  means reciting along. The choice is remembered on the device. An odd
-  last line is practised alone.
-- A half line is cut at the quietest 0.1 s between 35% and 65% of a
-  PCM16 WAV clip. YouTube, compressed audio and segments of a full
-  recording use the midpoint.
-- Both choices can change during playback. Code: `repeat-size.js`.
+- **Practice** on a home card shows only the assigned lines. A lesson from
+  the full library shows every line.
+- Three choices on the screen: **Repeat twice after teacher** (default),
+  **Repeat once after teacher**, **Recite along**. Remembered on the device.
+- **Tap any line** to play from there. After its turns, the next line
+  plays, then the first again after the last, until Stop.
+- **Loop icon** on each line keeps repeating that line. Tapping it on
+  another line starts that line. Tapping it again moves on after the
+  current turns. Play starts at the looped line when there is one.
+- **Short waveform** under the active line (playing or last tapped, the
+  first line on opening) and under any line cut short: drag either end to practise part of
+  that line. Every turn uses the same part, also when changed while
+  playing. The ends snap back to the whole line. Parts reset when the
+  lesson is reopened.
+- PCM16 WAV clips show their real waveform. YouTube, compressed audio and
+  segments of a full recording show a plain bar with the same handles.
+- Code: `practice-lines.js`.

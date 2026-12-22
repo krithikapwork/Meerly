@@ -1,0 +1,225 @@
+/* The practice list. Lines play in order from wherever the learner taps.
+   Each line has a loop button, to stay on it. The active line shows a short
+   waveform whose ends can be dragged to practise only part of it. The player asks
+   nextStep() what follows each clip. */
+(function(M){
+  if(!M.useR2)return;
+  const $=id=>document.getElementById(id);
+  const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
+  const BAR_COUNT=48,MIN=.08;
+  let pos=-1,turnNow=0,loop=null,wanted=null,dragging=null;
+  const repeats=()=>({along:0,repeat:1,twice:2})[M.mode()];
+
+  M.liveTrim=true;
+  /* Only the active line, and lines cut short, show their waveform. */
+  function setActive(i){
+    pos=i;
+    M.current.lines.forEach((l,n)=>l.el?.classList.toggle("active",n===i));
+  }
+  M.beginStep=function(i){setActive(i);turnNow=0;return i};
+  /* turn: 0 = guide voice, then the learner's one or two turns. */
+  M.nextStep=function(turn){
+    if(turn<repeats())turnNow=turn+1;
+    else{
+      turnNow=0;
+      if(loop!==pos)setActive(M.nextSelected(pos));
+    }
+    return pos<0?null:{idx:pos,turn:turnNow};
+  };
+  const firstLine=M.playStartIndex;
+  M.playStartIndex=()=>loop!==null&&!M.current.lines[loop]?.error?loop:firstLine();
+
+  function play(i){
+    const line=M.current.lines[i];
+    if(M.playing)M.stop();
+    // iOS only allows sound straight from a tap, so wait for the clip.
+    wanted=line.ready===false?i:null;
+    if(wanted!==null){M.refreshButtons();return}
+    // Inside this tap, allow every later line to start on its own.
+    M.current.lines.forEach((l,n)=>{if(n!==i&&l.sel&&!l.error)M.primeEl(l.mediaEl,l)});
+    M.startFromLine(i,false);
+  }
+  M.tapLine=function(i){
+    if(loop!==i)loop=null;
+    play(i);
+  };
+  function toggleLoop(i){
+    if(loop===i)loop=null;
+    else{
+      loop=i;
+      if(!M.playing||pos!==i){play(i);return}
+    }
+    M.refreshButtons();
+  }
+
+  /* Read PCM16 WAV samples directly because decoding many clips can stall
+     mobile WebKit. Other formats get a plain bar with the same handles. */
+  M.wavBars=function(bytes){
+    const v=new DataView(bytes);
+    if(v.byteLength<44||v.getUint32(0)!==0x52494646||v.getUint32(8)!==0x57415645)return null;
+    let step=0;
+    for(let at=12;at+8<=v.byteLength;){
+      const id=v.getUint32(at),length=v.getUint32(at+4,true);
+      at+=8;
+      if(id===0x666d7420){
+        if(v.getUint16(at,true)!==1||v.getUint16(at+14,true)!==16)return null;
+        step=v.getUint16(at+12,true);
+      }
+      if(id===0x64617461&&step){
+        const samples=Math.floor(Math.min(length,v.byteLength-at)/step),bars=[];
+        for(let b=0;b<BAR_COUNT;b++){
+          const end=Math.floor((b+1)*samples/BAR_COUNT);
+          let top=0;
+          for(let j=Math.floor(b*samples/BAR_COUNT);j<end;j+=8)
+            top=Math.max(top,Math.abs(v.getInt16(at+j*step,true)));
+          bars.push(top);
+        }
+        const loudest=Math.max(...bars);
+        return loudest?bars.map(n=>n/loudest):null;
+      }
+      at+=length+(length%2);
+    }
+    return null;
+  };
+  M.showWave=async function(line){
+    const wave=line.wave;
+    if(!wave||line.segment)return;
+    try{
+      if(!line.waveBars)line.waveBars=M.wavBars(await (await fetch(line.mediaEl.src)).arrayBuffer());
+      if(!line.waveBars||line.wave!==wave)return;
+      wave.querySelector(".bars").replaceChildren(...line.waveBars.map(n=>{
+        const bar=document.createElement("i");
+        bar.style.height=Math.max(10,Math.round(n*100))+"%";
+        return bar;
+      }));
+      wave.classList.remove("plain");
+      paintTrim(line);
+    }catch{}
+  };
+
+  function paintTrim(line){
+    const {wave,start,end}=line;
+    wave.style.setProperty("--a",start*100+"%");
+    wave.style.setProperty("--b",end*100+"%");
+    wave.classList.toggle("trimmed",start>0||end<1);
+    wave.querySelectorAll("i").forEach((bar,n)=>{
+      const mid=(n+.5)/BAR_COUNT;
+      bar.classList.toggle("out",mid<start||mid>end);
+    });
+    const [left,right]=wave.querySelectorAll("[role=slider]");
+    left.setAttribute("aria-valuenow",Math.round(start*100));
+    right.setAttribute("aria-valuenow",Math.round(end*100));
+  }
+  function trim(line,part,a,b){
+    // Snap to the ends, so the whole line is easy to get back.
+    if(part==="start")line.start=a<.03?0:clamp(a,0,line.end-MIN);
+    else line.end=b>.97?1:clamp(b,line.start+MIN,1);
+    paintTrim(line);
+  }
+  function waveform(line,i){
+    const wave=document.createElement("div");
+    wave.className="trimWave plain";
+    wave.innerHTML='<div class="rail"><span class="bars"></span><span class="read"></span></div>';
+    const rail=wave.firstChild;
+    for(const part of ["start","end"]){
+      const thumb=document.createElement("span");
+      thumb.className=part;thumb.tabIndex=0;
+      thumb.setAttribute("role","slider");
+      thumb.setAttribute("aria-label","Line "+(i+1)+" "+part);
+      thumb.setAttribute("aria-valuemin","0");
+      thumb.setAttribute("aria-valuemax","100");
+      thumb.onkeydown=e=>{
+        const step={ArrowLeft:-.05,ArrowDown:-.05,ArrowRight:.05,ArrowUp:.05,Home:-1,End:1}[e.key];
+        e.stopPropagation();
+        if(!step)return;
+        e.preventDefault();
+        trim(line,part,line.start+step,line.end+step);
+      };
+      rail.append(thumb);
+    }
+    // Drag either end. A plain tap here plays the line like the words do.
+    let moved=false;
+    wave.onpointerdown=e=>{
+      moved=false;
+      if(dragging||!e.isPrimary||e.button||line.error)return;
+      const box=rail.getBoundingClientRect(),at=(e.clientX-box.left)/box.width;
+      const part=Math.abs(at-line.start)<=Math.abs(at-line.end)?"start":"end";
+      dragging={wave,part,id:e.pointerId,x:e.clientX,width:box.width,from:line[part]};
+      wave.setPointerCapture(e.pointerId);
+    };
+    wave.onpointermove=e=>{
+      const d=dragging;
+      if(d?.wave!==wave||d.id!==e.pointerId)return;
+      const dx=e.clientX-d.x;
+      if(!moved&&Math.abs(dx)<5)return;
+      moved=true;wave.classList.add("dragging");
+      trim(line,d.part,d.from+dx/d.width,d.from+dx/d.width);
+    };
+    wave.onpointerup=wave.onpointercancel=wave.onlostpointercapture=e=>{
+      if(dragging?.wave!==wave||dragging.id!==e.pointerId)return;
+      dragging=null;wave.classList.remove("dragging");
+    };
+    wave.onclick=e=>{if(moved){moved=false;e.stopPropagation()}};
+    return wave;
+  }
+
+  M.openSetup=function(){
+    pos=-1;turnNow=0;loop=wanted=dragging=null;
+    M.current.lines.forEach((line,i)=>{
+      line.wave=line.loopBtn=null;
+      if(!line.el||line.error)return;
+      line.el.setAttribute("role","group");
+      line.el.removeAttribute("aria-pressed");
+      const button=document.createElement("button");
+      button.type="button";button.className="loop";
+      button.setAttribute("aria-label","Loop line "+(i+1));
+      button.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
+      button.onclick=e=>{e.stopPropagation();toggleLoop(i)};
+      button.onkeydown=e=>e.stopPropagation();
+      line.loopBtn=button;
+      line.wave=waveform(line,i);
+      line.el.append(line.wave,button);
+      paintTrim(line);
+      if(line.waveBars)M.showWave(line);
+    });
+    setActive(M.nextSelected(-1));
+    M.refreshButtons();
+  };
+
+  M.phaseText=function(){
+    if(M.playing)return !repeats()?"Recite along":!turnNow?"Listen":
+      "Your turn"+(repeats()>1?" · "+turnNow+" of 2":"");
+    if(wanted!==null&&M.current.lines[wanted]?.ready===false)
+      return "Line "+(wanted+1)+" is still loading";
+    return "Tap any line to start there";
+  };
+  M.paintSetup=function(){
+    M.current.lines.forEach((l,i)=>{
+      l.loopBtn?.setAttribute("aria-pressed",String(loop===i));
+      if(l.wave&&(!M.playing||pos!==i))l.wave.style.setProperty("--read",l.start*100+"%");
+    });
+  };
+  M.paintProgress=function(fraction){
+    const line=M.playing&&M.current?.lines[pos];
+    if(!line?.wave)return;
+    line.wave.style.setProperty("--read",
+      100*(line.start+clamp(fraction,0,1)*(line.end-line.start))+"%");
+  };
+
+  // The three choices sit on the practice screen instead of in settings.
+  const modes=$("modeList");
+  for(const [mode,text] of [["twice","Repeat twice after teacher"],["repeat","Repeat once after teacher"],["along","Recite along"]]){
+    const button=modes.querySelector('[data-mode="'+mode+'"]');
+    button.lastElementChild.textContent=text;
+    modes.append(button);
+  }
+  $("practiceSetup").append(modes);
+  let saved;
+  try{saved=M.preferences.meerlyMode}catch{}
+  if(!["repeat","along"].includes(saved))saved="twice";
+  M.showMode=mode=>modes.querySelectorAll(".mode").forEach(b=>
+    b.setAttribute("aria-checked",String(b.dataset.mode===mode)));
+  M.showMode(saved);
+  modes.addEventListener("click",()=>M.refreshButtons());
+  $("practiceSetup").classList.remove("hidden");
+})(window.MeerlyStudent);

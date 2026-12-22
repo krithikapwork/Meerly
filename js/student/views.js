@@ -33,7 +33,7 @@
   $("restoreDefaults").onclick=()=>{
     $("scriptDevanagari").click();
     setSpeed(1);
-    M.setSize(1);
+    document.querySelector('[data-mode="twice"]').click();
     $("settingsDone").click();
   };
   settings.onclick=()=>{M.stop();M.show("settingsScreen")};
@@ -132,20 +132,12 @@
   };
 
   M.openView=()=>M.openSetup();
-  M.paintProgress=fraction=>{
-    const line=M.playing&&M.current?.lines[M.cur];
-    if(!line?.el)return;
-    // Half a line fills only its half of the bar.
-    const read=line.start+fraction*(line.end-line.start);
-    line.el.style.setProperty("--from",line.start*100+"%");
-    line.el.style.setProperty("--read",Math.min(100,Math.max(0,read*100))+"%");
-  };
   M.paintView=function(){
     if(!M.current?.lines||screen.classList.contains("loading-lesson"))return;
     const quiet=M.playing&&M.current.lines.some(l=>l.el?.classList.contains("waiting"));
     screen.classList.toggle("running",!!M.playing);
     screen.classList.toggle("quiet",!!quiet);
-    const text=M.phaseText(quiet);
+    const text=M.phaseText();
     if($("phase").textContent!==text)$("phase").textContent=text;
     M.paintSetup();
   };

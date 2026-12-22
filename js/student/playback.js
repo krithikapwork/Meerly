@@ -151,7 +151,6 @@ M.playLine=function playLine(idx,fromTimer,turn){
       else M.failStop(idx,{reason:"file couldn't load"},waitLine.mediaEl)});
     return;
   }
-  if(M.applyPart)M.applyPart(waitLine);
   var mySeg=++M.seg;
   M.cur=idx;
   var line=M.current.lines[idx],m=M.mediaFor(line);
@@ -169,7 +168,7 @@ M.playLine=function playLine(idx,fromTimer,turn){
   try{m.preservesPitch=true}catch(e){}
   m.playbackRate=(+M.$("speed").value>0?+M.$("speed").value:1);
   if(line.end-line.start<0.02999){line.start=0;line.end=1}
-  var startFrac=line.start;
+  var startFrac=line.start,previousEnd=line.end;
   var FS=window.MeerlyFullSong,seg=FS&&FS.isSegment(line);
   function segStartT(){return seg?FS.segStart(line):startFrac*dur}
   function segEndT(d){return seg?FS.segEnd(line):
@@ -312,6 +311,12 @@ M.playLine=function playLine(idx,fromTimer,turn){
     var endT=seg?FS.segEnd(line):
       (dur?(line.end<0.999?line.end*dur:dur):Infinity);
     var ct=m.currentTime;
+    // When a handle moves past the playhead, stay on this line.
+    const shortened=line.end<previousEnd;
+    previousEnd=line.end;
+    if(M.liveTrim&&dur&&!seekPending&&(ct<startT-.025||(shortened&&ct>=endT))){
+      armed=false;seekToStart();
+    }
     if(M.paintProgress&&endT>startT)M.paintProgress((ct-startT)/(endT-startT));
     if(Math.abs(ct-lastCt)>0.01){lastCt=ct;lastProgress=Date.now()}
     else if(Date.now()-lastProgress>3000&&!endHandled){

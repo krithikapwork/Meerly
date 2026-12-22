@@ -24,7 +24,7 @@
     }
     location.replace("?class="+encodeURIComponent(value));
   };
-  const prefs=["meerlyMode","meerlySpeed","meerlyYourTurnVolume","meerlyCaptionScript","meerlyChunk"];
+  const prefs=["meerlyMode","meerlySpeed","meerlyYourTurnVolume","meerlyCaptionScript"];
   M.preferences={};
   for(const key of prefs)Object.defineProperty(M.preferences,key,{
     get(){return localStorage.getItem(prefix+key)},

@@ -568,7 +568,7 @@ body{overflow-x:hidden}
 /* Student practice */
 .student .home-brand .app-title,.student .current-snippet,
 .student #settingsScreen :is(.speed-head,.speed-marks,.speed-ends,input,.settings-label,.mode-list),
-.student .loading-lesson :is(#allRow,#phase),
+.student .loading-lesson #phase,
 .student #practiceScreen.running #playBtn,
 .student #practiceScreen:not(.running) #stopBtn,
 .student #practiceScreen .now-badge{display:none}
@@ -628,33 +628,42 @@ body{overflow-x:hidden}
  .student .current-practice{padding:0 9px}
 }
 
-/* One practice screen: when to repeat, which lines, then Loop. */
+/* One practice screen: how to repeat, then the lines. */
 .student #practiceScreen .select-row,
 .student .loading-lesson #practiceSetup{display:none}
-#practiceSetup{flex:none;margin-top:6px;color:#721933}
-#sizeLabel{font:600 15px/1.3 system-ui;margin-bottom:6px}
-#sizeRow{display:flex;gap:6px}
-#sizeRow button{flex:1 1 auto;min-height:44px;padding:0 6px;border:1px solid #d9b98a;border-radius:22px;background:none;color:inherit;font:600 15px system-ui;white-space:nowrap}
-#sizeRow button[aria-pressed=true]{background:#721933;border-color:#721933;color:white}
-#allRow{flex:none;display:flex;align-items:center;border-bottom:1px solid #dcccb7;color:#721933;font:600 15px system-ui}
-#allRow.hidden{display:none}
-.check{flex:none;width:44px;min-height:44px;padding:0;border:0;background:none;display:grid;place-items:center;align-self:stretch;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#allRow .check{touch-action:manipulation}
-.check:before{content:"";box-sizing:border-box;width:24px;height:24px;border:2px solid #907a63;border-radius:7px;background:#fffaf0;color:white;text-align:center;font:700 17px/20px system-ui}
-.check[aria-checked=true]:before{content:"✓";background:#721933;border-color:#721933}
-.check[aria-checked=mixed]:before{content:"–";background:#721933;border-color:#721933}
-.student #practiceScreen #lines{gap:0}
-.student #practiceScreen #lines .line.caption-line{position:relative;align-items:center;gap:6px;min-height:52px;padding:0 10px 0 0;border:0;border-bottom:1px solid #eadfcd;border-radius:0;color:#442524;background:none;transition:none}
-.student #practiceScreen #lines .caption-text{padding:9px 0;line-height:1.45}
-.student #practiceScreen #lines .caption-num{margin:0;min-width:18px;text-align:left}
-.student #practiceScreen.running #lines .in-chunk{background:#fae9d5}
+#practiceSetup{flex:none;margin-top:8px}
+#practiceSetup .mode-list{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#practiceSetup .mode{display:grid;place-items:center;min-height:52px;padding:6px 4px;border:1px solid #d9b98a;border-radius:14px;background:none;box-shadow:none;color:#721933}
+#practiceSetup .mode[aria-checked=true]{background:#721933;border-color:#721933;color:white}
+#practiceSetup .mode .radio{display:none}
+#practiceSetup .mode-name{font:600 14px/1.25 system-ui;color:inherit;text-align:center}
+.student #practiceScreen #lines{gap:0;border-top:1px solid #dcccb7}
+.student #practiceScreen #lines .line.caption-line{display:grid;grid-template-columns:18px minmax(0,1fr) 48px;column-gap:6px;align-items:baseline;padding:6px 0 6px 6px;border:0;border-bottom:1px solid #eadfcd;border-radius:0;color:#442524;background:none;box-shadow:none;transition:none}
+.student #practiceScreen #lines .caption-num{grid-column:1;grid-row:1;margin:0;min-width:0;text-align:left}
+.student #practiceScreen #lines .caption-text{grid-column:2;grid-row:1;padding:0;line-height:1.4}
+.student #lines .line-error{display:flex!important}
 .student #practiceScreen.running #lines .playing-now{background:#721933;color:white}
-.student #practiceScreen.running #lines .waiting{background:#d4f2e7;color:#084b36;box-shadow:none}
-.student #practiceScreen.running #lines :is(.playing-now,.waiting) .caption-text{font-size:23px}
-@media(max-height:680px){.student #practiceScreen.running #lines :is(.playing-now,.waiting) .caption-text{font-size:18px}}
-.student .line.playing-now .check[aria-checked=true]:before{border-color:#fffaf0}
-.student .line:is(.playing-now,.waiting):after{content:"";position:absolute;bottom:0;height:5px;left:var(--from,0);width:calc(var(--read,0%) - var(--from,0%));background:#ffdb91}
-.student .line.waiting:after{background:#11634c}
+.student #practiceScreen.running #lines .waiting{background:#d4f2e7;color:#084b36}
+.loop{grid-column:3;grid-row:1;align-self:center;width:48px;height:48px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:#907a63}
+.loop[aria-pressed=true]{background:#ffdb91;color:#671127}
+.playing-now .loop[aria-pressed=false]{color:#f2d9c4}
+.waiting .loop[aria-pressed=false]{color:#11634c}
+.line:not(.active) .trimWave:not(.trimmed){display:none}
+.trimWave{grid-column:1/3;grid-row:2;min-height:50px;display:flex;align-items:center;padding:0 12px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.trimWave .rail{position:relative;width:100%;height:24px;color:#b98f5e}
+.trimWave .bars{position:absolute;inset:0;display:flex;align-items:center;gap:2px}
+.trimWave.plain .bars{height:4px;top:10px;border-radius:2px;background:currentColor;opacity:.5}
+.trimWave i{flex:1;min-width:0;border-radius:2px;background:currentColor}
+.trimWave i.out{opacity:.25}
+.trimWave .read{position:absolute;top:-3px;bottom:-3px;width:2px;left:var(--read,0%);background:currentColor;opacity:0}
+.trimWave [role=slider]{position:absolute;top:50%;width:18px;height:36px;transform:translate(-50%,-50%);border:2px solid #a66d42;border-radius:9px;background:#fffaf0}
+.trimWave .start{left:var(--a)}
+.trimWave .end{left:var(--b)}
+.trimWave.trimmed [role=slider],.trimWave.dragging [role=slider]{background:#ffdb91}
+.trimWave [role=slider]:focus-visible{outline:3px solid #08674d;outline-offset:2px}
+.running .playing-now .rail{color:#ffdb91}
+.running .waiting .rail{color:#11634c}
+.running :is(.playing-now,.waiting) .read{opacity:1}
 
 .student #rate{display:grid;grid-template-columns:repeat(3,44px);align-items:center;background:#f6e9d5;color:#721933;border-radius:24px;overflow:hidden}
 .student #rate button{width:44px;height:46px;padding:0;background:none;color:inherit;border:none;font:500 24px system-ui;touch-action:manipulation}
@@ -665,6 +674,5 @@ body{overflow-x:hidden}
 @media(max-width:360px){
  .student #practiceScreen .bottom-bar{margin-inline:-6px}
  .student #practiceScreen .big-btn{padding:0 2px;min-width:0}
- #sizeRow{gap:4px}
- #sizeRow button{font-size:14px;padding:0 3px}
+ #practiceSetup .mode-name{font-size:13px}
 }

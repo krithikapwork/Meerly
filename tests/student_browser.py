@@ -130,37 +130,38 @@ with sync_playwright() as pw:
         fail = ''
         route(held.pop())
         t.wait_for_function('!document.querySelector("#playBtn").disabled')
-        assert t.inner_text('#playLabel') == 'Loop all 9'
+        assert t.inner_text('#playLabel') == 'Play'
         tap('#settingsBtn')
         tap('#scriptEnglish')
         tap('#settingsDone')
-        selected=lambda: t.evaluate("MeerlyStudent.current.lines.flatMap((l,i)=>l.sel?[i+1]:[])")
-        chunks=lambda: t.evaluate("MeerlyStudent.chunks().map(c=>c.map(p=>[p.idx+1,p.half]))")
-        check=lambda n: t.locator('#lines .check').nth(n-4).tap()
-        # The assignment is lines 4-12. Every choice stays one unbroken run.
-        assert selected()==list(range(4,13))
-        check(8); assert selected()==[4,5,6,7]
-        check(4); assert selected()==[5,6,7]
-        assert t.inner_text('#playLabel')=='Loop lines 5–7'
-        check(10); assert selected()==[5,6,7,8,9,10]
-        tap('#allLines'); assert selected()==list(range(4,13))
-        tap('#allLines'); assert selected()==[] and t.is_disabled('#playBtn')
-        check(6); assert selected()==[6] and t.inner_text('#playLabel')=='Loop line 6'
-        # Drag from line 4 beyond the bottom edge: the list scrolls along.
-        t.evaluate("lines.scrollTop=0")
-        a=t.locator('#lines .check').first.bounding_box()
-        bottom=t.evaluate("lines.getBoundingClientRect().bottom")
-        t.mouse.move(a['x']+20,a['y']+20); t.mouse.down(); t.mouse.move(a['x']+20,bottom-4,steps=6)
-        t.wait_for_function("MeerlyStudent.current.lines[11].sel",timeout=9000); t.mouse.up()
-        assert selected()==list(range(4,13))
-        check(7); assert selected()==[4,5,6]
-        tap('[data-size="2"]')
-        assert chunks()==[[[4,0],[5,0]],[[6,0]]]
-        tap('[data-size="0.5"]')
-        assert chunks()[:3]==[[[4,1]],[[4,2]],[[5,1]]]
+        line=lambda n: t.locator('#lines .line').nth(n-4)
+        state=lambda: t.evaluate("MeerlyStudent.playing && MeerlyStudent.cur+1")
+        def drag_end(n,part,delta):
+            # Resting the pointer on the end handle, then moving it.
+            line(n).scroll_into_view_if_needed()
+            h=line(n).locator('.'+part).bounding_box()
+            width=line(n).locator('.rail').bounding_box()['width']
+            x,y=h['x']+h['width']/2,h['y']+h['height']/2
+            t.mouse.move(x,y); t.mouse.down(); t.mouse.move(x+delta*width,y,steps=6); t.mouse.up()
+        assert t.locator('.trimWave').count()==9 and t.locator('.loop').count()==9
+        t.wait_for_function("document.querySelectorAll('.trimWave.plain').length===0")
+        assert t.locator('.trimWave:visible').count()==1
+        drag_end(4,'end',-.4); drag_end(4,'start',.2)
+        part=t.evaluate("(()=>{const l=MeerlyStudent.current.lines[3];return [l.start,l.end]})()")
+        assert abs(part[0]-.2)<.03 and abs(part[1]-.6)<.03, part
+        assert not state()
+        line(5).locator('.caption-text').tap(); assert state()==5
+        assert t.locator('.trimWave:visible').count()==2 # active, and the shortened line
+        line(5).locator('.loop').tap()
+        assert state()==5 and line(5).locator('.loop').get_attribute('aria-pressed')=='true'
+        line(7).locator('.caption-text').tap()
+        assert state()==7 and t.locator('.loop[aria-pressed=true]').count()==0
+        line(6).locator('.loop').tap(); assert state()==6
+        tap('#stopBtn')
+        tap('#playBtn'); assert state()==6
+        line(6).locator('.loop').tap(); assert state()==6; tap('#stopBtn')
+        assert t.locator('.loop[aria-pressed=true]').count()==0
         snap('range')
-        tap('#allLines')
-        if w!=390: tap('[data-size="1"]')
         if w==390:
             for _ in range(4): tap('#faster')
             assert t.is_disabled('#faster') and t.inner_text('#rateLabel')=='2×'
@@ -168,7 +169,7 @@ with sync_playwright() as pw:
         t.wait_for_function('document.querySelector("audio").currentTime>0.05')
         if w==390:
             assert t.evaluate('MeerlyStudent.curMedia.playbackRate===2')
-            t.wait_for_function("phase.innerText==='Your turn · first half'")
+            t.wait_for_function("phase.innerText==='Your turn · 1 of 2'")
             assert t.evaluate('MeerlyStudent.curMedia.volume > .006 && MeerlyStudent.curMedia.volume < .008')
         assert t.is_visible('#lines') and t.is_visible('#stopBtn')
         for _ in range(6 if w==390 else 2): tap('#slower')
@@ -181,7 +182,7 @@ with sync_playwright() as pw:
         tap('#settingsBtn')
         snap('settings')
         tap('#settingsDone')
-        tap('[data-size="0"]')
+        tap('[data-mode=along]')
         tap('#practiceBack')
         tap('button.lesson')
         t.wait_for_selector('.line',state='attached')
@@ -209,7 +210,7 @@ with sync_playwright() as pw:
         t.wait_for_selector('.line',state='attached')
         tap('#settingsBtn')
         assert t.inner_text('#rateLabel')=='0.75×'
-        assert t.locator('[data-size="0"]').get_attribute('aria-pressed') == 'true'
+        assert t.locator('[data-mode=along]').get_attribute('aria-checked') == 'true'
         if w == 390:
             t.on("dialog", lambda dialog: dialog.accept())
             t.wait_for_function("document.querySelector('audio')?.src.startsWith('blob:')")
@@ -249,11 +250,11 @@ with sync_playwright() as pw:
             tap("#downloads form button")
             open_audio()
             refresh("#clearDownloads")
-            assert t.evaluate("localStorage['meerly.student.meerlyChunk']")=="0"
+            assert t.evaluate("localStorage['meerly.student.meerlyMode']")=="along"
             tap("#gearBtn")
             t.wait_for_function("storageStatus.innerText.includes('0 lessons')")
             refresh("#resetStudent")
-            assert t.evaluate("localStorage['meerly.student.meerlyChunk']") is None
+            assert t.evaluate("localStorage['meerly.student.meerlyMode']") is None
             assert t.evaluate("localStorage.meerlyMode")=="unchanged"
             t.evaluate("""async () => {
               const M=MeerlyStudent, store=M.audioStore;
