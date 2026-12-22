@@ -1,11 +1,10 @@
 /* Wave and Lines: two views of one lesson over the same controls. T.editor.open(lesson, pcm, rate)
-   edits lesson.state = {parts:[{a,b,L,src,moved}],p,cur,k,tight}: a part is a
+   edits lesson.state = {parts:[{a,b,L,src,moved}],p,cur,k}: a part is a
    stretch of the recording, src holds pasted rows until every row has a line,
-   and skip lists the pieces that are left out of the lesson. tight means
-   silences are left out of every line. */
+   and skip lists the pieces that are left out of the lesson. */
 (function(T){
 const $=i=>document.getElementById(i),MIN=T.MIN;
-let S,P,lesson,pcm,rate,dur,peaks,quiet,pos=0,v0=0,vd=1,hist=[],step=1,speed=1,hush=[];
+let S,P,lesson,pcm,rate,dur,peaks,quiet,pos=0,v0=0,vd=1,hist=[],step=1,speed=1;
 const au=new Audio();let url=null,playing=false,only=false,loop=-1,held=null,gap,stopAt=0,from0=0,run=0;
 const L=()=>P.L,both=f=>[0,1].forEach(f),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const first=()=>S.parts.slice(0,S.p).reduce((n,p)=>n+p.L.length,0);
@@ -210,7 +209,6 @@ function tick(me){
   if(!au.seeking)pos=clamp(au.currentTime,from0,stopAt);
   if(au.ended)pos=stopAt;
   /* playing on from a line passes over what is left out */
-  if(S.tight&&!au.seeking){const x=hush.find(x=>pos>=x[0]&&pos<x[1]-.03);if(x){pos=Math.min(stopAt,x[1]);if(x[1]<stopAt)au.currentTime=x[1]}}
   if(!only&&!au.seeking){const x=P.skip.find(x=>pos>=x.s&&pos<x.e-.05&&from0<x.s);if(x){if(x.e>=P.b-.1)pos=stopAt;else{pos=x.e;au.currentTime=x.e}}}
   if(!only){const i=at(pos);if(i>=0&&i!==S.cur){S.cur=i;mark()}}
   if(pos>v0+vd*.97||pos<v0)v0=view(pos-vd*.1);
@@ -258,7 +256,6 @@ function draw(){
   const X=t=>(t-v0)/vd*w,q=seq(),target=near(q),n0=first(),thick=clamp(w*(P.b-P.a)/vd/q.length*.15,1,5);
   q.forEach(l=>{const a=X(l.s),b=X(l.e);if(b<0||a>w)return;g.fillStyle=l.i<0?"#e3dcd2":l.i===S.cur?"#f3d48c":"#f8edd3";g.fillRect(a,0,b-a,h)});
   bars(g,w,h,v0,vd,3);
-  if(S.tight){g.fillStyle="#fffdf6e8";hush.forEach(([a,b])=>{if(X(b)>0&&X(a)<w)g.fillRect(X(a),0,X(b)-X(a),h)})}
   buttons=[];
   q.forEach((l,i)=>{
     const a=i?X(red(q,i)):Math.max(0,X(l.s)),b=i<q.length-1?X(red(q,i+1)):w,x0=Math.max(0,a),x1=Math.min(w,b);
@@ -293,7 +290,7 @@ function mark(stay){
 function size(t){t.style.height="auto";t.style.height=t.scrollHeight+2+"px"}
 function render(focus,stay){
   S.cur=clamp(S.cur,0,L().length-1);parts();
-  $("glue").disabled=L().length+P.skip.length<2;$("undo").disabled=!hist.length;$("k0").setAttribute("aria-pressed",S.k===0);$("k1").setAttribute("aria-pressed",S.k===1);$("tight").setAttribute("aria-pressed",!!S.tight);
+  $("glue").disabled=L().length+P.skip.length<2;$("undo").disabled=!hist.length;$("k0").setAttribute("aria-pressed",S.k===0);$("k1").setAttribute("aria-pressed",S.k===1);
   if(step===1){draw();return}
   const box=$("list"),top=box.scrollTop,k=S.k,n0=first();
   box.replaceChildren(...L().map((l,i)=>{
@@ -331,7 +328,6 @@ $("play").onclick=()=>{if(playing||loop>=0){stop();draw()}else play(pos>=P.b-.1?
 $("cut").onclick=cut;$("glue").onclick=glue;$("auto").onclick=()=>split();$("rest").onclick=moveRest;
 $("every").onclick=()=>{const n=clamp(parseFloat($("sec").value)||5,1,600);$("sec").value=n;split(n)};
 $("speed").replaceChildren(...[.5,.75,1].map(v=>{const b=mk("button","",v+"×","Speed "+v,()=>{speed=v;au.defaultPlaybackRate=au.playbackRate=v;[...$("speed").children].forEach(x=>x.setAttribute("aria-pressed",x===b))});b.setAttribute("aria-pressed",v===speed);return b}));
-$("tight").onclick=()=>{keep();S.tight=!S.tight;render(null,true);say("")};
 $("zi").onclick=()=>zoom(.6);$("zo").onclick=()=>zoom(1/.6);
 $("undo").onclick=()=>{const on=step===2&&loop>=0;stop();undo();if(on){again(S.cur);mark()}};
 $("over").onclick=()=>{
@@ -381,17 +377,17 @@ new ResizeObserver(()=>{if(P&&!$("editor").hidden){draw();document.querySelector
 
 T.editor={
   open(x,samples,hz){
-    lesson=x;pcm=samples;rate=hz;dur=pcm.length/hz;({peaks,quiet}=T.listen(pcm,hz));hush=T.silences(quiet);
+    lesson=x;pcm=samples;rate=hz;dur=pcm.length/hz;({peaks,quiet}=T.listen(pcm,hz));
     if(url){URL.revokeObjectURL(url);url=null}
     hist=[];held=null;
     if(x.state)S=JSON.parse(JSON.stringify(x.state));
-    else{S={parts:[{a:0,b:dur,L:[],src:[null,null],moved:false}],p:0,cur:0,k:0,tight:false};P=S.parts[0];fresh()}
+    else{S={parts:[{a:0,b:dur,L:[],src:[null,null],moved:false}],p:0,cur:0,k:0};P=S.parts[0];fresh()}
     S.parts.forEach(p=>{p.skip=p.skip||[]});P=S.parts[S.p];$("name").textContent=x.name;whole();tab(1);if(!x.state)save();
   },
   close(){stop();save();lesson=null;pcm=null;P=null;if(url){URL.revokeObjectURL(url);url=null;au.removeAttribute("src")}},
   save(){if(saveT)save()},
   say,
-  sound:()=>({pcm,rate,quiet:S.tight?quiet:null}),
+  sound:()=>({pcm,rate}),
   /* Parts that are ready, from the first one on: every line has words and nothing is left over. */
   ready(){
     const ok=p=>{const k=[0,1].filter(k=>p.L.some(l=>l.w[k].trim()));

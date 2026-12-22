@@ -14,7 +14,7 @@ teacher page is separate and unchanged.
   class.
 - **The lesson:** Wave and Lines are two views of the same work, over the same
   controls: play, scissors, glue, split at pauses, split every few seconds,
-  speed, remove silences.
+  speed.
   - **Wave** is the picture. Drag to move the blue cursor. The gold outline
     marks the red line glue will use. X leaves a piece out, + puts it back.
   - **Lines** has each line's words, start and end times with - and + (a tenth
@@ -33,9 +33,8 @@ every change; Save only confirms it.
   pieces stay; the line under the cursor and everything after are split again.
 - X in Wave keeps all words, which move up. The trash icon in Lines removes the
   line's words too.
-- Remove silences drops quiet spells of 0.3 seconds or more from every clip.
-  The recording and the times are unchanged, so it can be switched off again.
-  `lines.txt` ends with "Silences removed", which the student app ignores.
+- Splitting takes the silence off both ends of a line and never makes a line
+  out of silence or a click. A pause in the middle of a line stays.
 - Cutting into 2 parts is offered for recordings over 10 minutes. A part is only
   for the teacher. Students see one lesson. Parts can be
   published from the first onward once every line has words.

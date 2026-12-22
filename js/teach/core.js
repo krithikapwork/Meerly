@@ -48,21 +48,41 @@ function kept(quiet,a,b,skips){
   const loud=out.filter(([s,e])=>!quiet.some(q=>q[0]<=s+.05&&q[1]>=e-.05));
   return(loud.length?loud:out).map(([s,e])=>T.trim(quiet,s,e));
 }
+/* Seconds of sound in a stretch. Less than SOME is a click or a breath, not a line. */
+const SOME=.2;
+T.sound=(quiet,s,e)=>e-s-quiet.reduce((n,q)=>n+Math.max(0,Math.min(q[1],e)-Math.max(q[0],s)),0);
 /* Lines between pauses. Given a number of lines, only the longest pauses
-   count. Pauses before "after" are ignored and left out parts stay out. */
+   count. Pauses before "after" are ignored and left out parts stay out.
+   Silence goes from both ends of a line but stays in the middle of one, and
+   a piece that is only silence joins the pause around it. */
 T.atPauses=function(quiet,a,b,lines,after,skips){
-  const parts=kept(quiet,a,b,skips);
-  let c=quiet.filter(x=>x[1]-x[0]>=.3&&x[1]>(after||0)&&parts.some(w=>x[0]>w.s+MIN&&x[1]<w.e-MIN));
-  if(lines>1)c=c.sort((x,y)=>(y[1]-y[0])-(x[1]-x[0])).slice(0,Math.max(0,lines-parts.length)).sort((x,y)=>x[0]-y[0]);
+  const parts=kept(quiet,a,b,skips).map(w=>{
+    let s=w.s,e=w.e;const c=[];
+    for(const x of quiet){
+      if(x[1]-x[0]<.3||x[1]<=(after||0)||x[0]<=s+.01||x[1]>=e-.01)continue;
+      const last=c[c.length-1],from=last?last[1]:s;
+      if(T.sound(quiet,from,x[0])>=SOME)c.push([x[0],x[1]]);
+      else if(last)last[1]=x[1];
+      else s=x[1]-PAD;
+    }
+    const last=c[c.length-1];
+    if(last&&T.sound(quiet,last[1],e)<SOME){e=last[0]+PAD;c.pop()}
+    return{s,e,c};
+  });
+  let use=parts.flatMap(w=>w.c);
+  if(lines>1)use=use.sort((x,y)=>(y[1]-y[0])-(x[1]-x[0])).slice(0,Math.max(0,lines-parts.length));
+  use=new Set(use);
   return parts.flatMap(w=>{
     const out=[];let from=w.s;
-    for(const p of c)if(p[0]>w.s&&p[1]<w.e){out.push(T.line(from,p[0]+PAD));from=p[1]-PAD}
+    for(const p of w.c)if(use.has(p)){out.push(T.line(from,p[0]+PAD));from=p[1]-PAD}
     out.push(T.line(from,w.e));return out;
   });
 };
 /* A cut every so many seconds, moved into a pause when one is right there. */
 T.everySeconds=function(quiet,a,b,seconds,skips){
-  return kept(quiet,a,b,skips).flatMap(w=>steps(quiet,w,seconds));
+  const all=kept(quiet,a,b,skips).flatMap(w=>steps(quiet,w,seconds));
+  const real=all.filter(l=>T.sound(quiet,l.s,l.e)>=SOME).map(l=>{const w=T.trim(quiet,l.s,l.e);return T.line(w.s,w.e)});
+  return real.length?real:all;
 };
 function steps(quiet,w,seconds){
   const out=[];let from=w.s;
@@ -111,27 +131,6 @@ T.wordsDown=function(L,i,k){
   const flow=over.length>1?[...w.slice(0,-1),[over[0],w[w.length-1][1]],[over.slice(1).join("\n"),0]]:[...w.slice(0,i),["",0],...w.slice(i)];
   L.forEach((l,x)=>{[l.w[k],l.j[k]]=flow[x]});
 };
-/* A stretch without its silences: every quiet spell of .3 s or more goes,
-   apart from a moment at each side so the voice isn't clipped. */
-T.silences=quiet=>quiet.filter(q=>q[1]-q[0]>=.3).map(q=>[q[0]+PAD,q[1]-PAD]);
-T.pieces=function(quiet,s,e){
-  const out=[];let from=s;
-  for(const [a,b] of T.silences(quiet)){
-    if(b<=s||a>=e||Math.min(b,e)-Math.max(a,s)<.1)continue;
-    if(a-from>.02)out.push([from,a]);
-    from=Math.max(from,b);
-  }
-  if(e-from>.02)out.push([from,e]);
-  return out.length?out:[[s,e]];
-};
-/* One line's clip, with or without its silences. */
-T.clip=function(pcm,rate,l,quiet){
-  if(!quiet)return T.wav(pcm,rate,l.s,l.e);
-  const parts=T.pieces(quiet,l.s,l.e).map(([a,b])=>pcm.subarray(Math.round(a*rate),Math.round(b*rate)));
-  const all=new Float32Array(parts.reduce((n,p)=>n+p.length,0));let at=0;
-  for(const p of parts){all.set(p,at);at+=p.length}
-  return T.wav(all,rate,0,all.length/rate);
-};
 /* 16-bit mono WAV of one stretch. */
 T.wav=function(pcm,rate,s,e){
   const a=Math.max(0,Math.round(s*rate)),n=Math.max(0,Math.min(pcm.length,Math.round(e*rate))-a);
@@ -143,11 +142,10 @@ T.wav=function(pcm,rate,s,e){
   return d.buffer;
 };
 /* The text files of a lesson, in the format the student app reads. */
-T.TIGHT="Silences removed";
-T.texts=function(L,source,tight){
+T.texts=function(L,source){
   const C=window.MeerlyCaptions,file=k=>C.serialize(L.map(l=>l.w[k])),out={"captions.txt":file(0)};
   if(L.some(l=>l.w[1].trim()))out["captions-devanagari.txt"]=file(1);
-  if(source)out["lines.txt"]=["Meerly full-song lesson",source].concat(L.map(l=>window.MeerlyTime.fmt(l.s)+"-"+window.MeerlyTime.fmt(l.e)),tight?[T.TIGHT]:[]).join("\n")+"\n";
+  if(source)out["lines.txt"]=["Meerly full-song lesson",source].concat(L.map(l=>window.MeerlyTime.fmt(l.s)+"-"+window.MeerlyTime.fmt(l.e))).join("\n")+"\n";
   return out;
 };
 const RANGE=/^(?:lines?\s*)?(\d+)\s*(?:[-–—]\s*(\d+))?$/i;

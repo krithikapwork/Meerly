@@ -162,7 +162,7 @@ async function openPublished(l){
       sound={pcm,rate};bytes=T.wav(pcm,rate,0,pcm.length/rate);x.joined=true;
     }
     L.forEach((n,i)=>{n.w=[words[0][i]||"",words[1][i]||""]});
-    x.state={parts:[{a:0,b:sound.pcm.length/sound.rate,L,src:[null,null],moved:true}],p:0,cur:0,k:words[0].some(Boolean)?0:1,tight:!x.joined&&d.lines.includes(T.TIGHT)};
+    x.state={parts:[{a:0,b:sound.pcm.length/sound.rate,L,src:[null,null],moved:true}],p:0,cur:0,k:words[0].some(Boolean)?0:1};
     await T.store.saveSound(x.id,bytes).catch(()=>{});await T.store.save(x).catch(()=>{});
     begin(x,sound);
   },"Couldn’t open this lesson. Try again");
@@ -194,8 +194,8 @@ T.publish=async function(){
           if(bytes){await T.cloud.recording(name,source,bytes);x.sourceName=name}else source="";
         }
       }
-      const {pcm,rate,quiet}=T.editor.sound(),texts=T.texts(r.lines,source,!!quiet);
-      const files=r.lines.map((l,i)=>[String(i+1).padStart(3,"0")+".wav",()=>T.clip(pcm,rate,l,quiet)])
+      const {pcm,rate}=T.editor.sound(),texts=T.texts(r.lines,source);
+      const files=r.lines.map((l,i)=>[String(i+1).padStart(3,"0")+".wav",()=>T.wav(pcm,rate,l.s,l.e)])
         .concat(Object.keys(texts).map(f=>[f,()=>texts[f]]));
       await T.cloud.publish(crypto.randomUUID(),name,r.lines.length,files,!!same,(n,of)=>tell("Saving "+n+" of "+of));
       done=!!(source||x.joined)&&r.parts===r.of;

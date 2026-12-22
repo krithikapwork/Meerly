@@ -186,13 +186,13 @@ test("leaving out a piece keeps every word, and putting it back undoes that",()=
   T.wordsUp(L,3,0);L.pop();assert.deepEqual(L.map(l=>l.w[0]),["a","b","c\nd"]);
   L.push(T.line(3,4));T.wordsDown(L,3,0);assert.deepEqual(L.map(l=>l.w[0]),["a","b","c","d"]);
 });
-test("silences can be taken out of a line, and the lesson remembers it",()=>{
-  const p=T.pieces(quiet,3.44,5.96);               // the line with the breath
-  assert.equal(p.length,2);assert.ok(Math.abs(p[0][1]-4.56)<.05&&Math.abs(p[1][0]-4.84)<.05,JSON.stringify(p));
-  const l=T.line(3.44,8.4),whole=T.clip(song[0],8000,l,null).byteLength,tight=T.clip(song[0],8000,l,quiet).byteLength;
-  assert.ok(Math.abs((whole-tight)/16000-1.16)<.1,String((whole-tight)/16000));
-  const t=T.texts([T.line(0,1)],"x.m4a",true)["lines.txt"];
-  assert.match(t,/Silences removed\n$/);
-  const FSw={};vm.runInNewContext(readFileSync(new URL("../js/shared/full-song.js",import.meta.url),"utf8"),{window:FSw});
-  assert.equal(FSw.MeerlyFullSong.parseManifest(t).lines.length,1);
+test("no line starts, ends or consists of silence, and a pause inside stays",()=>{
+  // a click alone between two pauses, then a line with a breath, then a click at the end
+  const [pcm,rate]=chant([[0,1],[.05,1],[2,1],[1,.4],[1,1.2],[.05,1],[2,1],[.05,.5]]),q=T.listen(pcm,rate).quiet,end=pcm.length/rate;
+  const close=(l,s,e)=>assert.ok(Math.abs(l.s-s)<.1&&Math.abs(l.e-e)<.1,JSON.stringify([l.s,l.e,s,e]));
+  let L=T.atPauses(q,0,end,3);
+  assert.equal(L.length,3);close(L[0],2.05,4.05);close(L[1],5.05,7.45);close(L[2],9.7,11.7);
+  assert.equal(T.atPauses(q,0,end,0).length,4);
+  L=T.everySeconds(q,0,end,1);
+  L.forEach(l=>{assert.ok(T.sound(q,l.s,l.e)>=.2);const w=T.trim(q,l.s,l.e);assert.ok(Math.abs(w.s-l.s)<.07&&Math.abs(w.e-l.e)<.07,JSON.stringify(l))});
 });
