@@ -52,7 +52,8 @@ New, with Back to original. The browser's own noise clean-up is off because it i
 made for calls. Not yet tried on a real iPhone.
 
 **Words from a photo or PDF** (`js/teach/reader.js`, the camera in Text): choose, set
-the frame, Read, check, Use these words. More pages can be added. `page.js` removes
+the frame, Read, check against the picture above the words (tap it for bigger
+letters), Use these words. More pages can be added. `page.js` removes
 shade, levels the rows of a bent page and scales the letters; `reader-worker.js` runs
 Tesseract with its Devanagari letters (Apache 2.0), all on the device. On two real
 photos of a book 2 to 4 letters in 100 were wrong, mostly under the shine of a lamp.

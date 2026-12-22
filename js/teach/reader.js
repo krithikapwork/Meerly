@@ -45,11 +45,11 @@ async function open(file){
 }
 
 /* ---- the dialog ---- */
-const d=$("photo"),view=$("photoView"),MIN=.06;
+const d=$("photo"),seen=$("photoSeen"),view=$("photoView"),MIN=.06;
 let source=null,page=null,at=1,box=null,working=false,run=0;
 const say=(t,bad)=>{$("photoSay").textContent=t||"";$("photoSay").className=bad?"bad":""};
 function step(n){
-  d.className="p"+n;$("photoTitle").textContent=n===1?"Which part?":"Check the words";
+  d.classList.remove("p1","p2");d.classList.add("p"+n);$("photoTitle").textContent=n===1?"Which part?":"Check the words";
   $("photoPages").hidden=n!==1||!source||source.count<2;say("");
 }
 function paint(){
@@ -105,14 +105,28 @@ $("photoRead").onclick=async()=>{
     if(me!==run)return;
     if(!rows)return say("");
     if(!rows.length)return say("No Devanagari words found. Move the frame, or try a sharper photo",true);
-    const t=$("photoWords"),more=!!t.value.trim();t.value=[t.value.trim(),rows.join("\n")].filter(Boolean).join("\n");step(2);t.scrollTop=more?t.scrollHeight:0;
+    const t=$("photoWords"),more=!!t.value.trim();t.value=[t.value.trim(),rows.join("\n")].filter(Boolean).join("\n");step(2);
+    /* The page stays above its words, to compare. */
+    if(!more)seen.replaceChildren();seen.append(c);seen.className="p2";
+    t.scrollTop=more?t.scrollHeight:0;seen.scrollTop=more?c.offsetTop-seen.offsetTop:0;
   }catch(e){if(me===run)say(e.code==="model"?"This isn’t set up yet":e.message,true)}
   finally{if(me===run){working=false;$("photoRead").disabled=false;$("photoBack").disabled=at<2;$("photoNext").disabled=!source||at>=source.count}}
 };
 $("photoBack").onclick=()=>turn(at-1).catch(()=>say(failed,true));$("photoNext").onclick=()=>turn(at+1).catch(()=>say(failed,true));
 for(const id of ["photoFile","photoMore"])$(id).onchange=e=>{const f=e.target.files[0];e.target.value="";if(id==="photoFile")T.editor.hush();choose(f)};
 $("photoNo").onclick=()=>d.close();
-d.onclose=()=>{run++;if(working)end();working=false;if(source)source.close();source=page=null;view.width=view.height=0;$("photoWords").value=""};
+d.onclose=()=>{run++;if(working)end();working=false;if(source)source.close();source=page=null;view.width=view.height=0;$("photoWords").value="";seen.replaceChildren()};
+/* The picture moves along with the words; tap it for bigger letters. */
+$("photoWords").onscroll=e=>{const t=e.target,far=t.scrollHeight-t.clientHeight;if(far>0)seen.scrollTop=t.scrollTop/far*(seen.scrollHeight-seen.clientHeight)};
+seen.onclick=e=>{
+  const r=seen.getBoundingClientRect(),x=e.clientX?e.clientX-r.left:0,y=e.clientX?e.clientY-r.top:0,a=(seen.scrollLeft+x)/seen.scrollWidth,b=(seen.scrollTop+y)/seen.scrollHeight;
+  seen.classList.toggle("big");seen.scrollLeft=a*seen.scrollWidth-x;seen.scrollTop=b*seen.scrollHeight-y;
+};
+seen.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();seen.click()}};
+/* With the phone's keyboard up, everything fits in what is left. */
+const vv=window.visualViewport;
+function fit(){const up=vv&&d.open&&vv.height<innerHeight*.8&&vv.scale<1.05;d.style.top=up?vv.offsetTop+4+"px":"";d.style.maxHeight=up?vv.height-8+"px":"";d.classList.toggle("up",!!up)}
+if(vv){vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit)}
 $("photoUse").onclick=async()=>{
   const rows=T.rows($("photoWords").value);if(!rows.length)return say("There are no words",true);
   const lost=T.editor.worded(Array.from({length:T.editor.where().count},(_,i)=>i),true);

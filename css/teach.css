@@ -115,6 +115,9 @@ footer{border-top:1px solid var(--line);background:var(--card);padding:8px var(-
 #photoAdd{grid-area:1/1;justify-self:end;align-self:start;position:sticky;top:58px;margin:58px 6px 6px;z-index:1;width:44px;padding:0;color:#7a5410;background:var(--soft)}
 #photo{width:min(720px,calc(100vw - 16px));padding:16px;max-height:94dvh}#photo.p1 .p2,#photo.p2 .p1{display:none}#photoArea{display:flex;justify-content:center}#photoView{width:auto;border-radius:6px;touch-action:none;cursor:move}
 #photoPages{justify-content:center;margin-top:8px}#photoWords{width:100%;font:19px/1.6 Newsreader,Georgia,serif;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;resize:vertical;max-height:58dvh}
+#photo.p2[open]{display:flex;flex-direction:column}#photo.p2 #photoWords{flex:1 1 38dvh;min-height:90px}
+#photoSeen{flex:0 1 32dvh;min-height:70px;overflow:auto;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;cursor:zoom-in}#photoSeen canvas{width:100%;border-radius:0;touch-action:auto}#photoSeen.big{cursor:zoom-out}#photoSeen.big canvas{width:200%;max-width:none}
+#photo.up{margin-top:0;padding:8px 12px}#photo.up h2{display:none}
 #photoSay{margin:8px 0;min-height:22px;color:var(--dim)}#photoSay.bad{color:#a3231f}#photo>.row:last-child{flex-wrap:nowrap}#photo>.row:last-child>*{flex:1 1 auto;min-height:48px;padding:0 8px}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:20px;width:min(420px,calc(100vw - 32px))}
 dialog::backdrop{background:#3d0a1399}
