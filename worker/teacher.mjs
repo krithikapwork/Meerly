@@ -7,7 +7,7 @@ const goodName = s => typeof s === "string" && s === s.trim() && s.length <= 80 
   /^[^./\\\u0000-\u001f][^/\\\u0000-\u001f]*$/u.test(s) && !/^(?:lines?\s*)?\d+\s*(?:[-–—]\s*\d+)?$/i.test(s);
 const goodCode = s => /^[A-Za-z0-9_-]{16,128}$/.test(s || "");
 const goodId = s => /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(s || "");
-const STAGED = /^(?:\d{3}\.wav|(?:lines|captions(?:-devanagari)?)\.txt)$/;
+const STAGED = /^(?:\d{3}\.wav|(?:lines|captions(?:-devanagari)?)\.txt|notes\.json)$/;
 const SOURCE = /^[0-9a-f]{8}-recording\.(?:wav|mp3|m4a|aac|ogg|flac|mp4|webm)$/;
 const type = f => /\.wav$/.test(f) ? "audio/wav" : /\.txt$/.test(f) ? "text/plain; charset=utf-8" : "application/octet-stream";
 const rows = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
@@ -89,7 +89,8 @@ async function openLesson(bucket, name) {
   const clips = keys.filter(k => /^(?:wavs\/)?\d{3,}\.wav$/i.test(k)).sort();
   const source = rows(lines)[1] || "";
   const kept = SOURCE.test(source) && await bucket.head("originals/" + name + "/" + source);
-  return { captions, devanagari, lines, clips, source: kept ? source : "" };
+  const notes = await text(await bucket.get("originals/" + name + "/notes.json"));
+  return { captions, devanagari, lines, clips, notes, source: kept ? source : "" };
 }
 // Uploads wait in uploads/<id>/ and only a complete set replaces a lesson.
 // Each call copies a few files and says whether there is more, which keeps it
@@ -110,8 +111,12 @@ async function finish(bucket, { id, name, count, replace }) {
     const old = (await all(bucket, to)).map(o => o.key);
     if (old.length && !replace) throw new Refused(409, "exists");
     const stamp = new Date().toISOString(), backup = "originals/backup-" + stamp.slice(0, 10) + "-" + id.slice(0, 8) + "/" + name + "/";
-    job = { name, stamp, next: 0, backups: old.length, copies: [...old.map(k => [k, backup + k.slice(to.length)]),
-      ...staged.map(f => [from + f, to + f])], extra: old.filter(k => !staged.includes(k.slice(to.length))) };
+    const saved = old.map(k => [k, backup + k.slice(to.length)]);
+    // Teachers' notes stay out of the folder that students read.
+    const notes = "originals/" + name + "/notes.json";
+    if (await bucket.head(notes)) saved.push([notes, backup + "notes.json"]);
+    job = { name, stamp, next: 0, backups: saved.length, copies: [...saved,
+      ...staged.map(f => [from + f, f === "notes.json" ? notes : to + f])], extra: old.filter(k => !staged.includes(k.slice(to.length))) };
   } else if (job.name !== name) throw new Refused(400, "request");
   // A step never mixes the two, so nothing is replaced before its backup exists.
   const end = Math.min(job.next + STEP, job.next < job.backups ? job.backups : job.copies.length);

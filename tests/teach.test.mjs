@@ -196,3 +196,29 @@ test("no line starts, ends or consists of silence, and a pause inside stays",()=
   L=T.everySeconds(q,0,end,1);
   L.forEach(l=>{assert.ok(T.sound(q,l.s,l.e)>=.2);const w=T.trim(q,l.s,l.e);assert.ok(Math.abs(w.s-l.s)<.07&&Math.abs(w.e-l.e)<.07,JSON.stringify(l))});
 });
+test("notes after # stay with their row and never count as words",()=>{
+  const text="# ask\na one\n\nb  # fix\n\u200b\nd\n# last";
+  const c=T.chunks(text);
+  assert.deepEqual(plain(c),["# ask\na one","b  # fix","\u200b","d\n# last"]);
+  assert.deepEqual(plain(T.plain(text)),["a one","b","d"]);assert.deepEqual(plain(T.notes(text)),["ask","fix","last"]);
+  const L=[0,1,2,3].map(i=>T.line(i,i+1));T.fill(L,c,0);
+  assert.deepEqual(plain(L.map(l=>l.w[0])),["# ask\na one","b  # fix","","d\n# last"]);
+  assert.deepEqual(plain(T.chunks(T.doc(L,0))),plain(c));
+  assert.equal(T.reword("# ask\nb  # fix","new"),"# ask\nnew  # fix");
+  T.joinWords(L[0],L[1],0);assert.equal(L[0].w[0],"# ask\na one b  # fix");
+});
+test("rows without a cut wait in the last line, and notes alone are kept",()=>{
+  const L=[0,1,2,3].map(i=>T.line(i,i+1));T.fill(L,T.chunks("a\nb\nc\nd\ne  # check\nf"),0);
+  assert.equal(L[3].w[0],"d\ne  # check\nf");
+  T.fill(L,T.chunks("# only a note"),0);assert.equal(L[0].w[0],"# only a note");
+  assert.deepEqual(plain(T.plain(T.doc(L,0))),[]);assert.match(T.doc(L,0),/# only a note/);
+});
+test("notes are kept for teachers, backed up, and out of the students' folder",async()=>{
+  const s=await seed(),send=async(uid,t)=>{await stage(s,1,uid);await s.call("PUT","upload?id="+uid+"&file=notes.json",t);return finish(s,{id:uid,name:"Noted",count:1,replace:true})};
+  assert.equal((await send(id,'["a # one",""]')).status,200);
+  assert.equal(s.text("lessons/Noted/notes.json"),undefined);
+  assert.equal((await s.call("GET","lesson?name=Noted")).body.notes,'["a # one",""]');
+  assert.equal((await send(id.replace("0","1"),'["a",""]')).status,200);
+  assert.equal(s.text("originals/Noted/notes.json"),'["a",""]');
+  assert.equal(s.text([...s.m.keys()].find(k=>/^originals\/backup-.*notes\.json$/.test(k))),'["a # one",""]');
+});

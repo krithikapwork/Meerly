@@ -12,21 +12,29 @@ teacher page is separate and unchanged.
   Next lines turns 1-10 into 11-20. Save names every mistake first, because the
   student app silently skips what it can't match. A new lesson also joins the
   class.
-- **The lesson:** Wave and Lines are two views of the same work, over the same
-  controls: play, scissors, glue, split at pauses, split every few seconds,
-  speed.
-  - **Wave** is the picture. Drag to move the blue cursor. The gold outline
-    marks the red line glue will use. X leaves a piece out, + puts it back.
-  - **Lines** has each line's words, start and end times with - and + (a tenth
-    of a second), and a trash icon. Rows pasted into line 1 go one to each
-    line. Enter moves the rest down, also in the middle of a word.
+- **The lesson:** three views of the same work, over the same Play, Play all /
+  Loop 1 and speed.
+  - **Wave** is the picture, with scissors, glue and both split buttons. Drag to
+    move the blue cursor. The gold outline marks the red line glue will use. X
+    leaves a piece out, + puts it back.
+  - **Lines** has each line's words, - and + for its start and end (a tenth of a
+    second), its own scissors and a trash icon. Glue sits between two lines.
+    Enter moves the rest down, also in the middle of a word.
+  - **Text** is all the words in one box, a row for each line. It never moves a
+    cut. Copy all takes the notes along.
 
-Play goes on from the cursor. The button on a line repeats that line. Changing
-one line does not stop another from playing. Work is saved on the device after
-every change; Save only confirms it.
+Play all goes on from the cursor or line; Loop 1 repeats one line. The choice is
+remembered. Changing one line does not stop another from playing. Work is saved
+on the device after every change; Save only confirms it.
 
 ## Rules worth knowing
 
+- Rows of words go to lines in order. Rows without a cut wait in the last line
+  and move on as it is cut. Blank rows are ignored.
+- From # to the end of a row is a note for teachers. A row that is only a note is
+  not counted. Notes are published to `originals/<lesson>/notes.json`, never to
+  the folder students read, and return when the lesson is opened again.
+- A line without words between others is held by a zero-width space in the text.
 - Split at pauses uses the number of pasted rows, so a short breath inside a
   line is ignored.
 - Both split buttons work from the cursor on. Lines before it and left out

@@ -9,9 +9,16 @@ const WORDS={passcode:"That passcode isn’t right",wait:"Too many tries. Wait a
   setup:"Publishing isn’t set up yet",changed:"This class was changed somewhere else. Go back and open it again",
   exists:"There is already a lesson with this name",size:"That file is too big"};
 async function call(method,path,body,raw){
+  /* A service that never answers must not leave the page waiting. */
+  const size=body&&body.byteLength||0,stuck=new AbortController(),limit=raw?300:size?60+size/2e4:path==="login"?15:30,clock=setTimeout(()=>stuck.abort(),limit*1000);
+  try{return await send(method,path,body,raw,stuck.signal)}
+  catch(e){if(stuck.signal.aborted)throw Object.assign(new Error("No answer. Check your internet, then try again"),{code:"slow",retry:method==="PUT"||path==="finish"});throw e}
+  finally{clearTimeout(clock)}
+}
+async function send(method,path,body,raw,signal){
   let r;
   try{
-    r=await fetch(base()+path,{method,cache:"no-store",body:body==null?undefined:
+    r=await fetch(base()+path,{method,signal,cache:"no-store",body:body==null?undefined:
       body instanceof ArrayBuffer||typeof body==="string"?body:JSON.stringify(body),
       headers:pass&&path!=="login"?{Authorization:"Bearer "+pass}:{}});
   }catch(e){throw Object.assign(new Error("Couldn’t connect. Check your internet, then try again"),{retry:true})}

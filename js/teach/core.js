@@ -9,6 +9,43 @@ T.MIN=MIN;
 T.line=(s,e)=>({s,e,w:["",""],j:[0,0]});
 T.rows=t=>String(t||"").replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").split("\n").map(x=>x.trim()).filter(Boolean);
 
+/* Words can carry notes for teachers: from # to the end of a row. A row that
+   is only a note belongs to the row below it. GAP, which nobody sees, holds
+   the place of a line that has no words yet. */
+const GAP="\u200b";
+T.scan=function(text){
+  let n=0;
+  return String(text||"").replace(/\r\n?/g,"\n").split("\n").map(raw=>{
+    const t=raw.replace(/[\u200b\ufeff]/g,"").trim(),i=t.indexOf("#"),w=(i<0?t:t.slice(0,i)).trim(),gap=!t&&raw.includes(GAP);
+    return{t,w,note:i<0?"":t.slice(i+1).trim(),own:i===0,gap,row:w||gap?++n:0};
+  });
+};
+/* One entry for each row of words, together with its notes. */
+T.chunks=function(text){
+  const out=[];let own=[];
+  for(const x of T.scan(text)){
+    if(x.row){out.push([...own,x.gap?GAP:x.t].join("\n"));own=[]}else if(x.own)own.push(x.t);
+  }
+  if(own.length)out.length?out.push([out.pop(),...own].join("\n")):out.push([...own,GAP].join("\n"));
+  return out;
+};
+T.plain=text=>T.scan(text).map(x=>x.w).filter(Boolean);
+T.notes=text=>T.scan(text).filter(x=>x.t.includes("#")).map(x=>x.note);
+const mix=(own,w,end)=>[...own,w+(end.length?(w?"  ":"")+"# "+end.join("; "):"")].filter(Boolean).join("\n");
+const part=c=>{const x=T.scan(c).filter(x=>x.t);return{own:x.filter(x=>x.own).map(x=>x.t),w:x.map(x=>x.w).filter(Boolean).join("\n"),end:x.filter(x=>!x.own&&x.t.includes("#")).map(x=>x.note)}};
+/* New words for a line that keeps its notes. */
+T.reword=function(text,words){
+  if(!String(text).includes("#"))return words;
+  const c=T.chunks(text),w=words.split("\n");
+  if(c.length>1&&c.length===w.length)return c.map((x,i)=>{const p=part(x);return mix(p.own,w[i],p.end)}).join("\n");
+  const p=part(text);return mix(p.own,words,p.end);
+};
+/* All the words as one text, a row for each line. */
+T.doc=function(L,k){
+  let n=L.length;while(n&&!L[n-1].w[k])n--;
+  return L.slice(0,n).map(l=>T.plain(l.w[k]).length?l.w[k]:(l.w[k]?l.w[k]+"\n":"")+GAP).join("\n");
+};
+
 /* Loudness every 10 ms, and where the recording is quiet. */
 T.listen=function(pcm,rate){
   const n=Math.ceil(pcm.length/rate*100),w=rate/100,env=new Float32Array(n),peaks=new Float32Array(n);
@@ -108,18 +145,22 @@ T.cutPoint=function(quiet,t,late){
 };
 /* Each row of words to its own line; anything over stays in the last line. */
 T.fill=function(L,rows,k){
-  L.forEach((l,i)=>{l.w[k]=i<L.length-1?rows[i]||"":rows.slice(i).join("\n");l.j[k]=0});
+  const own=x=>x.split("\n").filter(r=>r!==GAP).join("\n");
+  L.forEach((l,i)=>{l.w[k]=own(i<L.length-1?rows[i]||"":rows.slice(i).join("\n"));l.j[k]=0});
 };
 /* Add line b's words to line a. */
 T.joinWords=function(a,b,k){
   const x=a.w[k],y=b.w[k];
+  if(x&&y&&(x+y).includes("#")&&T.chunks(x).length<2&&T.chunks(y).length<2){
+    const p=part(x),q=part(y);a.w[k]=mix([...p.own,...q.own],p.w&&q.w?p.w+(b.j[k]?"":" ")+q.w:p.w+q.w,[...p.end,...q.end]);return;
+  }
   a.w[k]=x&&y?x+(b.j[k]?"":/\n/.test(x+y)?"\n":" ")+y:x+y;
 };
 /* Leaving out a piece of sound keeps every word: they move up to the lines
    that remain, and anything over waits in the last line. */
 T.wordsUp=function(L,i,k){
   const w=L.map(l=>[l.w[k],l.j[k]]),n=w.length;
-  if(!T.rows(w[i][0]).length)return;
+  if(!T.chunks(w[i][0]).length)return;
   const last=[[w[n-2][0],w[n-1][0]].filter(Boolean).join("\n"),0];
   const rest=L.filter((_,x)=>x!==i);
   const flow=[...w.slice(0,n-2),last];
@@ -127,7 +168,7 @@ T.wordsUp=function(L,i,k){
 };
 /* The reverse: waiting words move down again, otherwise the new line is empty. */
 T.wordsDown=function(L,i,k){
-  const w=L.filter((_,x)=>x!==i).map(l=>[l.w[k],l.j[k]]),over=T.rows(w[w.length-1][0]);
+  const w=L.filter((_,x)=>x!==i).map(l=>[l.w[k],l.j[k]]),over=T.chunks(w[w.length-1][0]);
   const flow=over.length>1?[...w.slice(0,-1),[over[0],w[w.length-1][1]],[over.slice(1).join("\n"),0]]:[...w.slice(0,i),["",0],...w.slice(i)];
   L.forEach((l,x)=>{[l.w[k],l.j[k]]=flow[x]});
 };

@@ -161,7 +161,8 @@ async function openPublished(l){
       L=clips.map(c=>{pcm.set(c.pcm,at);const n=T.line(at/rate,(at+c.pcm.length)/rate);at+=c.pcm.length+gap;return n});
       sound={pcm,rate};bytes=T.wav(pcm,rate,0,pcm.length/rate);x.joined=true;
     }
-    L.forEach((n,i)=>{n.w=[words[0][i]||"",words[1][i]||""]});
+    let notes=[];try{notes=JSON.parse(d.notes)||[]}catch(e){}
+    L.forEach((n,i)=>{n.w=[0,1].map(k=>{const c=T.chunks(notes[k]);return c.length===L.length?T.reword(c[i],words[k][i]||""):words[k][i]||""})});
     x.state={parts:[{a:0,b:sound.pcm.length/sound.rate,L,src:[null,null],moved:true}],p:0,cur:0,k:words[0].some(Boolean)?0:1};
     await T.store.saveSound(x.id,bytes).catch(()=>{});await T.store.save(x).catch(()=>{});
     begin(x,sound);
@@ -175,7 +176,7 @@ T.publish=async function(){
   if(r.lines.length>200)return T.editor.say("A lesson can have up to 200 lines");
   const x=lesson;let done=false;
   const name=await ask({title:"Publish",input:x.name,button:"Publish",
-    text:(r.parts<r.of?(r.parts===1?"Part 1":"Parts 1 to "+r.parts)+" of "+r.of+", ":"")+lines(r.lines.length),check:T.nameProblem});
+    text:(r.parts<r.of?(r.parts===1?"Part 1":"Parts 1 to "+r.parts)+" of "+r.of+", ":"")+lines(r.lines.length)+(r.notes?", "+r.notes+(r.notes===1?" note":" notes")+" left":""),check:T.nameProblem});
   if(!name)return;
   const tell=t=>{$("busyText").textContent=t};
   try{
@@ -196,7 +197,7 @@ T.publish=async function(){
       }
       const {pcm,rate}=T.editor.sound(),texts=T.texts(r.lines,source);
       const files=r.lines.map((l,i)=>[String(i+1).padStart(3,"0")+".wav",()=>T.wav(pcm,rate,l.s,l.e)])
-        .concat(Object.keys(texts).map(f=>[f,()=>texts[f]]));
+        .concat(Object.keys(texts).map(f=>[f,()=>texts[f]]),[["notes.json",()=>JSON.stringify(r.docs)]]);
       await T.cloud.publish(crypto.randomUUID(),name,r.lines.length,files,!!same,(n,of)=>tell("Saving "+n+" of "+of));
       done=!!(source||x.joined)&&r.parts===r.of;
     });
