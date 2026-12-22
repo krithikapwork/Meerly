@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v72)
+## One practice screen (R2 student app, v73)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -218,6 +218,8 @@ mode settings in the R2 student app. The teacher link is unchanged.
   button reads "Loop lines 1–7", so it covers the whole assignment. Tapping a line then narrows the choice to that line.
 - **Box above line 1**: "Select all" goes back to every line; when all are
   checked it reads "Clear all". With nothing checked, Play still plays all.
+- The class name shows under Meerly on home and in Settings. Private link
+  codes are never shown.
 - **Current lessons** on home lists the practice cards; the whole row opens
   one with only its set lines. **All lessons** below opens every line.
 - More than three current lessons show as the first three and **Show more**.

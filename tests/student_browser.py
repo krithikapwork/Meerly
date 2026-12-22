@@ -89,11 +89,14 @@ with sync_playwright() as pw:
     join("nj god-stuti Class")
     t.wait_for_selector(".current-practice")
     assert t.url==home+"?class=nj-god-stuti-class"
+    assert t.inner_text("#className")=="Class: nj-god-stuti-class"
     t.tap("#gearBtn")
+    assert t.inner_text("#classNow")=="Your class: nj-god-stuti-class"
     t.tap("#changeClass")
     join(home+"?class=sampleClassCode123")
     t.wait_for_selector(".current-practice")
     assert t.url==home+"?class=sampleClassCode123"
+    assert not t.is_visible("#className") and "sampleClassCode123" not in t.inner_text("body")
     t.close()
     print("Class entry and restore passed",flush=True)
     for w, height in [(320, 568), (390, 844), (412, 915)]:

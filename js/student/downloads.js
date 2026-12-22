@@ -16,6 +16,14 @@
   const valid=value=>short.test(value)||/^[A-Za-z0-9_-]{16,128}$/.test(value);
   // Short codes identify separate class folders under the existing Worker rules.
   M.classCode=short.test(code)?"meerly-class-"+code:code;
+  // Show which class this is. A private link's code is not put on screen.
+  if(valid(code)){
+    const named=short.test(code);
+    M.$("className").textContent=named?"Class: "+code:"";
+    M.$("className").classList.toggle("hidden",!named);
+    M.$("classNow").textContent=named?"Your class: "+code:"You joined with a private class link.";
+    M.$("classNow").classList.remove("hidden");
+  }
   M.rememberClass=function(){
     try{localStorage.setItem(prefix+"class",code)}catch{}
   };
