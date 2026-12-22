@@ -131,9 +131,8 @@ with sync_playwright() as pw:
         route(held.pop())
         t.wait_for_function('!document.querySelector("#playBtn").disabled')
         assert t.inner_text('#playLabel') == 'Play'
-        tap('#settingsBtn')
+        assert not t.is_visible('#settingsBtn')
         tap('#scriptEnglish')
-        tap('#settingsDone')
         line=lambda n: t.locator('#lines .line').nth(n-4)
         state=lambda: t.evaluate("MeerlyStudent.playing && MeerlyStudent.cur+1")
         def drag_end(n,part,delta):
@@ -179,9 +178,6 @@ with sync_playwright() as pw:
         assert t.evaluate('MeerlyStudent.playing && MeerlyStudent.curMedia.playbackRate===0.75')
         snap('play')
         tap('#stopBtn')
-        tap('#settingsBtn')
-        snap('settings')
-        tap('#settingsDone')
         tap('[data-mode=along]')
         tap('#practiceBack')
         tap('button.lesson')
@@ -208,13 +204,12 @@ with sync_playwright() as pw:
         t.wait_for_selector('.current-practice')
         tap('.current-practice')
         t.wait_for_selector('.line',state='attached')
-        tap('#settingsBtn')
         assert t.inner_text('#rateLabel')=='0.75×'
         assert t.locator('[data-mode=along]').get_attribute('aria-checked') == 'true'
         if w == 390:
             t.on("dialog", lambda dialog: dialog.accept())
             t.wait_for_function("document.querySelector('audio')?.src.startsWith('blob:')")
-            tap("#settingsDone"); tap("#practiceBack"); tap("#gearBtn")
+            tap("#practiceBack"); tap("#gearBtn")
             t.wait_for_function("parseInt(storageStatus.innerText)>0")
             assert "100 MB" in t.inner_text("#storageStatus")
             if prefix:

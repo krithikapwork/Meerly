@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v62)
+## One practice screen (R2 student app, v63)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -215,4 +215,10 @@ mode settings in the R2 student app. The teacher link is unchanged.
   lesson is reopened.
 - PCM16 WAV clips show their real waveform. YouTube, compressed audio and
   segments of a full recording show a plain bar with the same handles.
-- Code: `practice-lines.js`.
+- The line being played is shown in larger text. There is no practice
+  settings page: speed is beside Play and **अ | En** beside the title.
+- **Without internet**, the class page, cards and any lesson opened before
+  still open, with the audio that finished downloading. Home says "No
+  internet" with **Retry**, and reloads itself when the connection returns.
+  Lists and captions are always read fresh when online.
+- Code: `practice-lines.js`, `downloads.js`, `lessons-drive.js`.

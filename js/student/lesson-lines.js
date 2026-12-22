@@ -228,7 +228,7 @@ M.loadLine=function loadLine(line,idx){
     line.el.innerHTML='<span class="row1"><span class="label-block">'+
       (M.captionMode?'<span class="caption-num">'+(idx+1)+'</span>':'<span class="label">Line '+(idx+1)+'</span>')+
       '<span class="err-line-msg">This line couldn\'t load ('+
-      window.MeerlyPlayError.reason(e,line.mediaEl)+')</span></span>'+
+      (M.audioStore&&navigator.onLine===false?'no internet':window.MeerlyPlayError.reason(e,line.mediaEl))+')</span></span>'+
       '<button class="line-retry-btn" type="button">Retry</button></span>';
     line.el.querySelector(".line-retry-btn").onclick=function(){
       this.disabled=true;M.openLesson(M.lessons.indexOf(M.current),M.openRange)};

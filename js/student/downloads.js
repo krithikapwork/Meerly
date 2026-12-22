@@ -94,6 +94,22 @@
       }));
     });
   };
+  /* Lesson lists, captions and assignments are kept beside the audio so a
+     lesson can be reopened without internet. They share its clearing and
+     pruning, but are too small to be worth evicting. */
+  M.saveText=function(key,folder,text){
+    return transaction(t=>{
+      if(current(t))t.meta.put({key,folder,size:text.length*2,used:Date.now(),text},key);
+    });
+  };
+  M.savedText=function(key){
+    return transaction(t=>{
+      if(t.active?.scope!==scope)return;
+      generation=t.active.generation; // lets saved audio play as well
+      const req=t.meta.get(key);
+      req.onsuccess=()=>t.finish(req.result?.text);
+    });
+  };
   M.audioStore={
     async match(key){
       const data=await transaction(t=>{
@@ -123,6 +139,7 @@
           let total=others.reduce((n,r)=>n+r.size,blob.size);
           for(const row of others){
             if(total<=limit)break;
+            if(row.text!==undefined)continue;
             t.remove(row.key);total-=row.size;
           }
           t.meta.put({key,folder,size:blob.size,used:Date.now()},key);
@@ -135,7 +152,7 @@
   const dialog=M.$("downloads"), status=M.$("storageStatus");
   async function display(){
     try{
-      const rows=await transaction(t=>scan(t.meta,t.finish));
+      const rows=(await transaction(t=>scan(t.meta,t.finish))).filter(row=>row.text===undefined);
       const count=new Set(rows.map(row=>row.folder)).size;
       const bytes=rows.reduce((total,row)=>total+row.size,0);
       status.textContent=count+" lesson"+(count===1?"":"s")+" with saved audio · "+

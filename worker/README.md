@@ -38,7 +38,7 @@ a practice range and does not restrict access within a lesson.
 
 ## Download controls
 
-Open the home gear or Storage & downloads in playback settings.
+Open the home gear.
 Refresh reloads the current class and assignments. Clear downloads removes
 student R2 audio. Reset also removes the four student playback preferences.
 Both preserve the link, installed app shell, legacy Drive storage and teacher data.
@@ -48,7 +48,9 @@ least recently used clips first. Device quotas may be smaller. The count
 includes partially downloaded lessons. Opening a different class replaces
 the previous class cache. A successful library refresh prunes removed lessons.
 Opening a lesson checks file versions and prunes old clips. New assignments
-are checked on launch. Internet access is required to load lesson lists.
+are checked on launch. Without internet, the last class page and lessons
+opened before remain available. A disabled class is cleared from the device
+at its next online launch.
 
 To invalidate all downloads for one class, change the contents of its optional
 version.txt to a new value such as a date and revision. The Worker uses the

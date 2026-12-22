@@ -1,16 +1,16 @@
-/* R2 student presentation: one practice screen, quiet guide voice, settings. */
+/* R2 student presentation: one practice screen, quiet guide voice. */
 (function(M){
   if(!M.useR2)return;
   const $=id=>document.getElementById(id),screen=$("practiceScreen");
   document.body.classList.add("student");
-  const settings=$("settingsBtn");
-  screen.querySelector(".title-nav-row").append(settings);
-  settings.className="gear-btn";
-  settings.setAttribute("aria-label","Practice settings");
-  settings.innerHTML=$("gearBtn").innerHTML;
-  for(const id of ["rate","restoreDefaults"])$(id).classList.remove("hidden");
-  $("restoreDefaults").before($("scriptToggle"));
-  $("settingsScreen").querySelector(".app-title").textContent="Practice settings";
+  $("rate").classList.remove("hidden");
+  // The script switch takes the place of a settings page.
+  const script=$("scriptToggle");
+  screen.querySelector(".title-nav-row").append(script);
+  for(const [id,short,name] of [["scriptDevanagari","अ","Devanagari"],["scriptEnglish","En","English"]]){
+    $(id).textContent=short;
+    $(id).setAttribute("aria-label",name);
+  }
   // Approximate a halving in perceived loudness per 10 dB drop.
   // 5% on this scale is about -43 dB relative to the original.
   const repeatPercent=5;
@@ -30,14 +30,6 @@
   $("slower").onclick=()=>setSpeed(Number($("speed").value)-.25);
   $("faster").onclick=()=>setSpeed(Number($("speed").value)+.25);
   setSpeed(Number($("speed").value));
-  $("restoreDefaults").onclick=()=>{
-    $("scriptDevanagari").click();
-    setSpeed(1);
-    document.querySelector('[data-mode="twice"]').click();
-    $("settingsDone").click();
-  };
-  settings.onclick=()=>{M.stop();M.show("settingsScreen")};
-
   // iOS can ignore HTMLMediaElement.volume. Prepare a quiet mono WAV
   // from the loaded clip, keeping the original media and Safari tap intact.
   const probe=new Audio();

@@ -1,7 +1,7 @@
 /* Meerly offline: app shell + bundled lesson cached, so the
    home-screen app opens and plays Hare Rama without a network.
    Bump CACHE when shipping changes so old shells are dropped. */
-var CACHE="meerly-v62";
+var CACHE="meerly-v63";
 var SHELL=[
   "./","index.html","teacher-596998.html",
   "styles.css","css/teacher.css","config.js",
@@ -105,7 +105,11 @@ self.addEventListener("fetch",function(e){
       var copy=r.clone();
       caches.open(CACHE).then(function(c){c.put(req,copy)});
       return r;
-    }).catch(function(){return caches.match(req)}));
+    }).catch(function(){
+      /* Offline: this exact page, else the app shell. The query
+         (?class=) may differ from the copy cached at install. */
+      return caches.match(req).then(function(hit){
+        return hit||caches.match(req,{ignoreSearch:true})})}));
     return;
   }
   e.respondWith(caches.match(req).then(function(hit){

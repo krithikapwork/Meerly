@@ -581,7 +581,6 @@ body{overflow-x:hidden}
 .student .current-practice{background:#ffdb91;color:#671127;margin:0;padding:0 14px;box-shadow:none}
 .student #lessonList h3{font:600 23px Georgia,serif;margin:12px 0 2px}
 .student #lessonTitle{flex:1;text-align:center;font-size:clamp(20px,6vw,26px)}
-.student #settingsBtn{flex:none}
 #phase{flex:none;text-align:center;font:700 20px/26px system-ui;padding:8px 0 4px;color:#761b31}
 .student #practiceScreen:not(.running) #phase{font-size:15px;line-height:26px;font-weight:500;color:#815848}
 .quiet #phase{color:#11634c}
@@ -592,9 +591,7 @@ body{overflow-x:hidden}
 .student .caption-line.playing-now .caption-num{color:white}
 .student #practiceScreen .bottom-bar{grid-template-columns:132px minmax(0,1fr);gap:12px;align-items:center}
 .student #practiceScreen .big-btn{background:#721933;color:white;min-height:52px;border-radius:28px;padding:6px;flex-direction:row;gap:6px;font-size:16px}
-.student #settingsScreen #scriptToggle{margin:20px auto 8px}
 .student #settingsScreen #storageBtn{display:none}
-.student #settingsScreen #restoreDefaults{margin:14px auto}
 @media(max-height:680px){
  .student #practiceScreen .yt-host{max-height:20dvh}
  .student #practiceScreen .big-btn svg{display:none}
@@ -644,6 +641,12 @@ body{overflow-x:hidden}
 .student #lines .line-error{display:flex!important}
 .student #practiceScreen.running #lines .playing-now{background:#721933;color:white}
 .student #practiceScreen.running #lines .waiting{background:#d4f2e7;color:#084b36}
+.student #practiceScreen.running #lines :is(.playing-now,.waiting) .caption-text{font-size:26px;line-height:1.35}
+@media(max-height:680px){.student #practiceScreen.running #lines :is(.playing-now,.waiting) .caption-text{font-size:21px}}
+.student #settingsBtn{display:none}
+.student .title-nav-row #scriptToggle{flex:none;margin:0;padding:2px}
+.student .title-nav-row #scriptToggle button{min-width:40px;min-height:40px;padding:0 4px;font-size:16px}
+.student .title-nav-row:has(#scriptToggle.hidden):after{content:"";flex:none;width:44px}
 .loop{grid-column:3;grid-row:1;align-self:center;width:48px;height:48px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:#907a63}
 .loop[aria-pressed=true]{background:#ffdb91;color:#671127}
 .playing-now .loop[aria-pressed=false]{color:#f2d9c4}

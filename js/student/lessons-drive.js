@@ -528,17 +528,42 @@ M.renderLessons=function renderLessons(){
   var base=window.MEERLY_R2_URL.replace(/\/+$/,"")+"/";
   M.useR2=true;
   function url(query){return base+query+"&class="+encodeURIComponent(M.classCode)}
-  async function read(query){
-    var response=await window.MeerlyFetchTimeout(url(query),{cache:"no-store"},12000);
+  // Once one read has needed the saved copy, the rest start with it.
+  var usingSaved=false;
+  function saved(query){return M.savedText(url(query)).catch(function(){})}
+  async function read(query,keep){
+    var text;
+    if(usingSaved){
+      text=await saved(query);
+      if(text!==undefined)return text;
+    }
+    try{
+      var response=await window.MeerlyFetchTimeout(url(query),{cache:"no-store"},12000);
+      if(response.ok)text=await response.text();
+    }catch(e){
+      text=await saved(query);
+      if(text===undefined)throw e;
+      usingSaved=true;
+      return text;
+    }
     if(response.status===403){
       await M.syncLibrary("denied",[]).catch(function(){});
       throw Object.assign(new Error("Class unavailable"),{denied:true});
     }
     if(!response.ok)throw new Error("Lesson request failed");
-    return response.text();
+    if(keep!==false)await save(query,text);
+    return text;
+  }
+  function save(query,text){
+    var file=new URLSearchParams(query).get("file")||"";
+    var folder=new URLSearchParams(query).get("folder")||
+      (file.includes("/")?file.split("/")[0]:"");
+    return M.saveText(url(query),folder,text).catch(function(){});
   }
   M.driveList=async function(folder){
-    var files=JSON.parse(await read("?folder="+encodeURIComponent(folder)));
+    var query="?folder="+encodeURIComponent(folder);
+    var text=await read(query,false),files=JSON.parse(text);
+    if(usingSaved)return files;
     if(folder){
       await M.syncClips(folder,new Set(files.map(function(f){return url(f.id)}))).catch(function(){});
     }else{
@@ -546,11 +571,18 @@ M.renderLessons=function renderLessons(){
       var names=files.filter(function(f){return f.mimeType==="folder"}).map(function(f){return f.name});
       await M.syncLibrary(version?version.id:"initial",names).catch(function(){});
     }
+    await save(query,text); // after pruning, which drops the old copy
     return files;
   };
   M.markerText=read;
   M.mediaUrl=url;
-  M.driveErrorMessage=function(){return "Check your connection or refresh the page."};
+  M.driveErrorMessage=function(){
+    return navigator.onLine===false||usingSaved?
+      "This lesson isn't saved on this phone yet. Connect to the internet, then Retry.":
+      "Check your connection or refresh the page."};
+  window.addEventListener("online",function(){
+    if(usingSaved&&M.homeVisible())M.startR2();
+  });
   M.paintDriveHome=function(){};
   var homeScroll=0;
   M.refreshLessons=function(){
@@ -566,6 +598,7 @@ M.renderLessons=function renderLessons(){
     M.$("emptyGear").style.display="none";
     var msg=M.$("driveMsg"), actions=M.$("driveActions");
     var join=M.$("joinClass");
+    usingSaved=false;
     join.classList.add("hidden");
     M.$("driveRetryBtn").onclick=M.startR2;
     actions.classList.add("hidden");
@@ -590,6 +623,11 @@ M.renderLessons=function renderLessons(){
       if(file){
         M.setAssignments(window.MeerlyAssignment.parseAll(await read(file.id)));
         if(M.homeVisible())M.renderLessons();
+      }
+      if(usingSaved){
+        msg.textContent="No internet. Lessons you've already practised still open.";
+        msg.classList.remove("hidden");
+        actions.classList.remove("hidden");
       }
     }catch(e){
       if(e.denied){

@@ -413,7 +413,8 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
             retryAfterMs=window.MeerlyRetryAfterMs(resp.headers);
             if(!retryable||a>=3){er.noRetry=!retryable;throw er}
           }catch(e2){
-            if(a>=3||(e2&&e2.noRetry))throw e2;
+            if(a>=3||(e2&&e2.noRetry)||
+               (M.audioStore&&navigator.onLine===false))throw e2;
           }
           await window.MeerlyDriveDelay(
             M.driveRetryDelays?M.driveRetryDelays[a]:
