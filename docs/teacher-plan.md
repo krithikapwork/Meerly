@@ -1,0 +1,122 @@
+# Teacher page: notes to plan from
+
+**Status: not agreed yet.** This collects what is already decided and what is
+still open. Plan with the owner first. No teacher code until they agree.
+
+## How to work with the owner
+
+- Not technical: plain words, short answers, no jargon.
+- Keep the first version to the bare minimum. Later updates should be add-ons,
+  not rewrites.
+- Don't add explanatory text to app screens. Say "lesson", not "sloka", since
+  songs are used too.
+- Never ask for keys or passcodes in chat, and never put them in this
+  repository, which is public. The same goes for private class codes,
+  recordings and contact details.
+- Ask before deleting or replacing anything in R2. Leave Google Drive alone.
+- Once the owner says the class links have been shared, ask before each
+  release. Until then a tested student update may go live.
+
+## Where things are
+
+- **Live site:** GitHub Pages serves branch `student-r2-pilot`. Every push to it
+  goes live at https://krithikapwork.github.io/Meerly/ . Start teacher work from
+  that branch, not `main`, on a branch of its own.
+- **Student app:** v87, `js/student/`, described in
+  [student view](features/student-view.md). Don't change how it behaves as part
+  of the teacher work.
+- **Teacher page today:** `teacher-596998.html`, `js/teacher/`,
+  `js/teacher-practice/`. It still signs in with Google and pushes to Google
+  Drive. It has recording, pause splitting, a line editor, captions in both
+  scripts, WAV cutting and saving on the phone, which can be reused. See
+  [teacher view](features/teacher-view.md) and
+  [full song](features/full-song-lessons.md).
+- **Storage:** private R2 bucket `meerly-lessons`, read through
+  `worker/index.mjs`. The Worker only reads; nothing can publish through it yet.
+  See [the Worker notes](../worker/README.md).
+- **Aligner:** `aligner/`, a command-line tool that finds each line in a
+  recording from its Devanagari words, even without pauses. Its model is 122 MB.
+  It writes a ZIP with the files a lesson needs.
+
+## What a published lesson looks like
+
+    originals/...                          untouched recordings and backups
+    lessons/<name>/001.wav, 002.wav ...    one clip per line
+    lessons/<name>/captions.txt            English, one caption per line
+    lessons/<name>/captions-devanagari.txt optional, same order
+    lessons/<name>/lines.txt               times in the full recording
+    classes/<code>/lessons.txt             lessons in this class, in order
+    classes/<code>/assignment.txt          Current Lessons: name, then a range
+                                           such as 1-10, repeated
+    classes/<code>/version.txt             change it whenever the class or one
+                                           of its lessons changes
+
+- One lesson is stored once and can be in many classes. Changing a lesson means
+  changing `version.txt` in every class that lists it.
+- The student app cuts long lessons into parts of at most 12 lines by itself,
+  preferring a line whose caption ends with a verse mark. The teacher does not
+  need to make parts.
+- A class name such as `nj-gk-level2` is stored at
+  `classes/meerly-class-nj-gk-level2/`.
+- Classes now: `nj-gk-level2` and `nj-god-stuti-class`.
+
+## What the owner has asked for
+
+1. Split recordings on the teacher page and publish them to R2, without Google
+   Drive.
+2. Publishing is protected by a passcode only the owner knows.
+3. Accept the aligner's ZIP as well as recordings split on the page.
+4. Several practice cards per class, not just one.
+5. The same lesson can be used in more than one class.
+
+## Suggested flow, to discuss
+
+1. Open the teacher page and enter the passcode.
+2. Add a lesson: name, recording, then the words, one line each.
+3. Split into lines, listen, and fix any line that starts or ends wrongly. Or
+   choose the aligner's ZIP and only check it.
+4. Practise it exactly as a student would see it.
+5. Publish.
+6. Open a class: tick its lessons, set their order, and set the Current Lessons
+   lines.
+
+## Safeguards the design needs
+
+- The passcode is stored as a Worker secret, checked by the Worker on every
+  write, long enough that it cannot be guessed, and with repeated failures
+  slowed down.
+- Student class links stay read-only.
+- Writing is limited to the lesson, class and original paths above, with checks
+  on names, file types and sizes.
+- Publish clips and words first and the class change last, so a failed upload
+  never leaves students with half a lesson.
+- Replacing a lesson keeps the previous copy under `originals/`.
+
+## Open questions for the owner
+
+1. Who will use it: only the owner, or other teachers too? One passcode for
+   everyone, or one per class?
+2. Phone or computer? Splitting is much easier on a larger screen.
+3. Where should the aligner run: on a computer, with the ZIP added to the page,
+   or is pause splitting on the page enough for the first version?
+4. Should the page find Devanagari or English words, or will the teacher always
+   paste them?
+5. Do YouTube lessons need to be in the first version?
+6. Can a teacher delete lessons and classes, or only hide them from a class?
+7. Should the Google Drive parts be removed or left as they are for now?
+
+## To check before building
+
+- Changing the Worker needs Cloudflare access that can edit Workers. The saved
+  access was set up for R2 storage, so it may not be enough.
+- Pause splitting has not been compared with the aligner on the class's real
+  recordings.
+
+## Still waiting on the owner
+
+- Recordings, words and practice lines for Gajendra Stuti and Bhishma Stuti, for
+  `nj-god-stuti-class`.
+- A teacher's check of the words in Dhyana Slokam (the Devanagari of lines 10-21
+  especially) and line 4 of Deepa Jyothi Slokam.
+- Results on a real iPhone: home-screen icon keeps the class, a long lesson
+  plays through its parts, and the voice is soft on "Your turn".
