@@ -137,7 +137,7 @@ lessons and lines, save), with **Add a lesson** beside it.
 
 This replaces anything above that differs. Planned only, not built yet.
 
-- The class page has three views and opens on Live. The top says "Teacher view".
+- The class page has three views and opens on Live. 
   - **Live:** what students see now. Only for looking.
   - **Preview:** the same student view with the changes in place, marked New or
     Changed. Publish is here, one change at a time.
@@ -163,16 +163,19 @@ First version (MVP), as the owner asked:
     Past the end is shortened, fully outside is left out, no lines means all lines.
   - The student app only reads number ranges, so "all lines" is stored as 1 to the
     last line. The student app needs no change for this.
-- **Opening a lesson in Edit** shows its numbered lines, "Edit audio and lines"
-  and "Edit captions" as separate pages, and "Move to backup".
-- **Lesson list:** change the order, or move a lesson to a backup folder and bring
-  it back. Nothing is deleted for good. The list is published as one change.
+- **Lesson list in Edit:** each row has dots to drag it, a pencil and a trash icon,
+  with "+" at the bottom. Trash moves a lesson to a backup folder and it can be
+  brought back; only a lesson that was never live is really deleted. The list is
+  published as one change.
+- **The edit lesson page** holds everything, without tabs: the sound with its cuts,
+  play, loop, speed, zoom and undo; Cut, Glue, Split at pauses, Split every _ sec;
+  then the lines with their words. The chosen line shows start, end and trash.
+  "Words as text" opens all the words at once.
+- **Live and Preview are the full student app**, with every lesson, play all and
+  captions. The top says "Live view" or "Preview of proposed changes".
 - Showing the note needs a small addition to the student app. It does not show
   notes today, so ask the owner before changing it.
 
-Still to agree:
-
-1. The audio and lines page, and the captions page.
-2. Words from a PDF or screenshot. Needs a real sample to test first.
+Still to agree: words from a PDF or screenshot. Needs a real sample to test first.
 
 Later, not in the first version: tapping lines to choose them, "Next lines".
