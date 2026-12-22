@@ -16,6 +16,8 @@
   const valid=value=>short.test(value)||/^[A-Za-z0-9_-]{16,128}$/.test(value);
   // Short codes identify separate class folders under the existing Worker rules.
   M.classCode=short.test(code)?"meerly-class-"+code:code;
+  // Enough to tell from a screenshot what someone is using.
+  M.$("aboutVersion").textContent=(window.MEERLY_BUILD||"Meerly").split(" · ")[0]+(short.test(code)?" · Class: "+code:"");
   // Show which class this is. A private link's code is not put on screen.
   if(valid(code)){
     const named=short.test(code);

@@ -92,6 +92,7 @@ with sync_playwright() as pw:
     assert t.inner_text("#className")=="Class: nj-god-stuti-class"
     t.tap("#gearBtn")
     assert t.inner_text("#classNow")=="Your class: nj-god-stuti-class"
+    assert t.inner_text("#aboutVersion")=="Meerly v51 · Class: nj-god-stuti-class"
     t.tap("#changeClass")
     join(home+"?class=sampleClassCode123")
     t.wait_for_selector(".current-practice")
