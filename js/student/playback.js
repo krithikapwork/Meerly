@@ -294,7 +294,8 @@ M.playLine=function playLine(idx,fromTimer,turn){
   if(M.paintView)M.paintView();
   var _r=line.el.getBoundingClientRect?line.el.getBoundingClientRect():null,
       _b=_r&&line.el.parentElement?line.el.parentElement.getBoundingClientRect():null;
-  if(!_r||!_b||_r.top<_b.top||_r.bottom>_b.bottom)line.el.scrollIntoView({block:"nearest",behavior:"smooth"});
+  if(M.centreLine)M.centreLine(line.el);
+  else if(!_r||!_b||_r.top<_b.top||_r.bottom>_b.bottom)line.el.scrollIntoView({block:"nearest",behavior:"smooth"});
   var cap=line.el.querySelector(".transcript-text"),capShift=0;
   if(cap&&cap.scrollWidth>cap.parentElement.clientWidth){
     cap.classList.add("cap-live");

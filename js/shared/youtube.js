@@ -559,7 +559,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
         var _r = line.el.getBoundingClientRect ? line.el.getBoundingClientRect() : null,
             _bd = line.el.parentElement;
         if (!_r || !_bd || _r.top < _bd.getBoundingClientRect().top || _r.bottom > _bd.getBoundingClientRect().bottom)
-          line.el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          M.centreLine ? M.centreLine(line.el) : line.el.scrollIntoView({ block: "nearest", behavior: "smooth" });
       }
       if (!ready || !player) {
         pendingIdx = idx; pendingPhase = phase;

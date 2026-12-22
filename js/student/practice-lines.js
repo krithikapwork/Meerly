@@ -1,23 +1,21 @@
-/* The practice list. Play goes through every line. Tapping a line, or
-   checking a few in a row, loops just those. The active line shows a short
-   waveform whose ends can be dragged to practise only part of it. The player asks
-   nextStep() what follows each clip. */
+/* The practice list. Checked lines play, others do not. Tapping a line checks
+   it and plays from it. The active line shows a short waveform whose ends can
+   be dragged to practise only part of it. The player asks nextStep() what
+   follows each clip. */
 (function(M){
   if(!M.useR2)return;
   const $=id=>document.getElementById(id);
   const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
   const BAR_COUNT=48,MIN=.08;
-  let pos=-1,turnNow=0,loop=null,wanted=null,dragging=null;
+  let pos=-1,turnNow=0,wanted=null,dragging=null;
   const repeats=()=>({along:0,repeat:1,twice:2})[M.mode()];
 
   const usable=()=>M.current.lines.flatMap((l,i)=>l.sel&&!l.error?[i]:[]);
-  const inLoop=i=>!!loop&&i>=loop.from&&i<=loop.to;
-  /* The loop's next playable line after this one, wrapping to its first. */
-  function loopNext(after){
-    // The choice may still be from the last lesson while the next one opens.
-    const lines=usable().filter(inLoop);
-    return lines.find(i=>i>after)??lines[0]??-1;
-  }
+  let checked=new Set();
+  // Only the learner turns this on. Off, the checked lines play once.
+  let repeat=false;
+  const playable=()=>usable().filter(i=>checked.has(i));
+  const allChecked=()=>usable().every(i=>checked.has(i));
   M.liveTrim=true;
   /* Only the active line, and lines cut short, show their waveform. */
   function setActive(i){
@@ -45,23 +43,39 @@
       next.run().finally(()=>{queue.busy--;loadNext(queue)});
     }
   }
+  /* Keep the playing line in the middle. Its own later turns do not scroll,
+     so a list moved by hand stays put until the next line. */
+  let centred=null;
+  M.centreLine=function(el){
+    if(turnNow&&centred===el)return;
+    centred=el;
+    const list=$("lines"),box=list.getBoundingClientRect(),row=el.getBoundingClientRect();
+    const by=row.top+row.height/2-box.top-box.height/2;
+    list.scrollTo({top:list.scrollTop+by,
+      behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+  };
   M.beginStep=function(i){setActive(i);turnNow=0;return i};
   /* turn: 0 = guide voice, then the learner's one or two turns. */
   M.nextStep=function(turn){
     if(turn<repeats())turnNow=turn+1;
     else{
       turnNow=0;
-      // The whole card has been heard: go on to the next one.
-      const after=loop?loopNext(pos):M.nextSelected(pos);
-      const card=(!loop||allChosen())&&after<=pos&&nextCard();
-      if(card){moveOn(card);return null}
-      if(!stay&&after<=pos)return null; // nothing to go on to
-      setActive(loop?loopNext(inLoop(pos)?pos:-1):M.nextSelected(pos));
+      const lines=playable();
+      let next=lines.find(i=>i>pos);
+      if(next===undefined){
+        const card=nextCard();
+        if(card){moveOn(card);return null}
+        if(repeat)next=lines[0];
+      }
+      if(next===undefined)return null;
+      setActive(next);
     }
     return pos<0?null:{idx:pos,turn:turnNow};
   };
-  const firstLine=M.playStartIndex;
-  M.playStartIndex=()=>loop?loopNext(-1):firstLine();
+  M.playStartIndex=()=>{
+    const lines=playable();
+    return lines.includes(M.resumeIdx)?M.resumeIdx:lines[0]??-1;
+  };
 
   function play(i){
     if(i<0)return;
@@ -87,34 +101,22 @@
     M.current.lines.forEach((l,n)=>{if(n!==i&&l.sel&&!l.error)M.primeEl(l.mediaEl,l)});
     M.startFromLine(i,false);
   }
-  M.tapLine=function(i){
-    // Repeating: narrow to the pressed line, unless it is in a block they
-    // chose. Otherwise play on from it.
-    if(!stay)loop=null;
-    else if(!inLoop(i)||allChosen())loop={from:i,to:i};
-    play(i);
-  };
-  /* Check boxes choose a block of lines in a row; nothing checked means
-     every line. Checking a line stretches the block to it, filling any gap.
-     Unchecking the first line drops it; unchecking another drops it and
-     those after it. The line being played always finishes its turns. */
+  M.tapLine=function(i){checked.add(i);play(i)};
   function toggle(i){
-    if(!loop)loop={from:i,to:i};
-    else if(i<loop.from)loop={from:i,to:loop.to};
-    else if(i>loop.to)loop={from:loop.from,to:i};
-    else if(i===loop.from)loop={from:i+1,to:loop.to};
-    else loop={from:loop.from,to:i-1};
-    if(loop.to<loop.from)loop=null;
-    if(loop&&!allChosen())stay=true; // lines are chosen to be repeated
+    if(!checked.delete(i))checked.add(i);
     chosen();
   }
-  function allChosen(){
-    const lines=usable();
-    return !!loop&&loop.from<=lines[0]&&loop.to>=lines.at(-1);
-  }
-  /* Above the lines, only while some line is cut short. */
+  /* The box above the lines: checks every line, or clears them all. */
+  const all=document.createElement("button");
+  all.type="button";all.id="checkAll";all.className="check";
+  all.setAttribute("role","checkbox");
+  all.onclick=()=>{
+    checked=new Set(allChecked()?[]:usable());
+    chosen();
+  };
+  /* Beside it, only while some line is cut short. */
   const whole=$("clearPortions"),tools=document.createElement("div");
-  tools.id="lineTools";tools.append(whole);
+  tools.id="lineTools";tools.append(all,whole);
   $("lines").before(tools);
   whole.onclick=()=>{
     for(const line of M.current.lines){line.start=0;line.end=1;if(line.wave)paintTrim(line)}
@@ -123,11 +125,13 @@
   function paintWhole(){
     const cut=M.current.lines.some(l=>l.wave&&(l.start>0||l.end<1));
     whole.disabled=!cut;
-    // Never move the lines under a finger that is dragging a handle.
-    if(!dragging)for(const el of [tools,whole])el.classList.toggle("hidden",!cut);
+    whole.classList.toggle("hidden",!cut);
   }
   function chosen(){
-    if(!M.playing)setActive(M.playStartIndex());
+    // A line being played finishes its turns, unless nothing is left to play.
+    if(M.playing&&!playable().length)M.stop();
+    if(wanted!==null&&!checked.has(wanted))wanted=null;
+    if(!M.playing&&playable().length)setActive(M.playStartIndex());
     M.refreshButtons();
   }
 
@@ -243,19 +247,14 @@
     return wave;
   }
 
-  /* The loop icon: on, this lesson or the chosen lines repeat; off, every lesson in the list
-     it was opened from plays in turn, round and round. Opening a lesson by
-     its name starts with it on, Play all on the home page with it off. */
-  let stay=true;
+  /* Set by Play all on the home page: go on to the next lesson after the last
+     checked line, unless the loop icon is on. */
+  let playAll=false;
   const again=document.createElement("button");
   again.type="button";again.id="repeatLesson";
-  again.setAttribute("aria-label","Repeat this lesson");
+  again.setAttribute("aria-label","Repeat the checked lines");
   again.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.5 20.5 6 17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5 3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg>';
-  again.onclick=()=>{
-    stay=!stay;
-    if(!stay)loop=null; // play on past the chosen lines
-    readySpare(-1);M.refreshButtons();
-  };
+  again.onclick=()=>{repeat=!repeat;readySpare(-1);M.refreshButtons()};
   $("stopBtn").after(again);
   /* A card holds at most this many lines: enough to learn at once, and few
      enough for a phone to keep a player ready for each. */
@@ -296,7 +295,7 @@
   M.startAll=function(current){
     const cards=cardsOf(current),first=cards[0];
     if(!first)return;
-    stay=false;
+    playAll=true;
     arriving=first.lesson;
     if(M.readyGuide)M.readyGuide();
     fillSpare(spare.length,cards);
@@ -305,19 +304,18 @@
     M.openLesson(first.index,rangeOf(first));
   };
   function nextCard(){
-    if(stay)return null;
+    if(!playAll||repeat)return null;
     // A video cannot start by itself, so it is passed over.
-    for(let step=1;;step++){
-      const card=beside(step);
-      if(!card||card.lesson===M.current&&card.start===M.openRange?.start&&card.end===M.openRange?.end)return null;
-      if(card.lesson.type!=="youtube")return card;
-    }
+    const cards=cardsOf(listed());
+    return cards.slice(cardAt(cards)+1).find(c=>c.lesson.type!=="youtube")||null;
+  }
+  function cardAt(cards){
+    const range=M.openRange;
+    return cards.findIndex(c=>c.lesson===M.current&&(!range||c.start===range.start&&c.end===range.end));
   }
   /* The lesson before or after this one, in the list it was opened from. */
   function beside(step){
-    const range=M.openRange;
-    const list=cardsOf(listed());
-    const at=list.findIndex(c=>c.lesson===M.current&&(!range||c.start===range.start&&c.end===range.end));
+    const list=cardsOf(listed()),at=cardAt(list);
     if(at<0||list.length<2)return null;
     return list[(at+step+list.length)%list.length];
   }
@@ -331,22 +329,19 @@
   }
   $("prevCard").onclick=()=>go(-1);
   $("nextCard").onclick=()=>go(1);
-  /* "Playing 2 of 4" or "Repeating this lesson". A long lesson in
-     sections says which part is repeating. */
+  /* "Playing 2 of 4" during Play all, or "Part 2 of 8" of a long lesson. */
   function paintPart(){
-    const cards=cardsOf(listed()),range=M.openRange;
-    const at=cards.findIndex(c=>c.lesson===M.current&&(!range||c.start===range.start&&c.end===range.end));
+    const cards=cardsOf(listed()),at=cardAt(cards);
     let first=at,last=at;
-    if(range&&at>=0){
+    if(M.openRange&&at>=0){
       while(cards[first-1]?.lesson===M.current)first--;
       while(cards[last+1]?.lesson===M.current)last++;
     }
-    $("lessonPart").textContent=
-      loop&&!allChosen()?"Repeating line"+(loop.from===loop.to?" "+(loop.from+1):"s "+(loop.from+1)+"–"+(loop.to+1)):
-      !stay?at>=0&&cards.length>1?"Playing "+(at+1)+" of "+cards.length:"Playing once":
-      last>first?"Repeating part "+(at-first+1)+" of "+(last-first+1):"Repeating this lesson";
-    $("lessonPart").classList.remove("hidden");
-    again.setAttribute("aria-pressed",String(stay));
+    const text=at<0?"":playAll&&cards.length>1?"Playing "+(at+1)+" of "+cards.length:
+      last>first?"Part "+(at-first+1)+" of "+(last-first+1):"";
+    $("lessonPart").textContent=text;
+    $("lessonPart").classList.toggle("hidden",!text);
+    again.setAttribute("aria-pressed",String(repeat));
   }
   M.paintArrows=function(){
     paintPart();
@@ -376,7 +371,7 @@
   /* Inside a tap, get enough players ready for the longest card.
      `starting` is the line this tap plays, which needs no help. */
   function readySpare(starting,going){
-    if(stay?!going:!nextCard())return;
+    if(!going&&!nextCard())return;
     let ready=spare.length;
     M.current.lines.forEach((line,i)=>{
       const m=line.mediaEl;
@@ -384,7 +379,7 @@
       if(i!==starting&&!(M.playing&&i===M.cur))M.primeEl(m,line);
       if(m._primed)ready++;
     });
-    fillSpare(ready,stay?[going]:cardsOf(listed()));
+    fillSpare(ready,playAll?cardsOf(listed()):[going]);
   }
   function fillSpare(ready,cards){
     // A lesson not read yet has an unknown length, so allow for a long one.
@@ -398,14 +393,15 @@
   $("playBtn").addEventListener("click",()=>readySpare(M.playStartIndex()),true);
   // Set while moving on by itself, until the next card is ready to play.
   let arriving=null;
-  $("practiceBack").addEventListener("click",()=>{arriving=null;stay=true},true);
+  $("practiceBack").addEventListener("click",()=>{arriving=null;playAll=repeat=false},true);
   function moveOn(card){
     arriving=card.lesson;
     setTimeout(()=>{if(arriving===card.lesson&&!M.playing)openCard(card)});
   }
 
   M.openSetup=function(){
-    pos=-1;turnNow=0;loop=wanted=dragging=null;
+    pos=-1;turnNow=0;wanted=dragging=null;
+    checked=new Set(usable());
     M.current.lines.forEach((line,i)=>{
       line.wave=line.check=null;
       if(!line.el||line.error)return;
@@ -414,7 +410,7 @@
       const button=document.createElement("button");
       button.type="button";button.className="check";
       button.setAttribute("role","checkbox");
-      button.setAttribute("aria-label","Loop line "+(i+1));
+      button.setAttribute("aria-label","Line "+(i+1));
       button.onclick=e=>{e.stopPropagation();toggle(i)};
       button.onkeydown=e=>e.stopPropagation();
       line.check=button;
@@ -451,11 +447,16 @@
     paintPart();
     if(!M.playing&&$("playLabel").textContent!=="Loading…")
       $("playLabel").textContent="Play";
+    const some=playable().length>0,every=some&&allChecked();
+    if(!some)$("playBtn").disabled=true;
+    all.setAttribute("aria-checked",every?"true":some?"mixed":"false");
+    all.textContent=every?"Clear all":"Select all";
     M.current.lines.forEach((l,i)=>{
-      l.check?.setAttribute("aria-checked",String(inLoop(i)));
-      l.el?.classList.toggle("in-loop",inLoop(i));
-      l.el?.classList.toggle("loop-first",loop?.from===i);
-      l.el?.classList.toggle("loop-last",loop?.to===i);
+      const on=n=>checked.has(n)&&!!M.current.lines[n]?.el;
+      l.check?.setAttribute("aria-checked",String(on(i)));
+      l.el?.classList.toggle("in-loop",on(i));
+      l.el?.classList.toggle("loop-first",on(i)&&!on(i-1));
+      l.el?.classList.toggle("loop-last",on(i)&&!on(i+1));
       if(l.wave&&(!M.playing||pos!==i))l.wave.style.setProperty("--read",l.start*100+"%");
     });
   };

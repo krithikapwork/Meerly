@@ -161,7 +161,9 @@ with sync_playwright() as pw:
         assert t.locator('.trimWave').count()==9 and t.locator('#lines .check').count()==9
         t.wait_for_function("document.querySelectorAll('.trimWave.plain').length===0")
         assert t.locator('.trimWave:visible').count()==1
-        assert not t.locator('#lines [aria-checked=true]').count() and not t.is_visible('#clearPortions')
+        assert t.locator('#lines [aria-checked=true]').count()==9 and not t.is_visible('#clearPortions')
+        looped=lambda: t.get_attribute('#repeatLesson','aria-pressed')
+        assert looped()=='false'
         drag_end(4,'end',-.4); drag_end(4,'start',.2)
         part=t.evaluate("(()=>{const l=MeerlyStudent.current.lines[3];return [l.start,l.end]})()")
         assert abs(part[0]-.2)<.03 and abs(part[1]-.6)<.03, part
@@ -170,22 +172,22 @@ with sync_playwright() as pw:
         assert t.locator('.trimWave:visible').count()==2 # active, and the shortened line
         checked=lambda: t.evaluate("[...document.querySelectorAll('#lines .check')].flatMap((b,i)=>b.getAttribute('aria-checked')==='true'?[i+4]:[])")
         box=lambda n: line(n).locator('.check').tap()
-        box(6); box(8)
-        assert state()==5 and checked()==[5,6,7,8] # sound is not interrupted
-        box(5); assert state()==5 and checked()==[6,7,8]
-        tap('#stopBtn'); assert t.inner_text('#playLabel')=='Play'
-        tap('#playBtn'); assert state()==6
-        line(7).locator('.caption-text').tap(); assert state()==7 and checked()==[6,7,8]
-        box(8); assert checked()==[6,7]
-        box(6); assert checked()==[7]
-        line(9).locator('.caption-text').tap(); assert state()==9 and checked()==[9]
-        tap('#stopBtn'); assert t.inner_text('#playLabel')=='Play'
-        assert not t.locator('#checkAll').count()
-        box(9); assert checked()==[] and not t.locator('.in-loop').count()
-        assert t.inner_text('#playLabel')=='Play'
-        box(5); box(6); assert t.inner_text('#lessonPart')=='Repeating lines 5–6'
+        every=lambda: (t.get_attribute('#checkAll','aria-checked'),t.inner_text('#checkAll'))
+        lines=[4,5,6,7,8,9,10,11,12]
+        assert checked()==lines and every()==('true','Clear all')
+        box(6); assert state()==5 and 6 not in checked() and every()==('mixed','Select all')
+        tap('#checkAll'); assert checked()==lines and state()==5
+        tap('#checkAll'); assert checked()==[] and not state() and every()==('false','Select all')
+        assert t.is_disabled('#playBtn')
+        line(7).locator('.caption-text').tap(); assert state()==7 and checked()==[7]
+        box(9); box(5); assert state()==7 and checked()==[5,7,9]
+        assert t.locator('.in-loop').count()==3 and looped()=='false'
+        tap('#stopBtn'); assert t.is_enabled('#playBtn')
+        tap('#playBtn'); assert state()==5
+        tap('#repeatLesson'); assert looped()=='true' and state()==5
+        tap('#stopBtn'); tap('#repeatLesson'); assert looped()=='false'
         snap('range')
-        box(5); box(6); assert checked()==[]
+        tap('#checkAll'); assert checked()==lines
         # Line 4 was cut short above.
         assert t.is_visible('#clearPortions')
         tap('#clearPortions')
@@ -216,7 +218,7 @@ with sync_playwright() as pw:
         snap('parts')
         t.locator('.lesson-part').nth(1).tap()
         t.wait_for_selector('.line',state='attached')
-        assert 'part 2 of 5' in t.inner_text('#lessonPart') and 10<=t.locator('.line').count()<=12
+        assert 'Part 2 of 5' in t.inner_text('#lessonPart') and 10<=t.locator('.line').count()<=12
         t.locator('.line').last.scroll_into_view_if_needed()
         tap('#practiceBack')
         for lesson in ['Full', 'Broken', 'Video']:

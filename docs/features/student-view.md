@@ -203,19 +203,15 @@ mode settings in the R2 student app. The teacher link is unchanged.
   the full library shows every line.
 - Three choices on the screen: **Repeat twice** after the teacher (default),
   **Repeat once**, **Recite along**. Remembered on the device.
-- **Play** goes through every line shown, then starts again.
-- **Tap any line** to hear it. It is checked and loops until another line is
-  tapped. A tap always means "play this line"; only check boxes add lines.
-- **Check boxes** choose one line, or a few in a row, to loop. Checked
-  lines are framed as one block, and the line under the name says which repeat.
-  Nothing checked plays every line. Checking a line stretches the block to
-  it, filling gaps. Unchecking the first line drops only that line;
-  unchecking another drops it and those after it. Checking never starts or
-  interrupts sound: a playing line finishes its turns, then the block plays.
-  Tapping the words of a line in the block starts there; tapping a line
-  outside it checks and loops that line instead.
-- **A lesson opens with nothing checked**, and Play goes through every line.
-  There is no "Select all": it would change nothing.
+- **Checked lines play; unchecked lines do not.** A lesson opens with every
+  line checked. Each box stands alone, and nothing is checked or cleared
+  except by the learner.
+- **Tap any line** to check it and play from it, on to the later checked lines.
+- **Box above line 1**: "Select all", or "Clear all" when all are checked. With
+  nothing checked Play is disabled until a line is tapped or checked.
+- **The playing line** is larger and stays in the middle of the list, and the
+  others fade back.
+- Checking never interrupts sound; clearing the last checked line stops it.
 - **New releases** load by themselves: Meerly checks when it opens, comes back
   into view or returns to home, and reloads only on a quiet home page.
 - **About Meerly** ends Settings with the version and class, and points
@@ -227,16 +223,13 @@ mode settings in the R2 student app. The teacher link is unchanged.
 - More than three current lessons show as the first three and **Show more**.
 - **Long slokas in sections:** when `assignment.txt` lists the same lesson
   several times in a row with different ranges, home shows one row
-  ("10 parts"). Each range is its own page, with "Repeating part 2 of 10" under the name.
+  ("10 parts"). Each range is its own page, with "Part 2 of 10" under the name.
 - **Home icon** returns to the home page. **Arrows either side of the name**
   open the previous and next sloka in the list it was opened from (Current
   lessons or All Lessons), going round at the ends.
-- **Loop icon** beside Play: on, this lesson repeats; off, every
-  lesson in the list it was opened from plays once in turn, round and round
-  ("Playing 2 of 4"). A lesson opened by its name starts with it on.
-  The arrows leave it as it is. Choosing
-  lines turns it on, and the name line says which repeat. Turning it off
-  plays on past them, and a tapped line then plays on from there.
+- **Loop icon** beside Play: off when a lesson is opened, and only the learner
+  changes it. On, the checked lines repeat. Off, they play once; in Play all
+  the next lesson then follows, and it stops after the last one.
 - **At most 12 lines on a card.** A longer lesson, or a longer assigned
   range, becomes parts. A part ends where a sloka ends (its caption finishes
   with `॥` or `||`), or else parts are of even size. In All Lessons, tapping
@@ -244,7 +237,7 @@ mode settings in the R2 student app. The teacher link is unchanged.
 - **Loading:** three clips at a time, starting with the line that was tapped,
   which plays by itself once it is ready.
 - **Play all** beside Current Lessons and All Lessons on home starts at the
-  first lesson with the loop icon off. Videos are passed over, since they
+  first lesson. Videos are passed over, since they
   cannot start by themselves. For iOS, the tap prepares players for every
   lesson, and the quiet voice for the learner's turns.
 - **Short waveform** under the active line (playing or last tapped, the
