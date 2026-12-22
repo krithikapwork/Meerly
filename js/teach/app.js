@@ -1,11 +1,12 @@
-/* Home, this week's practice, and publishing. */
+/* Live, Preview and Edit. Live and Preview are the student app itself, in a
+   frame (preview.html). Edit saves to the preview; publishing is in Preview. */
 (function(T){
 const $=i=>document.getElementById(i),mk=T.mk;
-let home=null,lesson=null,group=null;
+let home=null,lesson=null,group=null,view="live";
 const unsaved={};
 const RATES=[24000,44100],ONLINE=95e6;
 
-function show(id){["home","practice","editor"].forEach(s=>$(s).hidden=s!==id);scrollTo(0,0)}
+function show(id){["home","editor"].forEach(s=>$(s).hidden=s!==id);scrollTo(0,0)}
 function forward(id){show(id);history.pushState({meerly:id},"")}
 /* One dialog for every question. Resolves to the text typed, true, or null. */
 function ask({title,text,button,input,secret,check,work}){
@@ -40,76 +41,185 @@ const lines=n=>n+(n===1?" line":" lines");
 const empty=text=>mk("p","empty",text);
 function row(name,note,open,label){const b=mk("button","item","",label||null,open);b.append(mk("span","",name),mk("small","",note));return b}
 
-/* ---- home ---- */
-async function paintHome(){
+/* A drawn icon as a button. */
+const ICONS={dots:'<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></g>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'};
+function icon(kind,label,act){
+  const b=mk("button","ic","",label,act);b.title=label;
+  b.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[kind]+'</svg>';return b}
+const tag=t=>mk("span","tag",t);
+
+/* ---- the three views ---- */
+const KIND={live:"Live view",preview:"Preview of proposed changes",edit:"Edit"};
+const find=n=>home.lessons.find(l=>l.name===n);
+const isLive=n=>{const l=find(n);return!!l&&l.live};
+const inPractice=c=>T.checkPractice(c.next.assignment,home.lessons).items.map(x=>x.lessonName);
+function note(t,bad){$("note").textContent=t||"";$("note").className=bad?"bad":""}
+function show3(v){
+  view=v;const open=!!home;
+  $("home").dataset.view=open?v:"";$("kind").textContent=open?KIND[v]:"";
+  $("className").textContent=open&&group?className(group.code):"Meerly Teacher";
+  $("locked").hidden=open;$("views").hidden=!open;$("edit").hidden=!open||v!=="edit";
+  document.querySelectorAll("[data-view]").forEach(b=>b.tagName==="BUTTON"&&(b.dataset.view===v?b.setAttribute("aria-current","true"):b.removeAttribute("aria-current")));
+  const s=$("group");s.hidden=!open||home.classes.length<2;
+  if(open)s.replaceChildren(...home.classes.map(c=>{const o=mk("option","",className(c.code));o.value=c.code;o.selected=c===group;return o}));
+  /* A new frame each time: always the latest, and leaving it stops the sound. */
+  const look=open&&v!=="edit"&&group;$("student").hidden=!look;$("student").replaceChildren();
+  if(look){const f=document.createElement("iframe");f.name=v;f.title=KIND[v];f.allow="autoplay";f.src="preview.html?class="+encodeURIComponent(group.code.replace(/^meerly-class-/,""));$("student").append(f)}
+  const n=open?waiting().length:0;$("bar").hidden=!open||v!=="preview";
+  $("changes").textContent=n?n+(n===1?" change":" changes"):"No changes";$("changes").disabled=!n;
+  if(open&&!group)note("No classes yet");
+  if(open&&v==="edit")paintEdit();
+}
+$("views").onclick=e=>{const v=e.target.dataset.view;if(v){note("");show3(v)}};
+$("group").onchange=()=>{group=home.classes.find(c=>c.code===$("group").value);note("");told();show3(view)};
+function take(h){home=h;group=home.classes.find(c=>group&&c.code===group.code)||home.classes[0]||null}
+function took(c){home.classes=home.classes.map(x=>x.code===c.code?c:x);if(group.code===c.code)group=c}
+async function loadHome(){
+  note("Loading…");
+  try{const h=await online(()=>T.cloud.home());if(h)take(h);note("")}catch(e){note(e.message,true)}
+  show3(view);
+}
+$("unlock").onclick=loadHome;
+
+/* ---- edit: this week's practice ---- */
+function size(){for(const b of [$("box"),$("message")]){b.style.height="auto";b.style.height=b.scrollHeight+2+"px"}}
+function told(errors,warnings,good){
+  $("told").replaceChildren(...[[errors,"bad"],[warnings,"warn"],[good,"good"]].filter(([l])=>l&&l.length).map(([l,c])=>{const d=mk("div",c);d.append(...l.map(t=>mk("p","",t)));return d}));
+}
+function paintEdit(){
+  const u=group&&unsaved[group.code];
+  $("box").disabled=$("message").disabled=$("save").disabled=!group;
+  if(group){
+    $("box").value=u?u.box:T.showPractice(group.next.assignment,home.lessons);
+    $("message").value=u?u.message:group.next.note;
+  }
+  $("boxTag").hidden=$("revert").hidden=!group||!group.practice;
+  size();paintLessons();paintDrafts();
+}
+$("box").oninput=$("message").oninput=()=>{unsaved[group.code]={box:$("box").value,message:$("message").value};told();size()};
+$("save").onclick=async()=>{
+  const r=T.checkPractice($("box").value,home.lessons),c=group;
+  if(r.errors.length)return told(r.errors);
+  $("save").disabled=true;told(null,null,["Saving…"]);
+  try{
+    const got=await online(()=>T.cloud.practice({code:c.code,assignment:r.text,note:$("message").value.trim(),base:c.base.practice}));
+    if(!got)return told(["Not saved"]);
+    delete unsaved[c.code];took(got);
+    if(group===got){show3("edit");told(null,r.warnings,[got.practice?"Saved. See it in Preview":"Saved. Same as live"])}
+  }catch(e){told([e.message])}finally{$("save").disabled=false}
+};
+$("revert").onclick=()=>back({title:"Revert to live?",text:"This week’s practice and its note go back to what students have now.",x:{what:"practice",code:group.code,at:group.practice.at},then:()=>{delete unsaved[group.code];told()}});
+/* Take one change out of the preview. */
+async function back({title,text,button="Revert",x,then}){
+  if(!await ask({title,text,button,work:async()=>{if(!await online(()=>T.cloud.discard(x)))throw new Error("Not done")}}))return false;
+  if(then)await then();await loadHome();return true;
+}
+
+/* ---- edit: lessons ---- */
+function paintLessons(){
+  const names=group?group.next.lessons:home.lessons.map(l=>l.name),rest=group?home.lessons.filter(l=>!names.includes(l.name)):[];
+  $("lessons").replaceChildren(...(names.length?names.map(n=>{
+    const l=find(n),d=mk("div","lesson");d.dataset.n=n;
+    if(group){const h=icon("dots","Move "+n);h.classList.add("dots");d.append(h);drag(d,h)}
+    d.append(mk("span","nm",n));
+    if(l&&!l.live)d.append(tag("New"));else if(l&&l.change)d.append(tag("Changed"));
+    if(l)d.append(icon("edit","Edit "+n,()=>openPublished(l)));
+    if(group)d.append(icon("trash","Delete "+n,()=>trash(n)));
+    return d}):[empty("No lessons yet")]));
+  const moved=!!group&&listChange(group);$("listTag").hidden=$("revertList").hidden=!moved;
+  $("backupBox").hidden=!rest.length;$("backupBox").querySelector("h2").textContent=home.classes.length>1?"Not in this class":"Backup folder";
+  $("backup").replaceChildren(...rest.map(l=>{const d=mk("div","lesson");d.append(mk("span","nm",l.name),mk("button","","Bring back","Bring back "+l.name,()=>setList([...names,l.name])));return d}));
+}
+async function setList(names){
+  const c=group;note("Saving…");
+  try{const got=await online(()=>T.cloud.list({code:c.code,lessons:names,base:c.base.list}));if(got){took(got);note("Saved. See it in Preview")}else note("Not saved",true)}
+  catch(e){note(e.message,true)}
+  show3(view);
+}
+async function trash(n){
+  if(inPractice(group).includes(n))return ask({title:n+" is in this week’s practice",text:"Take it out there first, then delete it."});
+  const l=find(n);
+  if(l&&!l.live)return back({title:"Delete "+n+"?",text:"Students never had this lesson. It can’t be brought back.",button:"Delete",x:{what:"lesson",name:n,at:l.change.at}});
+  if(await ask({title:"Delete "+n+"?",text:"It moves to the backup folder. Students keep it until you publish.",button:"Delete"}))setList(group.next.lessons.filter(x=>x!==n));
+}
+$("revertList").onclick=()=>back({title:"Revert list to live?",text:"The order, deleted lessons and lessons brought back return to what students have now.",x:{what:"list",code:group.code,at:group.list.at},
+  /* New lessons are not part of this: they stay in the class. */
+  then:async()=>{const fresh=group.next.lessons.filter(n=>!isLive(n));if(!fresh.length)return;
+    take(await T.cloud.home());await T.cloud.list({code:group.code,base:group.base.list,lessons:[...group.lessons,...fresh]})}});
+/* The other rows move around the one being dragged. Arrow keys do the same. */
+function drag(row,h){
+  const rows=()=>[...$("lessons").children],done=()=>{const names=rows().map(x=>x.dataset.n);if(names.join("\n")!==group.next.lessons.join("\n"))return setList(names)};
+  h.onpointerdown=e=>{
+    if(e.button)return;e.preventDefault();h.focus();row.classList.add("drag");let y=e.clientY;
+    const place=()=>{for(;;){const p=row.previousElementSibling,q=row.nextElementSibling;
+      if(p&&y<p.getBoundingClientRect().top+p.offsetHeight/2)row.after(p);
+      else if(q&&y>q.getBoundingClientRect().top+q.offsetHeight/2)row.before(q);else break}};
+    const t=setInterval(()=>{const d=y<90?-8:y>innerHeight-60?8:0;if(d){scrollBy(0,d);place()}},16);
+    const move=e=>{y=e.clientY;place()},end=()=>{clearInterval(t);removeEventListener("pointermove",move);removeEventListener("pointerup",end);removeEventListener("pointercancel",end);row.classList.remove("drag");done()};
+    addEventListener("pointermove",move);addEventListener("pointerup",end);addEventListener("pointercancel",end);
+  };
+  h.onkeydown=async e=>{
+    const up=e.key==="ArrowUp",x=up?row.previousElementSibling:row.nextElementSibling;
+    if(!up&&e.key!=="ArrowDown")return;e.preventDefault();if(!x)return;
+    up?row.after(x):row.before(x);await done();
+    const now=rows().find(r=>r.dataset.n===row.dataset.n);if(now)now.querySelector(".dots").focus();
+  };
+}
+async function paintDrafts(){
   let drafts=[];
   try{drafts=(await T.store.list()).sort((a,b)=>b.updated-a.updated)}catch(e){}
   $("drafts").replaceChildren(...drafts.map(x=>{
-    const n=x.state?x.state.parts.reduce((s,p)=>s+p.L.length,0):0,li=mk("div","pair");
-    li.append(row(x.name,x.state&&x.state.parts.length>1?x.state.parts.length+" parts":n>1?lines(n):"",()=>openDraft(x)),
-      mk("button","","Delete","Delete "+x.name,async()=>{
-        if(await ask({title:"Delete "+x.name+"?",text:"This removes your unfinished work and its recording from this device.",button:"Delete"})){await T.store.remove(x.id);paintHome()}}));
+    const n=x.state?x.state.parts.reduce((s,p)=>s+p.L.length,0):0,li=mk("div","lesson");
+    li.append(mk("span","nm",x.name),mk("small","",x.state&&x.state.parts.length>1?x.state.parts.length+" parts":n>1?lines(n):""),icon("edit","Continue "+x.name,()=>openDraft(x)),
+      icon("trash","Delete unfinished "+x.name,async()=>{
+        if(await ask({title:"Delete "+x.name+"?",text:"This removes your unfinished work and its recording from this device.",button:"Delete"})){await T.store.remove(x.id);paintDrafts()}}));
     return li}));
   $("draftBox").hidden=!drafts.length;
-  $("locked").hidden=T.cloud.signedIn();$("classBox").hidden=$("lessonBox").hidden=!home;
-  if(!home)return;
-  $("classes").replaceChildren(...home.classes.map(c=>row(className(c.code),c.code in unsaved?"Not saved":
-    T.checkPractice(c.assignment,home.lessons).items.map(x=>x.lessonName).join(", ")||"Nothing yet",()=>openClass(c.code))));
-  $("lessons").replaceChildren(...(home.lessons.length?home.lessons.map(l=>row(l.name,l.video?"Video":lines(l.count),()=>openPublished(l))):[empty("No lessons yet")]));
 }
-function note(t,bad){$("note").textContent=t||"";$("note").className=bad?"bad":""}
-async function loadHome(){
-  note("Loading…");
-  try{const h=await online(()=>T.cloud.home());if(h)home=h;note("")}catch(e){note(e.message,true)}
-  await paintHome();
-}
-$("unlock").onclick=loadHome;$("reload").onclick=loadHome;
 
-/* ---- this week's practice ---- */
-function openClass(code,add){
-  group=home.classes.find(c=>c.code===code);if(!group)return;
-  $("className").textContent=className(code);
-  $("box").value=code in unsaved?unsaved[code]:group.assignment.trim()?group.assignment.trimEnd()+"\n":"";
-  if(add){$("box").value=($("box").value.trim()+"\n"+add).trim()+"\n";typed()}
-  told("");forward("practice");size();suggest();
+/* ---- preview: what is waiting ---- */
+/* New lessons join a class when they are published, so they are not a change to its list. */
+function listChange(c){
+  if(!c.list)return null;
+  const next=c.next.lessons.filter(isLive),gone=c.lessons.filter(n=>!next.includes(n)),came=next.filter(n=>!c.lessons.includes(n));
+  const moved=c.lessons.filter(n=>next.includes(n)).join("\n")!==next.filter(n=>c.lessons.includes(n)).join("\n");
+  return gone.length||came.length||moved?{gone,came,moved,next}:null;
 }
-function size(){const b=$("box");b.style.height="auto";b.style.height=b.scrollHeight+2+"px"}
-function told(list,good){$("told").className=good?"":"bad";$("told").replaceChildren(...[].concat(list).filter(Boolean).map(t=>mk("div","",t)))}
-function typed(){unsaved[group.code]=$("box").value;told("");size();suggest()}
-/* The row being typed, unless it is already a lesson or a range. */
-function current(){
-  const b=$("box"),a=b.value.lastIndexOf("\n",b.selectionStart-1)+1,z=(b.value+"\n").indexOf("\n",b.selectionStart),t=b.value.slice(a,z).trim();
-  return{a,z,t:/^(lines?\s*)?\d[\d\s\-–—]*$/i.test(t)||home.lessons.some(l=>l.name===t)?"":t};
+function waiting(){
+  const many=home.classes.length>1,out=[],of=c=>many?className(c.code)+": ":"";
+  for(const l of home.lessons)if(l.change)out.push({title:l.name,tag:l.live?"Changed":"New",text:[lines(l.count)],x:{what:"lesson",name:l.name,at:l.change.at}});
+  for(const c of home.classes){
+    if(c.practice){
+      const r=T.checkPractice(c.next.assignment,home.lessons),first=r.items.map(x=>x.lessonName).filter((n,i,a)=>!isLive(n)&&a.indexOf(n)===i);
+      out.push({title:of(c)+"This week’s practice",text:[...(r.items.length?r.items.map(x=>x.lessonName+", "+(x.start===x.end?"line "+x.start:"lines "+x.start+"-"+x.end)):["No practice"]),...(c.next.note?["Note: "+c.next.note]:c.note?["Note removed"]:[])],
+        warn:[...r.errors,...r.warnings],wait:first.length?"Publish "+first.join(" and ")+" first":"",x:{what:"practice",code:c.code,at:c.practice.at}});
+    }
+    const d=listChange(c);
+    if(d)out.push({title:of(c)+"Lesson list",text:[...d.gone.map(n=>"To backup: "+n),...d.came.map(n=>"Brought back: "+n),...(d.moved?["New order: "+d.next.join(", ")]:[])],
+      wait:T.checkPractice(c.assignment,home.lessons).items.some(x=>d.gone.includes(x.lessonName))?"Publish this week’s practice first":"",x:{what:"list",code:c.code,at:c.list.at}});
+  }
+  return out;
 }
-function suggest(){
-  const t=current().t.toLowerCase(),match=home.lessons.filter(l=>l.name.toLowerCase().includes(t)),list=match.length?match:home.lessons;
-  $("suggest").replaceChildren(...list.map(l=>row(l.name,l.video&&!l.count?"Video":lines(l.count),()=>addLesson(l),"Add "+l.name)));
+function paintChanges(){
+  const all=waiting();
+  $("changeList").replaceChildren(...(all.length?all.map(w=>{
+    const d=mk("section","change"),top=mk("div","top");top.append(mk("h3","",w.title));if(w.tag)top.append(tag(w.tag));
+    d.append(top,...w.text.map(t=>mk("p","",t)));if(w.warn&&w.warn.length){const b=mk("div","warn");b.append(...w.warn.map(t=>mk("p","",t)));d.append(b)}
+    if(w.wait)d.append(mk("p","wait",w.wait));
+    else if(T.cloud.owner())d.append(mk("button","main","Publish","Publish "+w.title,()=>publish(w)));
+    return d}):[empty("No changes")]));
 }
-function addLesson(l){
-  const b=$("box"),c=current(),text=l.name+"\n1-"+Math.min(10,l.count||1);
-  b.value=c.t?b.value.slice(0,c.a)+text+b.value.slice(c.z):(b.value.trim()+"\n"+text).trim()+"\n";
-  const end=c.t?c.a+text.length:b.value.length-1,from=c.t?c.a+l.name.length+1:end-text.length+l.name.length+1;
-  typed();b.focus();b.setSelectionRange(from,end);
+$("changes").onclick=()=>{$("changeNote").textContent="";paintChanges();$("changeBox").showModal()};
+$("changeNo").onclick=()=>$("changeBox").close();
+async function publish(w){
+  const say=(t,bad)=>{$("changeNote").textContent=t;$("changeNote").className=bad?"bad":""};
+  $("changeList").querySelectorAll("button").forEach(b=>b.disabled=true);$("changeNo").disabled=true;say("Publishing "+w.title+"…");
+  let failed="";
+  try{if(!await online(async()=>{await T.cloud.publish(w.x);return true}))failed="Not published"}catch(e){failed=e.message}
+  try{const h=await online(()=>T.cloud.home());if(h)take(h)}catch(e){}
+  $("changeNo").disabled=false;show3("preview");paintChanges();say(failed||w.title+" is live",!!failed);
 }
-$("box").oninput=typed;$("box").onclick=$("box").onkeyup=()=>suggest();
-$("next").onclick=()=>{
-  const r=T.checkPractice($("box").value,home.lessons);
-  if(r.problems.length)return told(r.problems);
-  const n=T.nextLines(r.items,home.lessons);
-  $("box").value=n.items.length?window.MeerlyAssignment.serialize(n.items):"";typed();
-  if(n.finished.length)told(n.finished.map(x=>x+" is at its last line"));
-};
-$("save").onclick=async()=>{
-  const r=T.checkPractice($("box").value,home.lessons);
-  if(r.problems.length)return told(r.problems);
-  const code=group.code;$("save").disabled=true;told("Saving…",true);
-  try{
-    const c=await online(()=>T.cloud.practice({code,assignment:r.text,base:group.base,names:[...new Set(r.items.map(x=>x.lessonName))]}));
-    if(!c)return told("Not saved");
-    home.classes=home.classes.map(x=>x.code===code?c:x);
-    group=c;delete unsaved[code];$("box").value=c.assignment;size();suggest();told("Saved",true);
-  }catch(e){told(e.message)}finally{$("save").disabled=false}
-};
 
 /* ---- opening a lesson ---- */
 async function decode(bytes){
@@ -122,8 +232,10 @@ async function decode(bytes){
   throw last;
 }
 const extension=f=>{const m=/\.(wav|mp3|m4a|aac|ogg|flac|mp4|webm)$/i.exec(f);return m?m[1].toLowerCase():""};
-function begin(x,sound){lesson=x;forward("editor");T.editor.open(x,sound.pcm,sound.rate)}
-T.onSave=x=>{T.store.save(x).catch(()=>T.editor.say("This device can’t keep unfinished work. Publish before you close"))};
+function begin(x,sound){
+  const l=x.from&&home&&find(x.from);lesson=x;note("");told();$("undoAll").hidden=!(l&&l.live);
+  forward("editor");T.editor.open(x,sound.pcm,sound.rate)}
+T.onSave=x=>{T.store.save(x).catch(()=>T.editor.say("This device can’t keep unfinished work. Save before you close"))};
 async function busy(work,failed){
   note("Opening…");
   try{await work();note("")}catch(e){note(e.code||e.retry?e.message:failed,true)}
@@ -149,7 +261,7 @@ async function openPublished(l){
   busy(async()=>{
     const d=await online(()=>T.cloud.lesson(l.name));if(!d)return;
     const C=window.MeerlyCaptions,words=[C.parse(d.captions),C.parse(d.devanagari)],times=d.lines.split(/\r?\n/).map(window.MeerlyTime.parseRow).filter(Boolean);
-    const x={id:crypto.randomUUID(),name:l.name,from:l.name,updated:Date.now()};let sound,L,bytes;
+    const x={id:crypto.randomUUID(),name:l.name,from:l.name,at:l.change?l.change.at:"",updated:Date.now()};let sound,L,bytes;
     if(d.source&&times.length){
       bytes=await T.cloud.file(l.name,d.source);sound=await decode(bytes);
       L=times.map(t=>T.line(t.start,t.end));x.ext=extension(d.source);x.size=bytes.byteLength;x.source=d.source;x.sourceName=l.name;
@@ -190,22 +302,23 @@ T.writeWords=async function(){
   }catch(e){T.editor.draft(found);T.editor.say(e.code==="model"?"This isn’t set up yet":e.code||e.retry?e.message:"This device couldn’t do it. Try a computer")}
 };
 
-/* ---- publishing ---- */
-T.publish=async function(){
+/* ---- saving a lesson to the preview ---- */
+T.save=async function(){
   const r=T.editor.ready();
   if(!r.parts)return T.editor.say("Every line needs its own words first");
   if(r.lines.length>200)return T.editor.say("A lesson can have up to 200 lines");
-  const x=lesson;let done=false;
-  const name=await ask({title:"Publish",input:x.name,button:"Publish",
-    text:(r.parts<r.of?(r.parts===1?"Part 1":"Parts 1 to "+r.parts)+" of "+r.of+", ":"")+lines(r.lines.length)+(r.notes?", "+r.notes+(r.notes===1?" note":" notes")+" left":""),check:T.nameProblem});
+  const x=lesson;let done=false,name=x.from;
+  const left=(r.parts<r.of?(r.parts===1?"Part 1":"Parts 1 to "+r.parts)+" of "+r.of+", ":"")+lines(r.lines.length)+(r.notes?", "+r.notes+(r.notes===1?" note":" notes")+" left":"");
+  if(!name)name=await ask({title:"Name",input:x.name,button:"Save",text:left,check:T.nameProblem});
+  else if(r.parts<r.of&&!await ask({title:"Save "+name+"?",text:left,button:"Save"}))return;
   if(!name)return;
   const tell=t=>{$("busyText").textContent=t};
   try{
-    const h=await online(()=>T.cloud.home());if(!h)return;home=h;
+    const h=await online(()=>T.cloud.home());if(!h)return;take(h);
     const same=home.lessons.find(l=>l.name.toLowerCase()===name.toLowerCase());
-    if(same&&same.name!==name)return T.editor.say("There is already a lesson called "+same.name);
-    if(same&&x.from!==name&&!await ask({title:"Replace "+name+"?",text:"Students will get this one instead. The old one is kept in your storage.",button:"Replace"}))return;
-    tell("Publishing…");$("busy").showModal();
+    if(same&&x.from!==same.name)return T.editor.say("There is already a lesson called "+same.name);
+    if(same&&(same.change?same.change.at:"")!==(x.at||"")&&!await ask({title:"Replace "+name+"?",text:"It was changed since you opened it. Yours will take its place in the preview.",button:"Replace"}))return;
+    tell("Saving…");$("busy").showModal();
     await online(async()=>{
       let source="";
       if(!x.joined&&x.ext&&x.size<=ONLINE){
@@ -219,33 +332,32 @@ T.publish=async function(){
       const {pcm,rate}=T.editor.sound(),texts=T.texts(r.lines,source);
       const files=r.lines.map((l,i)=>[String(i+1).padStart(3,"0")+".wav",()=>T.wav(pcm,rate,l.s,l.e)])
         .concat(Object.keys(texts).map(f=>[f,()=>texts[f]]),[["notes.json",()=>JSON.stringify(r.docs)]]);
-      await T.cloud.publish(crypto.randomUUID(),name,r.lines.length,files,!!same,(n,of)=>tell("Saving "+n+" of "+of));
+      await T.cloud.save(crypto.randomUUID(),name,r.lines.length,files,!!same,(n,of)=>tell("Saving "+n+" of "+of));
       done=!!(source||x.joined)&&r.parts===r.of;
     });
-    x.name=x.from=name;$("name").textContent=name;
+    take(await T.cloud.home());x.name=x.from=name;const now=find(name);x.at=now&&now.change?now.change.at:"";
+    if(!same&&group&&!group.next.lessons.includes(name))took(await T.cloud.list({code:group.code,base:group.base.list,lessons:[...group.next.lessons,name]}));
   }catch(e){$("busy").close();return T.editor.say(e.message)}
   $("busy").close();
   T.editor.close();lesson=null;
   /* Nothing left to finish here, and it can be opened again from the list. */
   if(done)await T.store.remove(x.id).catch(()=>{});else await T.store.save(x).catch(()=>{});
-  history.back();await loadHome();
-  if(home.classes.length)offer(name,r.lines.length);
+  history.back();note(name+" is saved. See it in Preview");
 };
-function offer(name,count){
-  $("offerTitle").textContent=name+" is published";
-  $("offerList").replaceChildren(...home.classes.map(c=>mk("button","",className(c.code),"",()=>{$("offer").close();
-    openClass(c.code,T.checkPractice(c.assignment,home.lessons).items.some(x=>x.lessonName===name)?"":name+"\n1-"+Math.min(10,count))})));
-  $("offer").showModal();
-}
-$("offerNo").onclick=()=>$("offer").close();
+$("undoAll").onclick=async()=>{
+  const x=lesson,l=find(x.from),gone=()=>T.store.remove(x.id).catch(()=>{});
+  if(!await ask({title:"Revert to live?",text:x.from+" goes back to what students have now.",button:"Revert",
+    work:async()=>{if(l.change&&!await online(()=>T.cloud.discard({what:"lesson",name:x.from,at:l.change.at})))throw new Error("Not done")}}))return;
+  T.editor.close();lesson=null;await gone();history.back();await loadHome();
+};
 $("busy").oncancel=e=>e.preventDefault();
 
 document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>history.back());
 addEventListener("popstate",()=>{
   if(!$("editor").hidden&&lesson){T.editor.close();lesson=null}
-  show("home");paintHome();
+  show("home");show3(view);
 });
 addEventListener("beforeunload",e=>{if($("busy").open||Object.keys(unsaved).length)e.preventDefault()});
 history.replaceState(null,"");show("home");
-if(T.cloud.signedIn())loadHome();else paintHome();
+if(T.cloud.signedIn())loadHome();else show3("live");
 })(window.MeerlyTeach);

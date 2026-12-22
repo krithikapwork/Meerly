@@ -44,18 +44,19 @@ test("wav clips and lesson files match what the student app reads",()=>{
   assert.equal(t["lines.txt"],"Meerly full-song lesson\nx.m4a\n0:00.00-0:01.50\n0:02.00-0:03.00\n");
 });
 const lessons=[{name:"Prahlada",count:20},{name:"Dhyana Slokam",count:21},{name:"Film",count:0}];
-test("practice text: every mistake is named, good text is tidied",()=>{
-  const ok=T.checkPractice("prahlada\r\n\n lines 1 – 10\nDhyana Slokam\n5",lessons);
-  assert.deepEqual(plain(ok.problems),[]);assert.equal(ok.text,"Prahlada\n1-10\nDhyana Slokam\n5-5\n");
-  const bad=T.checkPractice("Pralada\n1-4\nPrahlada\nDhyana Slokam\n9-30\n3-4\nPrahlada\n5-2",lessons).problems;
-  assert.equal(bad.length,5);assert.match(bad[0],/Did you mean Prahlada/);assert.match(bad[2],/only 21 lines/);
+test("practice text: a wrong name is an error, wrong lines only warn",()=>{
+  const ok=T.checkPractice("prahlada\r\n\n lines 1 – 10\nDhyana Slokam\n5\nPrahlada\nAll lines",lessons);
+  assert.deepEqual(plain([ok.errors,ok.warnings]),[[],[]]);assert.equal(ok.text,"Prahlada\n1-10\nDhyana Slokam\n5-5\nPrahlada\n1-20\n");
+  assert.equal(T.showPractice(ok.text,lessons),"Prahlada\n1-10\nDhyana Slokam\n5\nPrahlada\nall lines");
+  const bad=T.checkPractice("none\n1-10\nPralada\n1-4\nDhyana Slokam\n9-30\n3-4",lessons).errors;
+  assert.equal(bad.length,3);assert.match(bad[0],/no lesson called “none”$/);assert.match(bad[1],/Did you mean Prahlada/);
+  const w=T.checkPractice("Prahlada\n15-30\nPrahlada\n25-30\nPrahlada\n5-2\nDhyana Slokam",lessons);
+  assert.deepEqual(plain(w.errors),[]);assert.equal(w.warnings.length,4);
+  assert.match(w.warnings[0],/only 20 lines, so students get lines 15-20/);assert.match(w.warnings[1],/won’t see it/);assert.match(w.warnings[3],/get all lines/);
+  // what the student app makes of it
+  const got=window.MeerlyAssignment.resolveAll(window.MeerlyAssignment.parseAll(w.text),lessons.map(l=>({name:l.name,lines:Array(l.count).fill({})})));
+  assert.deepEqual(plain(got.map(x=>[x.start,x.end])),[[15,20],[1,21]]);
   assert.equal(T.checkPractice("",lessons).text,"");
-});
-test("next lines move on, stop at the end, and report a finished lesson",()=>{
-  const go=t=>T.nextLines(T.checkPractice(t,lessons).items,lessons);
-  assert.deepEqual(plain(go("Prahlada\n1-10").items[0]),{lessonName:"Prahlada",start:11,end:20});
-  assert.equal(go("Dhyana Slokam\n11-20").items[0].end,21);
-  const f=go("Prahlada\n11-20");assert.equal(f.items[0].start,11);assert.deepEqual(plain(f.finished),["Prahlada"]);
 });
 test("lesson names that would break a folder or a practice list are refused",()=>{
   for(const n of ["","a/b",".x","1-10","12","x".repeat(81)])assert.ok(T.nameProblem(n),n);
@@ -63,7 +64,7 @@ test("lesson names that would break a folder or a practice list are refused",()=
 });
 
 /* ---- the online service ---- */
-const PASS="a long test passcode",CLASS="meerly-class-test-one",id="01234567-89ab-cdef-0123-456789abcdef";
+const PASS="a long test passcode",TEACH="a teachers passcode",CLASS="meerly-class-test-one",id="01234567-89ab-cdef-0123-456789abcdef";
 function setup(){
   const m=new Map();let n=0,tries=0;
   const read=v=>typeof v==="string"?v:new TextDecoder().decode(v);
@@ -72,15 +73,15 @@ function setup(){
     async head(k){const o=m.get(k);return o?{etag:o.etag}:null},
     async put(k,v){if(v instanceof ReadableStream)v=new Uint8Array(await new Response(v).arrayBuffer());m.set(k,{v,etag:"e"+ ++n})},
     async delete(k){[].concat(k).forEach(x=>m.delete(x))},
-    async list({prefix,cursor}){const all=[...m.keys()].filter(k=>k.startsWith(prefix)).sort(),i=+cursor||0;
-      return{objects:all.slice(i,i+3).map(key=>({key})),truncated:i+3<all.length,cursor:String(i+3)}}};
-  const env={LESSONS:bucket,TEACHER_PASSCODE:PASS,TEACHER_TRIES:{limit:async()=>({success:++tries<=5})}};
+    async list({prefix,cursor,limit}){const all=[...m.keys()].filter(k=>k.startsWith(prefix)).sort(),i=+cursor||0;
+      return{objects:all.slice(i,i+(limit||3)).map(key=>({key,etag:m.get(key).etag,size:1})),truncated:i+3<all.length,cursor:String(i+3)}}};
+  const env={LESSONS:bucket,OWNER_PASSCODE:PASS,TEACHER_PASSCODE:TEACH,TEACHER_TRIES:{limit:async()=>({success:++tries<=5})}};
   let token="";
   const call=async(method,path,body,auth=token)=>{
     if(body!=null&&typeof body!=="string")body=JSON.stringify(body);
     const r=await worker.fetch(new Request("https://x.test/teach/"+path,{method,body,headers:{...(auth?{Authorization:"Bearer "+auth}:{}),...(body?{"Content-Length":String(body.length)}:{})}}),env);
     return{status:r.status,body:await r.json().catch(()=>null)}};
-  return{env,m,call,text:k=>m.has(k)?read(m.get(k).v):undefined,login:async()=>{token=(await call("POST","login",PASS)).body.pass}};
+  return{env,m,call,text:k=>m.has(k)?read(m.get(k).v):undefined,login:async(as=PASS)=>{const b=(await call("POST","login",as)).body;token=b.pass;return b}};
 }
 async function seed(){
   const s=setup(),put=(k,v)=>s.env.LESSONS.put(k,v);
@@ -94,16 +95,17 @@ const stage=async(s,n,uid=id)=>{for(let i=1;i<=n;i++)assert.equal((await s.call(
 
 test("nothing works without the passcode, a long secret and the limiter",async()=>{
   const s=setup();
-  for(const [m,p] of [["GET","home"],["GET","lesson?name=Old"],["PUT","upload?id="+id+"&file=001.wav"],["POST","finish"],["POST","practice"]])
+  for(const [m,p] of [["GET","home"],["GET","lesson?name=Old"],["PUT","upload?id="+id+"&file=001.wav"],["POST","finish"],["POST","practice"],["POST","list"],["POST","publish"],["POST","discard"]])
     assert.equal((await s.call(m,p,m==="GET"?null:"{}")).status,401,p);
   assert.equal((await s.call("POST","login","wrong")).status,401);
   await s.login();assert.equal((await s.call("GET","home")).status,200);
   const good=(await s.call("POST","login",PASS)).body.pass;
-  assert.equal((await s.call("GET","home",null,"9"+good.slice(1))).status,401);
-  assert.equal((await s.call("GET","home",null,"1000000000000."+good.slice(14))).status,401);
-  s.env.TEACHER_PASSCODE="another long passcode";assert.equal((await s.call("GET","home",null,good)).status,401);
-  s.env.TEACHER_PASSCODE="short";assert.equal((await s.call("POST","login","short")).status,503);
-  s.env.TEACHER_PASSCODE=PASS;delete s.env.TEACHER_TRIES;assert.equal((await s.call("POST","login",PASS)).status,503);
+  assert.equal((await s.call("GET","home",null,good.replace(/\.\d/,".9"))).status,401);
+  assert.equal((await s.call("GET","home",null,good.replace(/\d{13}/,"1000000000000"))).status,401);
+  assert.equal((await s.call("GET","home",null,good.replace("owner","teacher"))).status,401);
+  s.env.OWNER_PASSCODE="another long passcode";assert.equal((await s.call("GET","home",null,good)).status,401);
+  delete s.env.TEACHER_PASSCODE;s.env.OWNER_PASSCODE="short";assert.equal((await s.call("POST","login","short")).status,503);
+  s.env.OWNER_PASSCODE=PASS;delete s.env.TEACHER_TRIES;assert.equal((await s.call("POST","login",PASS)).status,503);
   assert.equal(s.m.size,0);
 });
 test("guessing is slowed down",async()=>{
@@ -114,40 +116,103 @@ test("student links still cannot write",async()=>{
   const s=await seed(),r=await worker.fetch(new Request("https://x.test/?class="+CLASS,{method:"PUT",body:"x"}),s.env);
   assert.equal(r.status,405);
 });
-test("a new lesson appears only when complete, and repeating is safe",async()=>{
-  const s=await seed(),done={id,name:"New one",count:2,replace:false};
-  await stage(s,1);assert.equal((await s.call("POST","finish",done)).status,409);
-  assert.equal(s.text("lessons/New one/001.wav"),undefined);
-  await stage(s,2);assert.equal((await s.call("POST","finish",done)).status,200);
-  assert.equal(s.text("lessons/New one/002.wav"),"new2");
-  assert.equal(s.text("classes/"+CLASS+"/lessons.txt"),"Old\n");assert.equal(s.text("classes/"+CLASS+"/version.txt"),"1");
-  assert.equal((await s.call("POST","finish",done)).status,200);
-  assert.deepEqual([...s.m.keys()].filter(k=>k.startsWith("uploads/")),["uploads/"+id+"/done"]);
+const home=async s=>(await s.call("GET","home")).body,one=async s=>(await home(s)).classes[0];
+const publish=async(s,x)=>{let r;do r=await s.call("POST","publish",{id:x.id||id.replace("0","9"),...x});while(r.body&&r.body.more);return r};
+const lessonAt=async(s,n)=>(await home(s)).lessons.find(l=>l.name===n).change.at;
+const add=async(s,name,n=1,uid=id)=>{await stage(s,n,uid);const r=await finish(s,{id:uid,name,count:n});assert.equal(r.status,200);
+  const c=await one(s);assert.equal((await s.call("POST","list",{code:CLASS,base:c.base.list,lessons:[...c.next.lessons,name]})).status,200)};
+const students=s=>JSON.stringify([...s.m.keys()].filter(k=>/^(lessons|classes)\//.test(k)).sort().map(k=>[k,s.text(k)]));
+const view=async(s,pass,q)=>worker.fetch(new Request("https://x.test/teach/view/"+pass+"/?class="+CLASS+q),s.env);
+
+test("nothing a teacher saves reaches students, and a teacher can't publish",async()=>{
+  const s=await seed(),was=students(s),who=await s.login(TEACH);assert.equal(who.owner,false);
+  await stage(s,1);assert.equal((await s.call("POST","finish",{id,name:"New one",count:2})).status,409);
+  await add(s,"New one",2);
+  assert.equal(s.text("preview/lessons/New one/002.wav"),"new2");
+  let c=await one(s);
+  c=(await s.call("POST","practice",{code:CLASS,base:c.base.practice,assignment:"New one\n1-1\n",note:"Slowly"})).body;
+  assert.deepEqual(c.next,{lessons:["Old","New one"],assignment:"New one\n1-1\n",note:"Slowly"});assert.deepEqual(c.lessons,["Old"]);
+  for(const x of [{what:"lesson",name:"New one",at:await lessonAt(s,"New one")},{what:"practice",code:CLASS,at:c.practice.at},{what:"list",code:CLASS,at:c.list.at}])
+    assert.equal((await publish(s,x)).status,403);
+  assert.equal(students(s),was);
+  assert.equal((await worker.fetch(new Request("https://x.test/?class="+CLASS+"&folder=New one"),s.env)).status,404);
+  s.env.TEACHER_PASSCODE=PASS;assert.equal((await s.call("POST","login",PASS)).body.owner,false);
 });
-test("replacing needs a yes, keeps the old copy, and leaves no old clips",async()=>{
-  const s=await seed(),done={id,name:"Old",count:1};
-  await stage(s,1);
-  assert.equal((await s.call("POST","finish",done)).body.error,"exists");assert.equal(s.text("lessons/Old/wavs/001.wav"),"o1");
-  // a connection lost half way must not back up the half-new lesson over the old one
-  const put=s.env.LESSONS.put;let failed=false;
-  s.env.LESSONS.put=async(k,v)=>{if(!failed&&k==="lessons/Old/captions.txt"){failed=true;throw new Error("lost")}return put(k,v)};
-  assert.equal((await finish(s,{...done,replace:true})).status,503);
+test("the owner publishes one change at a time, the lesson before the practice that needs it",async()=>{
+  const s=await seed();await add(s,"New one",2);
+  let c=await one(s);c=(await s.call("POST","practice",{code:CLASS,base:c.base.practice,assignment:"New one\n1-1\n",note:"Slowly"})).body;
+  const p={what:"practice",code:CLASS,at:c.practice.at},l={what:"lesson",name:"New one",at:await lessonAt(s,"New one")};
+  assert.equal((await publish(s,p)).body.error,"first");
+  assert.equal((await publish(s,{...l,at:"2020"})).body.error,"newer");
+  assert.equal((await publish(s,l)).status,200);assert.equal((await publish(s,l)).status,200);
+  assert.equal(s.text("lessons/New one/002.wav"),"new2");assert.equal(s.text("classes/"+CLASS+"/lessons.txt"),"Old\nNew one\n");
+  c=await one(s);assert.equal(c.list,null);assert.equal(s.text("classes/"+CLASS+"/assignment.txt"),"Old\n1-2\n");
+  assert.equal((await publish(s,p)).status,200);c=await one(s);
+  assert.equal(c.assignment,"New one\n1-1\n");assert.equal(c.note,"Slowly");assert.equal(c.practice,null);
+  assert.deepEqual([...s.m.keys()].filter(k=>k.startsWith("preview/")),[]);
+  assert.equal(s.text([...s.m.keys()].find(k=>/^originals\/classes\/.*assignment\.txt$/.test(k))),"Old\n1-2\n");
+  assert.notEqual(s.text("classes/"+CLASS+"/version.txt"),"1");
+});
+test("publishing over a lesson keeps the old copy, also after a lost connection",async()=>{
+  const s=await seed();await stage(s,1);
+  assert.equal((await finish(s,{id,name:"Old",count:1})).body.error,"exists");
+  assert.equal((await finish(s,{id,name:"Old",count:1,replace:true})).status,200);
   assert.equal(s.text("lessons/Old/wavs/001.wav"),"o1");
-  assert.equal((await finish(s,{...done,replace:true})).status,200);
+  const x={what:"lesson",name:"Old",at:await lessonAt(s,"Old")},put=s.env.LESSONS.put;let failed=false;
+  s.env.LESSONS.put=async(k,v)=>{if(!failed&&k==="lessons/Old/captions.txt"){failed=true;throw new Error("lost")}return put(k,v)};
+  assert.equal((await publish(s,x)).status,503);assert.equal(s.text("lessons/Old/wavs/001.wav"),"o1");
+  assert.equal((await publish(s,x)).status,200);
   assert.deepEqual([...s.m.keys()].filter(k=>k.startsWith("lessons/Old/")).sort(),["lessons/Old/001.wav","lessons/Old/captions.txt"]);
   const kept=[...s.m.keys()].filter(k=>k.startsWith("originals/backup-"));
   assert.equal(kept.length,3);assert.equal(s.text(kept.find(k=>k.endsWith("captions.txt"))),"x\ny\n");
-  assert.notEqual(s.text("classes/"+CLASS+"/version.txt"),"1");
 });
-test("practice: saved, lesson joins the class, old text kept, stale pages refused",async()=>{
-  const s=await seed();await stage(s,1);await s.call("POST","finish",{id,name:"New one",count:1});
-  const c=(await s.call("GET","home")).body.classes[0];
-  const save=x=>s.call("POST","practice",{code:CLASS,base:c.base,assignment:"New one\n1-1\n",names:["New one"],...x});
-  assert.equal((await save({names:["Nope"]})).status,409);assert.equal((await save({code:"meerly-class-other"})).status,404);
-  const r=await save();assert.equal(r.status,200);assert.deepEqual(r.body.lessons,["Old","New one"]);
-  assert.equal(s.text("classes/"+CLASS+"/lessons.txt"),"Old\nNew one\n");
-  assert.equal(s.text([...s.m.keys()].find(k=>k.startsWith("originals/classes/")&&k.endsWith("assignment.txt"))),"Old\n1-2\n");
-  assert.equal((await save()).body.error,"changed");
+test("practice: unknown lessons and stale pages are refused, live text means no change",async()=>{
+  const s=await seed(),c=await one(s),save=x=>s.call("POST","practice",{code:CLASS,base:c.base.practice,assignment:"Old\n2-2\n",note:"",...x});
+  assert.equal((await save({assignment:"Nope\n1-2\n"})).body.error,"lesson");assert.equal((await save({code:"meerly-class-other"})).status,404);
+  assert.equal((await save({note:"x".repeat(501)})).status,400);
+  const d=(await save()).body;assert.ok(d.practice);assert.equal((await save()).body.error,"changed");
+  assert.equal((await save({base:d.base.practice,assignment:"Old\n1-2\n"})).body.practice,null);
+});
+test("the list: order, taking a lesson out and bringing it back",async()=>{
+  const s=await seed();for(const n of ["A","B"])await s.env.LESSONS.put("lessons/"+n+"/001.wav","x");
+  await s.env.LESSONS.put("classes/"+CLASS+"/lessons.txt","Old\nA\nB\n");
+  const save=async lessons=>s.call("POST","list",{code:CLASS,base:(await one(s)).base.list,lessons});
+  assert.equal((await save(["A","B"])).body.error,"used");assert.equal((await save(["Old","Nope"])).body.error,"lesson");assert.equal((await save(["Old","Old"])).status,400);
+  let c=(await save(["B","Old"])).body;assert.deepEqual(c.next.lessons,["B","Old"]);
+  assert.equal((await publish(s,{what:"list",code:CLASS,at:c.list.at})).status,200);
+  assert.equal(s.text("classes/"+CLASS+"/lessons.txt"),"B\nOld\n");assert.equal(s.text("lessons/A/001.wav"),"x");
+  c=(await save(["B","A","Old"])).body;c=(await save(["B","Old"])).body;assert.equal(c.list,null);
+  // a new lesson keeps its place while the rest of the list goes live
+  await add(s,"New one");c=(await save(["New one","Old","B"])).body;
+  assert.equal((await publish(s,{what:"list",code:CLASS,at:c.list.at})).status,200);
+  assert.equal(s.text("classes/"+CLASS+"/lessons.txt"),"Old\nB\n");assert.deepEqual((await one(s)).next.lessons,["New one","Old","B"]);
+  await publish(s,{what:"lesson",name:"New one",at:await lessonAt(s,"New one")});
+  assert.equal(s.text("classes/"+CLASS+"/lessons.txt"),"New one\nOld\nB\n");assert.equal((await one(s)).list,null);
+  // taken out of the preview practice and the list, but students still practise it
+  c=await one(s);await s.call("POST","practice",{code:CLASS,base:c.base.practice,assignment:"B\n1-1\n",note:""});
+  c=(await save(["New one","B"])).body;assert.equal((await publish(s,{what:"list",code:CLASS,at:c.list.at})).body.error,"practice");
+});
+test("going back to live removes only the change, and a new lesson in use stays",async()=>{
+  const s=await seed(),was=students(s);await add(s,"New one");
+  let c=await one(s);c=(await s.call("POST","practice",{code:CLASS,base:c.base.practice,assignment:"New one\n1-1\n",note:""})).body;
+  const x={what:"lesson",name:"New one",at:await lessonAt(s,"New one")};
+  assert.equal((await s.call("POST","discard",x)).body.error,"used");
+  assert.equal((await s.call("POST","discard",{what:"practice",code:CLASS,at:"old"})).body.error,"newer");
+  assert.equal((await s.call("POST","discard",{what:"practice",code:CLASS,at:c.practice.at})).status,200);
+  assert.equal((await s.call("POST","discard",x)).status,200);
+  assert.deepEqual((await one(s)).next.lessons,["Old"]);assert.equal(students(s),was);
+  assert.deepEqual([...s.m.keys()].filter(k=>k.startsWith("preview/")),[]);
+});
+test("the preview answers like the student service, with the changes in place",async()=>{
+  const s=await seed(),{view:pass}=await s.login();await stage(s,1);await finish(s,{id,name:"Old",count:1,replace:true});
+  const top=await(await view(s,pass,"&folder=")).json();assert.deepEqual(top.map(f=>f.name),["Old","assignment.txt","version.txt"]);
+  const files=await(await view(s,pass,"&folder=Old")).json();assert.equal(files.length,2);
+  const clip=files.find(f=>/wav$/.test(f.name));
+  assert.equal(await(await view(s,pass,clip.id.startsWith("?")?clip.id.replace("?","&"):"&file="+clip.id)).text(),"new1");
+  assert.equal((await view(s,pass,"&file=Old/notes.json")).status,404);
+  assert.equal((await view(s,pass.replace("view","owner"),"&folder=")).status,403);
+  assert.equal((await s.call("GET","home",undefined,pass)).status,401);
+  const r=await worker.fetch(new Request("https://x.test/teach/view/"+pass+"/?class="+CLASS,{method:"PUT",body:"x"}),s.env);assert.equal(r.status,401);
 });
 test("only the paths a lesson needs can be written or read",async()=>{
   const s=await seed(),n=s.m.size;
@@ -163,11 +228,12 @@ test("a long lesson is copied in steps, all backups before any replacement",asyn
   const s=await seed(),n=60;
   for(let i=1;i<=n;i++)await s.env.LESSONS.put("uploads/"+id+"/"+String(i).padStart(3,"0")+".wav","n"+i);
   await s.env.LESSONS.put("uploads/"+id+"/captions.txt","a");
-  const x={id,name:"Old",count:n,replace:true};
-  assert.equal((await s.call("POST","finish",x)).body.more,true);
+  assert.equal((await finish(s,{id,name:"Old",count:n,replace:true})).status,200);
+  const x={what:"lesson",name:"Old",at:await lessonAt(s,"Old"),id:id.replace("0","9")};
+  assert.equal((await s.call("POST","publish",x)).body.more,true);
   assert.equal(s.text("lessons/Old/captions.txt"),"x\ny\n");
   assert.equal([...s.m.keys()].filter(k=>k.startsWith("originals/backup-")).length,3);
-  assert.equal((await finish(s,x)).status,200);
+  assert.equal((await publish(s,x)).status,200);
   assert.equal([...s.m.keys()].filter(k=>k.startsWith("lessons/Old/")).length,n+1);
 });
 test("splitting from a point leaves earlier pauses and left out parts alone",()=>{
@@ -214,7 +280,8 @@ test("rows without a cut wait in the last line, and notes alone are kept",()=>{
   assert.deepEqual(plain(T.plain(T.doc(L,0))),[]);assert.match(T.doc(L,0),/# only a note/);
 });
 test("notes are kept for teachers, backed up, and out of the students' folder",async()=>{
-  const s=await seed(),send=async(uid,t)=>{await stage(s,1,uid);await s.call("PUT","upload?id="+uid+"&file=notes.json",t);return finish(s,{id:uid,name:"Noted",count:1,replace:true})};
+  const s=await seed(),send=async(uid,t)=>{await stage(s,1,uid);await s.call("PUT","upload?id="+uid+"&file=notes.json",t);await finish(s,{id:uid,name:"Noted",count:1,replace:true});
+    assert.equal((await s.call("GET","lesson?name=Noted")).body.notes,t);return publish(s,{what:"lesson",name:"Noted",id:uid.replace("4","5"),at:await lessonAt(s,"Noted")})};
   assert.equal((await send(id,'["a # one",""]')).status,200);
   assert.equal(s.text("lessons/Noted/notes.json"),undefined);
   assert.equal((await s.call("GET","lesson?name=Noted")).body.notes,'["a # one",""]');

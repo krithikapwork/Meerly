@@ -426,10 +426,8 @@ $("copy").onclick=async()=>{
   $("copy").textContent="Copied";setTimeout(()=>{$("copy").textContent="Copy all"},1500)};
 $("k0").onclick=()=>{S.k=0;render();say("")};$("k1").onclick=()=>{S.k=1;render();say("")};
 document.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>tab(+b.dataset.step));
-$("go").onclick=()=>{stop();save();T.publish()};
-let savedT;
+$("go").onclick=()=>{stop();save();T.save()};
 $("write").onclick=()=>{stop();save();T.writeWords()};
-$("keep").onclick=()=>{save();$("keep").textContent="Saved";clearTimeout(savedT);savedT=setTimeout(()=>{$("keep").textContent="Save"},1500)};
 document.addEventListener("keydown",e=>{
   if($("editor").hidden||e.target.matches("textarea,input")||document.querySelector("dialog[open]"))return;
   if((e.ctrlKey||e.metaKey)&&e.key==="z"){e.preventDefault();$("undo").click();return}

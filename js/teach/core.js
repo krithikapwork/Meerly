@@ -212,35 +212,31 @@ function closest(name,lessons){
   }
   return best;
 }
-/* Read this week's practice strictly: the student app silently skips
-   anything it can't match, so every mistake is named here first. */
+/* This week's practice: a lesson name, then its lines. A lesson that doesn't
+   exist is an error and nothing is saved. Line problems are warnings that say
+   what students will get. The student app reads only ranges of numbers, so
+   "all lines" is saved as 1 to the last line. */
 T.checkPractice=function(text,lessons){
-  const rows=T.rows(text),items=[],problems=[];
+  const rows=T.rows(text),items=[],errors=[],warnings=[],ALL=/^all(?:\s+(?:the\s+)?lines?)?$/i,isLines=r=>RANGE.test(r)||ALL.test(r);
   for(let i=0;i<rows.length;i++){
     const name=rows[i];
-    if(RANGE.test(name)){problems.push("“"+name+"” has no lesson name above it");continue}
+    if(isLines(name)){errors.push("“"+name+"” has no lesson name above it");continue}
     const lesson=lessons.find(l=>l.name===name)||lessons.find(l=>l.name.toLowerCase()===name.toLowerCase());
-    const m=(rows[i+1]||"").match(RANGE);
-    if(m)i++;
+    const said=isLines(rows[i+1]||"")?rows[++i]:"";
     if(!lesson){
       const near=closest(name,lessons);
-      problems.push("“"+name+"” isn’t a lesson"+(near?". Did you mean "+near+"?":""));continue;
+      errors.push("There is no lesson called “"+name+"”"+(near?". Did you mean "+near+"?":""));continue;
     }
-    if(!m){problems.push(lesson.name+" needs its lines below it, such as 1-10");continue}
-    const start=+m[1],end=m[2]==null?start:+m[2];
-    if(start<1||end<start){problems.push(lesson.name+": "+rows[i]+" isn’t a range of lines");continue}
-    if(lesson.count&&end>lesson.count){problems.push(lesson.name+" has only "+lesson.count+(lesson.count===1?" line":" lines"));continue}
+    const n=lesson.count||999,m=said.match(RANGE),start=m?+m[1]:1,end=m?m[2]==null?start:+m[2]:n,some=(a,b)=>a===b?"line "+a:"lines "+a+"-"+b;
+    if(!said)warnings.push(lesson.name+" has no lines below it, so students get all lines");
+    else if(start<1||end<start||start>n)warnings.push(lesson.name+" doesn’t have "+some(start,end)+", so students won’t see it. It has "+some(1,n));
+    else if(end>n)warnings.push(lesson.name+" has only "+n+(n===1?" line":" lines")+", so students get "+some(start,n));
     items.push({lessonName:lesson.name,start,end});
   }
-  return{items,problems,text:items.length?window.MeerlyAssignment.serialize(items):""};
+  return{items,errors,warnings,text:items.length?window.MeerlyAssignment.serialize(items):""};
 };
-/* 1-10 becomes 11-20. A finished lesson stays as it is and is reported. */
-T.nextLines=function(items,lessons){
-  const finished=[],next=items.map(x=>{
-    const lesson=lessons.find(l=>l.name===x.lessonName),count=lesson&&lesson.count||Infinity;
-    if(x.end>=count){finished.push(x.lessonName);return x}
-    return{lessonName:x.lessonName,start:x.end+1,end:Math.min(count,x.end+x.end-x.start+1)};
-  });
-  return{items:next,finished};
-};
+/* The saved text as a teacher would type it. */
+T.showPractice=(text,lessons)=>T.rows(text).map((r,i,all)=>{
+  const l=i&&lessons.find(l=>l.name===all[i-1]),m=r.match(RANGE);
+  return!m?r:l&&+m[1]===1&&+m[2]===(l.count||999)?"all lines":m[2]===m[1]?m[1]:r}).join("\n");
 })(window.MeerlyTeach);

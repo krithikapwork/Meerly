@@ -1,17 +1,25 @@
 # Teach page
 
-`teach.html`, `js/teach/`, `css/teach.css` and `worker/teacher.mjs`. It shares
-only `js/shared/helpers.js` with the other pages. The older Google Drive
-teacher page is separate and unchanged.
+`teach.html`, `preview.html`, `js/teach/`, `css/teach.css` and
+`worker/teacher.mjs`. It shares only `js/shared/helpers.js` with the other
+pages. The older Google Drive teacher page is separate and unchanged.
 
 ## Screens
 
-- **Home:** this week's practice for each class, Add lesson, unfinished lessons
-  on this device, and published lessons (tap to change one).
-- **Practice:** the class's assignment text in a box. Tap a lesson to add it.
-  Next lines turns 1-10 into 11-20. Save names every mistake first, because the
-  student app silently skips what it can't match. A new lesson also joins the
-  class.
+Nothing saved here reaches students until the owner publishes it.
+
+- **Live** and **Preview** are the student app itself, unchanged, in a frame
+  (`preview.html`). Live has what students have, Preview has every waiting change
+  in place. The frame keeps its own settings and downloads, so looking never
+  changes the student app on the same device. Leaving a view stops its sound.
+- **Changes** (in Preview) lists what is waiting. With the owner's passcode each
+  has Publish, one at a time. A practice waits for its new lesson.
+- **Edit** has this week's practice as text, a note for students, the lesson
+  list (dots move, pencil edits, trash moves to the backup folder, + adds) and
+  unfinished work on this device. Whatever changed has Revert to live.
+  A wrong lesson name is an error and nothing is saved. Wrong lines only warn.
+  "all lines" is saved as 1 to the last line.
+- The student app does not show the note yet.
 - **The lesson:** three views of the same work, over the same Play, Play all /
   Loop 1 and speed.
   - **Wave** is the picture, with scissors, glue and both split buttons. Drag to
@@ -33,7 +41,8 @@ a real phone.
 
 Play all goes on from the cursor or line; Loop 1 repeats one line. The choice is
 remembered. Changing one line does not stop another from playing. Work is saved
-on the device after every change; Save only confirms it.
+on the device after every change; Save sends the lesson to the
+preview.
 
 ## Rules worth knowing
 

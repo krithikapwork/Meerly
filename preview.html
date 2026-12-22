@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Meerly</title>
+<script>
+/* The student app inside the teacher page, unchanged: Live or Preview, by the
+   name of this frame. What the student app keeps on this device (its class,
+   downloads and settings) is kept apart, so looking here changes nothing. */
+(function(){
+  var T=parent!==window&&parent.MeerlyTeach;
+  if(!T){location.replace("./");return}
+  window.MEERLY_R2_URL=T.cloud.students(window.name==="preview");
+  function put(on,key,value){Object.defineProperty(on,key,{configurable:true,get:function(){return value}})}
+  function storage(){
+    var hidden={
+      getItem:function(k){return Object.prototype.hasOwnProperty.call(this,k)?this[k]:null},
+      setItem:function(k,v){this[k]=String(v)},
+      removeItem:function(k){delete this[k]},
+      clear:function(){for(var k in this)delete this[k]}};
+    var s={};Object.keys(hidden).forEach(function(k){Object.defineProperty(s,k,{value:hidden[k]})});return s}
+  put(window,"localStorage",storage());put(window,"sessionStorage",storage());
+  var db=window.indexedDB,store=window.caches;
+  put(window,"indexedDB",{open:function(name,v){return db.open("meerlyLook-"+window.name+"-"+name,v)}});
+  if(store)put(window,"caches",{open:function(name){return store.open("meerlyLook-"+name)}});
+  if("serviceWorker" in navigator)put(navigator,"serviceWorker",{register:function(){return Promise.resolve()}});
+  fetch("index.html").then(function(r){return r.text()}).then(function(html){
+    document.open();document.write(html);document.close();
+  }).catch(function(){document.body.textContent="Couldn’t open the student app. Check your internet, then try again"});
+})();
+</script>
+</head>
+<body></body>
+</html>

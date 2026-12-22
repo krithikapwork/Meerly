@@ -1,10 +1,15 @@
-// Everything the teacher page can do. The passcode is the Worker secret
-// TEACHER_PASSCODE. Signing in is rate limited and returns a pass that lasts
-// 12 hours; changing the secret ends every pass.
+import { allowed, entry, types } from "./files.mjs";
+// Everything the teacher page can do. All changes go to one shared preview/
+// folder that students' links never read. Only OWNER_PASSCODE can publish:
+// copy one change from preview/ to the live folders. TEACHER_PASSCODE is for
+// teachers who may change the preview only, and can be left out. Signing in is
+// rate limited and returns a pass that lasts 12 hours; changing a secret ends
+// its passes. A "view" pass only reads the preview, for the student app in it.
 const enc = new TextEncoder();
 const HOURS = 12, MAX_LINES = 200, MAX_CLIP = 25e6, MAX_TEXT = 3e5, MAX_RECORDING = 95e6;
 const goodName = s => typeof s === "string" && s === s.trim() && s.length <= 80 &&
-  /^[^./\\\u0000-\u001f][^/\\\u0000-\u001f]*$/u.test(s) && !/^(?:lines?\s*)?\d+\s*(?:[-–—]\s*\d+)?$/i.test(s);
+  /^[^./\\\u0000-\u001f][^/\\\u0000-\u001f]*$/u.test(s) && !RANGE.test(s);
+const RANGE = /^(?:lines?\s*)?\d+\s*(?:[-–—]\s*\d+)?$/i;
 const goodCode = s => /^[A-Za-z0-9_-]{16,128}$/.test(s || "");
 const goodId = s => /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(s || "");
 const STAGED = /^(?:\d{3}\.wav|(?:lines|captions(?:-devanagari)?)\.txt|notes\.json)$/;
@@ -12,20 +17,29 @@ const SOURCE = /^[0-9a-f]{8}-recording\.(?:wav|mp3|m4a|aac|ogg|flac|mp4|webm)$/;
 const type = f => /\.wav$/.test(f) ? "audio/wav" : /\.txt$/.test(f) ? "text/plain; charset=utf-8" : "application/octet-stream";
 const rows = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
 const text = async o => o ? await o.text() : "";
+const namesIn = assignment => [...new Set(rows(assignment).filter(r => !RANGE.test(r)))];
+const sheet = list => list.join("\n") + (list.length ? "\n" : "");
 class Refused extends Error { constructor(status, message) { super(message); this.status = status; } }
 
 const hex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, "0")).join("");
-const key = secret => crypto.subtle.importKey("raw", enc.encode("meerly-teacher:" + secret),
+const key = (secret, role) => crypto.subtle.importKey("raw", enc.encode("meerly-" + role + ":" + secret),
   { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
-async function pass(secret, now) {
+async function pass(secret, role, now) {
   const until = String(now + HOURS * 3600e3);
-  return until + "." + hex(await crypto.subtle.sign("HMAC", await key(secret), enc.encode(until)));
+  return role + "." + until + "." + hex(await crypto.subtle.sign("HMAC", await key(secret, role), enc.encode(until)));
 }
-async function valid(token, secret, now) {
-  const m = /^(\d{13})\.([0-9a-f]{64})$/.exec(token);
-  if (!m || +m[1] < now) return false;
-  return crypto.subtle.verify("HMAC", await key(secret),
-    Uint8Array.from(m[2].match(/../g), x => parseInt(x, 16)), enc.encode(m[1]));
+const long = s => (s || "").length >= 16 ? s : "";
+const secretOf = (env, role) => {
+  const owner = long(env.OWNER_PASSCODE), teacher = long(env.TEACHER_PASSCODE);
+  // The same passcode for both would let every teacher publish: then nobody can.
+  const mine = owner === teacher ? "" : owner;
+  return role === "owner" ? mine : role === "teacher" ? teacher : mine || teacher;
+};
+async function roleOf(token, env, now) {
+  const m = /^(owner|teacher|view)\.(\d{13})\.([0-9a-f]{64})$/.exec(token);
+  if (!m || +m[2] < now || !secretOf(env, m[1])) return "";
+  return await crypto.subtle.verify("HMAC", await key(secretOf(env, m[1]), m[1]),
+    Uint8Array.from(m[3].match(/../g), x => parseInt(x, 16)), enc.encode(m[2])) ? m[1] : "";
 }
 async function same(a, b) {
   const [x, y] = await Promise.all([a, b].map(s => crypto.subtle.digest("SHA-256", enc.encode(s))));
@@ -53,22 +67,42 @@ async function copy(bucket, from, to) {
   if (!o) throw new Refused(409, "missing");
   await bucket.put(to, o.body, { httpMetadata: { contentType: type(to) } });
 }
+const PRE = "preview/";
+const about = async (bucket, file) => JSON.parse(await text(await bucket.get(PRE + file)) || "null");
+const lessonAbout = (bucket, name) => about(bucket, "lessons/" + name + "/about.json");
+const put = (bucket, k, v) => bucket.put(k, v, { httpMetadata: { contentType: type(k) } });
+/* One class: what students have, and "next", what they get once every change is
+   published. "practice" and "list" say when each of the two changes was saved. */
+const FILES = ["lessons.txt", "assignment.txt", "note.txt"];
+async function group(bucket, code) {
+  const root = "classes/" + code + "/", get = at => Promise.all(FILES.map(f => bucket.get(at + f)));
+  const [now, pre, practice, list] = await Promise.all([get(root), get(PRE + root),
+    about(bucket, root + "practice.json"), about(bucket, root + "list.json")]);
+  if (!now[0]) return null;
+  const [l, a, n, pl, pa, pn] = await Promise.all([...now, ...pre].map(text)), tag = o => o?.etag || "";
+  const next = { lessons: rows(list ? pl : l), assignment: practice ? pa : a, note: practice ? pn : n };
+  // A lesson in the week's practice is always in the class.
+  if (practice) for (const x of namesIn(pa)) if (!next.lessons.includes(x)) next.lessons.push(x);
+  return { code, lessons: rows(l), assignment: a, note: n, next, practice, list,
+    base: { practice: [now[1], now[2], practice && pre[1], practice && pre[2]].map(tag).join("/"),
+      list: [now[0], list && pre[0]].map(tag).join("/") } };
+}
 async function classes(bucket) {
   const codes = (await all(bucket, "classes/")).map(o => /^classes\/([^/]+)\/lessons\.txt$/.exec(o.key))
     .filter(m => m && goodCode(m[1])).map(m => m[1]);
-  return Promise.all(codes.map(async code => {
-    const [l, a] = await Promise.all(["lessons.txt", "assignment.txt"].map(f => bucket.get("classes/" + code + "/" + f)));
-    return { code, lessons: rows(await text(l)), assignment: await text(a), base: (l?.etag || "") + "/" + (a?.etag || "") };
-  }));
+  return (await Promise.all(codes.map(c => group(bucket, c)))).filter(Boolean);
 }
 async function lessons(bucket) {
   const found = new Map();
-  for (const o of await all(bucket, "lessons/")) {
-    const [name, ...rest] = o.key.slice(8).split("/"), file = rest.join("/");
+  for (const root of ["lessons/", PRE + "lessons/"]) for (const o of await all(bucket, root)) {
+    const [name, ...rest] = o.key.slice(root.length).split("/"), file = rest.join("/");
     if (!file || !goodName(name)) continue;
-    const l = found.get(name) || { name, count: 0, video: false, lines: false };
-    if (/^(?:wavs\/)?\d{3,}\.wav$/i.test(file)) l.count++;
-    if (file === "lines.txt") l.lines = true;
+    const l = found.get(name) || { name, count: 0, video: false, lines: false, live: false, change: null };
+    if (root === "lessons/") {
+      l.live = true;
+      if (/^(?:wavs\/)?\d{3,}\.wav$/i.test(file)) l.count++;
+      if (file === "lines.txt") l.lines = true;
+    } else if (file === "about.json") l.change = await lessonAbout(bucket, name);
     found.set(name, l);
   }
   await each([...found.values()].filter(l => !l.count && l.lines), async l => {
@@ -76,83 +110,237 @@ async function lessons(bucket) {
     l.video = /youtu\.?be/i.test(t);
     l.count = rows(t).filter(r => /^[\d:.]+\s*[-–]\s*[\d:.]+/.test(r)).length;
   });
-  return [...found.values()].map(({ name, count, video }) => ({ name, count, video }))
+  return [...found.values()].filter(l => l.live || l.change)
+    .map(({ name, count, video, live, change }) => ({ name, count: change ? change.count : count, video: change ? false : video, live, change }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 const bump = (bucket, code, stamp) => bucket.put("classes/" + code + "/version.txt", stamp);
 
 async function openLesson(bucket, name) {
   if (!goodName(name)) throw new Refused(404, "name");
-  const prefix = "lessons/" + name + "/", keys = (await all(bucket, prefix)).map(o => o.key.slice(prefix.length));
+  const waiting = await lessonAbout(bucket, name);
+  const prefix = (waiting ? PRE : "") + "lessons/" + name + "/", keys = (await all(bucket, prefix)).map(o => o.key.slice(prefix.length));
   const read = f => keys.includes(f) ? bucket.get(prefix + f).then(text) : "";
   const [captions, devanagari, lines] = await Promise.all(["captions.txt", "captions-devanagari.txt", "lines.txt"].map(read));
   const clips = keys.filter(k => /^(?:wavs\/)?\d{3,}\.wav$/i.test(k)).sort();
   const source = rows(lines)[1] || "";
   const kept = SOURCE.test(source) && await bucket.head("originals/" + name + "/" + source);
-  const notes = await text(await bucket.get("originals/" + name + "/notes.json"));
+  const notes = await text(await bucket.get(waiting ? prefix + "notes.json" : "originals/" + name + "/notes.json"));
   return { captions, devanagari, lines, clips, notes, source: kept ? source : "" };
 }
-// Uploads wait in uploads/<id>/ and only a complete set replaces a lesson.
+// Uploads wait in uploads/<id>/ and only a complete set becomes a preview.
+// Publishing copies a preview to the live folder in the same way.
 // Each call copies a few files and says whether there is more, which keeps it
 // inside the free plan's limits. The list of copies is written down first, so
 // repeating a call after a lost connection carries on from the same place.
 const STEP = 25;
+async function run(bucket, box, what, plan, last) {
+  if (await bucket.head(box + "done")) return { more: false };
+  let job = JSON.parse(await text(await bucket.get(box + "job")) || "null");
+  if (!job) job = { what, stamp: new Date().toISOString(), next: 0, ...await plan() };
+  else if (job.what !== what) throw new Refused(400, "request");
+  // A step never mixes the two, so nothing is replaced before its backup exists.
+  const end = Math.min(job.next + STEP, job.next < job.backups ? job.backups : job.copies.length);
+  await bucket.put(box + "job", JSON.stringify(job));
+  await each(job.copies.slice(job.next, end), c => copy(bucket, ...c));
+  job.next = end;
+  if (end < job.copies.length) {
+    await bucket.put(box + "job", JSON.stringify(job));
+    return { more: true };
+  }
+  if (job.extra.length) await bucket.delete(job.extra);
+  await last(job);
+  await bucket.put(box + "done", job.stamp);
+  await bucket.delete(box + "job");
+  return { more: false };
+}
+/* Copies that put a set of files in a folder, after a backup of what is there. */
+async function replacing(bucket, id, name, from, files, to, extraOld = []) {
+  const old = (await all(bucket, to)).map(o => o.key), live = to === "lessons/" + name + "/";
+  const extra = old.filter(k => !files.includes(k.slice(to.length)));
+  // Only what students have is backed up. An older preview is simply replaced.
+  if (!live) return { backups: 0, extra, copies: files.map(f => [from + f, to + f]) };
+  const backup = "originals/backup-" + new Date().toISOString().slice(0, 10) + "-" + id.slice(0, 8) + "/" + name + "/";
+  const saved = [...old.map(k => [k, backup + k.slice(to.length)]), ...extraOld.map(k => [k, backup + k.split("/").pop()])];
+  // Teachers' notes stay out of the folder that students read.
+  const notes = "originals/" + name + "/notes.json";
+  return { backups: saved.length, extra, copies: [...saved, ...files.map(f => [from + f, f === "notes.json" ? notes : to + f])] };
+}
 async function finish(bucket, { id, name, count, replace }) {
   if (!goodId(id) || !goodName(name) || !Number.isInteger(count) || count < 1 || count > MAX_LINES)
     throw new Refused(400, "request");
-  const from = "uploads/" + id + "/", to = "lessons/" + name + "/";
-  if (await bucket.head(from + "done")) return { more: false };
-  let job = JSON.parse(await text(await bucket.get(from + "job")) || "null");
-  if (!job) {
+  const from = "uploads/" + id + "/", to = PRE + "lessons/" + name + "/";
+  return run(bucket, from, name, async () => {
     const staged = (await all(bucket, from)).map(o => o.key.slice(from.length)).filter(f => STAGED.test(f));
     const clips = staged.filter(f => f.endsWith(".wav")).sort();
     if (!staged.includes("captions.txt") || clips.length !== count ||
         clips.some((f, i) => f !== String(i + 1).padStart(3, "0") + ".wav")) throw new Refused(409, "incomplete");
-    const old = (await all(bucket, to)).map(o => o.key);
-    if (old.length && !replace) throw new Refused(409, "exists");
-    const stamp = new Date().toISOString(), backup = "originals/backup-" + stamp.slice(0, 10) + "-" + id.slice(0, 8) + "/" + name + "/";
-    const saved = old.map(k => [k, backup + k.slice(to.length)]);
-    // Teachers' notes stay out of the folder that students read.
-    const notes = "originals/" + name + "/notes.json";
-    if (await bucket.head(notes)) saved.push([notes, backup + "notes.json"]);
-    job = { name, stamp, next: 0, backups: saved.length, copies: [...saved,
-      ...staged.map(f => [from + f, f === "notes.json" ? notes : to + f])], extra: old.filter(k => !staged.includes(k.slice(to.length))) };
-  } else if (job.name !== name) throw new Refused(400, "request");
-  // A step never mixes the two, so nothing is replaced before its backup exists.
-  const end = Math.min(job.next + STEP, job.next < job.backups ? job.backups : job.copies.length);
-  await bucket.put(from + "job", JSON.stringify(job));
-  await each(job.copies.slice(job.next, end), c => copy(bucket, ...c));
-  job.next = end;
-  if (end < job.copies.length) {
-    await bucket.put(from + "job", JSON.stringify(job));
-    return { more: true };
+    if (!replace && ((await all(bucket, to)).length || (await all(bucket, "lessons/" + name + "/")).length)) throw new Refused(409, "exists");
+    // Until the new one is complete there is nothing here to publish.
+    await bucket.delete(to + "about.json");
+    return { staged, ...await replacing(bucket, id, name, from, staged, to) };
+  }, async job => {
+    // Written last: only now is this a change that can be seen or published.
+    await put(bucket, to + "about.json", JSON.stringify({ at: job.stamp, id, count }));
+    await bucket.delete(job.staged.map(f => from + f));
+  });
+}
+/* ---- a class: this week's practice with its note, and the list of lessons ---- */
+async function open(bucket, code) {
+  const c = goodCode(code) && await group(bucket, code);
+  if (!c) throw new Refused(404, "class");
+  return c;
+}
+async function exist(bucket, names) {
+  const found = await Promise.all(names.map(async n =>
+    await lessonAbout(bucket, n) || await isLive(bucket, n)));
+  return found.every(Boolean);
+}
+const isLive = async (bucket, name) => (await bucket.list({ prefix: "lessons/" + name + "/", limit: 1 })).objects.length > 0;
+async function savePractice(bucket, { code, assignment, note, base }) {
+  if (typeof assignment !== "string" || assignment.length > 1e4 || typeof note !== "string" || note.length > 500 ||
+      !namesIn(assignment).every(goodName)) throw new Refused(400, "request");
+  const c = await open(bucket, code), root = PRE + "classes/" + code + "/";
+  if (c.base.practice !== base) throw new Refused(409, "changed");
+  if (!await exist(bucket, namesIn(assignment))) throw new Refused(409, "lesson");
+  if (assignment === c.assignment && note === c.note) await drop(bucket, code, "practice");
+  else {
+    await put(bucket, root + "assignment.txt", assignment);
+    await put(bucket, root + "note.txt", note);
+    await put(bucket, root + "practice.json", JSON.stringify({ at: new Date().toISOString() }));
   }
-  if (job.extra.length) await bucket.delete(job.extra);
-  for (const c of await classes(bucket)) if (c.lessons.includes(name)) await bump(bucket, c.code, job.stamp + " " + id);
-  await bucket.put(from + "done", job.stamp);
-  await bucket.delete([...job.copies.slice(job.backups).map(c => c[0]), from + "job"]);
+  return group(bucket, code);
+}
+async function saveList(bucket, { code, lessons: names, base }) {
+  if (!Array.isArray(names) || names.length > 300 || !names.every(goodName) || new Set(names).size !== names.length)
+    throw new Refused(400, "request");
+  const c = await open(bucket, code);
+  if (c.base.list !== base) throw new Refused(409, "changed");
+  if (!namesIn(c.next.assignment).filter(n => c.next.lessons.includes(n)).every(n => names.includes(n))) throw new Refused(409, "used");
+  if (!await exist(bucket, names.filter(n => !c.lessons.includes(n)))) throw new Refused(409, "lesson");
+  await setList(bucket, c, names);
+  return group(bucket, code);
+}
+async function setList(bucket, c, names) {
+  if (sheet(names) === sheet(c.lessons)) return drop(bucket, c.code, "list");
+  const root = PRE + "classes/" + c.code + "/";
+  await put(bucket, root + "lessons.txt", sheet(names));
+  await put(bucket, root + "list.json", JSON.stringify({ at: new Date().toISOString() }));
+}
+// The .json goes first, so a half-removed change is no change.
+async function drop(bucket, code, what) {
+  const root = PRE + "classes/" + code + "/";
+  await bucket.delete(root + what + ".json");
+  await bucket.delete((what === "list" ? ["lessons.txt"] : ["assignment.txt", "note.txt"]).map(f => root + f));
+}
+async function clear(bucket, name) {
+  const folder = PRE + "lessons/" + name + "/";
+  await bucket.delete(folder + "about.json");
+  const keys = (await all(bucket, folder)).map(o => o.key);
+  if (keys.length) await bucket.delete(keys);
+}
+/* Back to what students have now. A lesson that was never live is gone. */
+async function discard(bucket, { what, code, name, at }) {
+  if (what === "lesson") {
+    if (!goodName(name)) throw new Refused(400, "request");
+    if ((await lessonAbout(bucket, name))?.at !== at) throw new Refused(409, "newer");
+    if (!await isLive(bucket, name)) {
+      const all = await classes(bucket);
+      if (all.some(c => namesIn(c.next.assignment).includes(name))) throw new Refused(409, "used");
+      for (const c of all) if (c.next.lessons.includes(name)) await setList(bucket, c, c.next.lessons.filter(n => n !== name));
+    }
+    await clear(bucket, name);
+  } else if (what === "practice" || what === "list") {
+    const c = await open(bucket, code);
+    if (c[what]?.at !== at) throw new Refused(409, "newer");
+    await drop(bucket, code, what);
+  } else throw new Refused(400, "request");
   return { more: false };
 }
-async function practice(bucket, { code, assignment, base, names }) {
-  if (!goodCode(code) || typeof assignment !== "string" || assignment.length > 1e4 ||
-      !Array.isArray(names) || names.length > 100 || !names.every(goodName)) throw new Refused(400, "request");
-  const now = (await classes(bucket)).find(c => c.code === code);
-  if (!now) throw new Refused(404, "class");
-  if (now.base !== base) throw new Refused(409, "changed");
-  const have = new Set((await lessons(bucket)).map(l => l.name));
-  if (!names.every(n => have.has(n))) throw new Refused(409, "lesson");
-  const root = "classes/" + code + "/", stamp = new Date().toISOString(), put = (k, v) =>
-    bucket.put(k, v, { httpMetadata: { contentType: type(k) } });
-  const added = [...new Set(names)].filter(n => !now.lessons.includes(n));
-  const kept = "originals/" + root + stamp.replace(/:/g, "-") + "-";
-  await put(kept + "assignment.txt", now.assignment);
-  if (added.length) {
-    await put(kept + "lessons.txt", now.lessons.join("\n") + "\n");
-    await put(root + "lessons.txt", [...now.lessons, ...added].join("\n") + "\n");
+/* ---- only for the owner ---- */
+// "at" is the change the owner looked at: a newer one is never published unseen.
+async function publish(bucket, x) {
+  if (x.what === "lesson") return publishLesson(bucket, x);
+  const c = await open(bucket, x.code), stamp = new Date().toISOString();
+  if (!["practice", "list"].includes(x.what)) throw new Refused(400, "request");
+  if (!c[x.what] || c[x.what].at !== x.at) throw new Refused(409, "newer");
+  const live = []; for (const n of c.next.lessons) if (await isLive(bucket, n)) live.push(n);
+  if (x.what === "practice") {
+    const names = namesIn(c.next.assignment);
+    if (!names.every(n => live.includes(n))) throw new Refused(409, "first");
+    await change(bucket, c, stamp, { "assignment.txt": c.next.assignment, "note.txt": c.next.note,
+      "lessons.txt": sheet(names.reduce((l, n) => join(l, c.next.lessons, n), c.lessons)) });
+    await drop(bucket, c.code, "practice");
+  } else {
+    // Students would lose a lesson they are asked to practise.
+    if (namesIn(c.assignment).some(n => c.lessons.includes(n) && !live.includes(n))) throw new Refused(409, "practice");
+    await change(bucket, c, stamp, { "lessons.txt": sheet(live) });
+    // New lessons that are not live yet keep their place in the preview.
+    if (live.length === c.next.lessons.length) await drop(bucket, c.code, "list");
   }
-  await put(root + "assignment.txt", assignment);
-  await bump(bucket, code, stamp);
-  return (await classes(bucket)).find(c => c.code === code);
+  return { more: false };
+}
+async function change(bucket, c, stamp, files) {
+  const root = "classes/" + c.code + "/", old = { "lessons.txt": sheet(c.lessons), "assignment.txt": c.assignment, "note.txt": c.note };
+  for (const f of Object.keys(files)) if (files[f] !== old[f]) {
+    await put(bucket, "originals/" + root + stamp.replace(/:/g, "-") + "-" + f, old[f]);
+    await put(bucket, root + f, files[f]);
+  }
+  await bump(bucket, c.code, stamp);
+}
+/* Put a lesson in a class's live list, after the lessons it follows in the preview. */
+function join(list, order, name) {
+  if (list.includes(name)) return list;
+  let i = 0;
+  for (const n of order.slice(0, order.indexOf(name))) if (list.includes(n)) i = Math.max(i, list.indexOf(n) + 1);
+  return [...list.slice(0, i), name, ...list.slice(i)];
+}
+async function publishLesson(bucket, { id, name, at }) {
+  if (!goodId(id) || !goodName(name)) throw new Refused(400, "request");
+  const from = PRE + "lessons/" + name + "/", to = "lessons/" + name + "/";
+  return run(bucket, "uploads/" + id + "/", "live " + name, async () => {
+    if ((await lessonAbout(bucket, name))?.at !== at || !at) throw new Refused(409, "newer");
+    const files = (await all(bucket, from)).map(o => o.key.slice(from.length)).filter(f => STAGED.test(f));
+    const notes = "originals/" + name + "/notes.json";
+    return replacing(bucket, id, name, from, files, to, await bucket.head(notes) ? [notes] : []);
+  }, async job => {
+    const stamp = job.stamp + " " + id;
+    for (const c of await classes(bucket)) {
+      if (c.lessons.includes(name)) { await bump(bucket, c.code, stamp); continue; }
+      if (!c.next.lessons.includes(name)) continue;
+      const list = join(c.lessons, c.next.lessons, name);
+      await change(bucket, c, stamp, { "lessons.txt": sheet(list) });
+      if (c.list && sheet(list) === sheet(c.next.lessons)) await drop(bucket, c.code, "list");
+    }
+    // A change saved while this was copying stays in the preview.
+    if ((await lessonAbout(bucket, name))?.at === at) await clear(bucket, name);
+  });
+}
+/* ---- what students would see ---- */
+// Answers like the student service, with every change in place.
+async function view(bucket, q, headers) {
+  const reply = (body, status = 200) => new Response(body, { status, headers });
+  const json = x => { headers["Content-Type"] = "application/json"; return reply(JSON.stringify(x)); };
+  const code = q.get("class") || "", c = goodCode(code) && await group(bucket, code);
+  if (!c) return reply(null, 403);
+  const names = new Set(c.next.lessons), root = async n => (await lessonAbout(bucket, n) ? PRE : "") + "lessons/";
+  const practice = (c.practice ? PRE : "") + "classes/" + code + "/assignment.txt";
+  if (q.has("file")) {
+    const k = q.get("file"), full = k === "assignment.txt" ? practice : allowed(k, names) ? await root(k.split("/")[0]) + k : null;
+    const o = full && await bucket.get(full);
+    if (!o) return reply(null, 404);
+    headers["Content-Type"] = types[k.split(".").pop().toLowerCase()];
+    return reply(o.body);
+  }
+  const folder = q.get("folder") || "";
+  if (folder) {
+    if (!names.has(folder)) return reply(null, 404);
+    const r = await root(folder);
+    return json((await all(bucket, r + folder + "/")).map(o => [o.key.slice(r.length), o]).filter(([k]) => allowed(k, names)).map(([k, o]) => entry(k, o)));
+  }
+  const files = [...names].map(name => ({ id: name, name, mimeType: "folder" })), o = await bucket.head(practice);
+  if (o) files.push(entry("assignment.txt", o));
+  return json([...files, { name: "version.txt", mimeType: "version", id: new Date().toISOString() }]);
 }
 async function upload(request, limit) {
   const size = +request.headers.get("Content-Length");
@@ -167,20 +355,31 @@ export async function teacher(request, env) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...headers,
     "Access-Control-Allow-Methods": "GET, POST, PUT", "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Max-Age": "86400" } });
-  const url = new URL(request.url), q = url.searchParams, bucket = env.LESSONS, secret = env.TEACHER_PASSCODE || "";
+  const url = new URL(request.url), q = url.searchParams, bucket = env.LESSONS;
   const route = request.method + " " + url.pathname.slice("/teach/".length);
   try {
     // Without a long secret and the limiter, nothing can be published.
-    if (secret.length < 16 || !env.TEACHER_TRIES) throw new Refused(503, "setup");
+    if (!secretOf(env, "view") || !env.TEACHER_TRIES) throw new Refused(503, "setup");
     if (route === "POST login") {
       const { success } = await env.TEACHER_TRIES.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
       if (!success) throw new Refused(429, "wait");
       const given = (await request.text()).slice(0, 500);
-      if (!await same(given, secret)) throw new Refused(401, "passcode");
-      return json({ pass: await pass(secret, Date.now()) });
+      let role = "";
+      for (const x of ["owner", "teacher"]) if (!role && secretOf(env, x) && await same(given, secretOf(env, x))) role = x;
+      if (!role) throw new Refused(401, "passcode");
+      const now = Date.now();
+      return json({ pass: await pass(secretOf(env, role), role, now), owner: role === "owner",
+        view: await pass(secretOf(env, "view"), "view", now) });
+    }
+    // The student app adds only its own ?query, so here the pass is in the path.
+    const seen = /^GET view\/([a-z]+\.\d+\.[0-9a-f]+)\/$/.exec(route);
+    if (seen) {
+      if (await roleOf(seen[1], env, Date.now()) !== "view") return new Response(null, { status: 403, headers });
+      return await view(bucket, q, { ...headers, "Referrer-Policy": "no-referrer" });
     }
     const token = (request.headers.get("Authorization") || "").replace(/^Bearer /, "");
-    if (!await valid(token, secret, Date.now())) throw new Refused(401, "pass");
+    const role = await roleOf(token, env, Date.now());
+    if (role !== "owner" && role !== "teacher") throw new Refused(401, "pass");
     if (route === "GET home") {
       const [c, l] = await Promise.all([classes(bucket), lessons(bucket)]);
       return json({ classes: c, lessons: l });
@@ -189,7 +388,7 @@ export async function teacher(request, env) {
     if (route === "GET file") {
       const name = q.get("name"), file = q.get("file") || "";
       if (!goodName(name)) throw new Refused(404, "name");
-      const root = SOURCE.test(file) ? "originals/" : /^(?:wavs\/)?\d{3,}\.wav$/i.test(file) ? "lessons/" : "";
+      const root = SOURCE.test(file) ? "originals/" : /^(?:wavs\/)?\d{3,}\.wav$/i.test(file) ? (await lessonAbout(bucket, name) ? PRE : "") + "lessons/" : "";
       const o = root && await bucket.get(root + name + "/" + file);
       if (!o) throw new Refused(404, "file");
       return new Response(o.body, { headers: { ...headers, "Content-Type": "application/octet-stream" } });
@@ -214,7 +413,13 @@ export async function teacher(request, env) {
       return json({ ok: true });
     }
     if (route === "POST finish") return json(await finish(bucket, await request.json()));
-    if (route === "POST practice") return json(await practice(bucket, await request.json()));
+    if (route === "POST practice") return json(await savePractice(bucket, await request.json()));
+    if (route === "POST list") return json(await saveList(bucket, await request.json()));
+    if (route === "POST discard") return json(await discard(bucket, await request.json()));
+    if (route === "POST publish") {
+      if (role !== "owner") throw new Refused(403, "owner");
+      return json(await publish(bucket, await request.json()));
+    }
     throw new Refused(404, "route");
   } catch (e) {
     if (e instanceof Refused) return json({ error: e.message }, e.status);

@@ -36,22 +36,32 @@ a practice range and does not restrict access within a lesson.
    for home-screen installation. An empty Worker URL retains Drive mode.
    No bucket credentials belong in the app. Teacher setup is unchanged.
 
-## Teacher passcode
+## Teacher page passcodes
 
 `teacher.mjs` serves `/teach/` for `teach.html`. It stays switched off until
-both the passcode and the sign-in limiter exist.
+a passcode and the sign-in limiter exist.
 
-1. The owner sets the passcode, at least 16 characters, as a secret named
-   `TEACHER_PASSCODE`: Cloudflare dashboard, Workers, meerly-lessons, Settings,
-   Variables and Secrets. Never put it in this repository or in chat.
-2. Deploy with Wrangler 4.36 or later so the `TEACHER_TRIES` limiter in
+1. The owner sets a passcode, at least 16 characters, as a secret named
+   `OWNER_PASSCODE`: Cloudflare dashboard, Workers, meerly-lessons, Settings,
+   Variables and Secrets. Never put it in this repository or in chat. Only this
+   passcode can publish.
+2. Later, for teachers, add a different one named `TEACHER_PASSCODE`. It can
+   change the preview but not publish. If both are the same, nobody can publish.
+3. Deploy with Wrangler 4.36 or later so the `TEACHER_TRIES` limiter in
    wrangler.toml is created. It allows 5 sign-ins a minute per address.
-3. Changing the secret signs everyone out.
+4. Changing a secret signs out everyone who used it.
 
-A publish uploads to `uploads/<id>/` first. When the set is complete the old
-lesson is copied to `originals/backup-<date>-<id>/`, the new files replace it,
-and `version.txt` changes in each class that has it. Saving a class keeps the
-previous text in `originals/classes/<code>/`. Full recordings are kept in
+All changes are kept in one shared folder, which student links never read:
+
+    preview/lessons/<lesson>/...          a new or changed lesson, about.json last
+    preview/classes/<code>/assignment.txt, note.txt, practice.json
+    preview/classes/<code>/lessons.txt, list.json
+
+Publishing copies one change to the live folders. The old lesson is first copied
+to `originals/backup-<date>-<id>/`, a class's old text to
+`originals/classes/<code>/`, and `version.txt` changes in each class affected.
+A lesson removed from a class keeps its files in `lessons/`.
+Full recordings are kept in
 `originals/<lesson>/` and never replaced. Unfinished `uploads/` are safe to
 delete.
 
