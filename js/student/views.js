@@ -34,15 +34,20 @@
   // from the loaded clip, keeping the original media and Safari tap intact.
   const probe=new Audio();
   try{probe.volume=guideGain}catch{}
-  const fixedVolume=Math.abs(probe.volume-guideGain)>.001;
+  // Some iPhones report the new volume yet still play at full volume,
+  // so never trust the probe there.
+  const fixedVolume=ios||Math.abs(probe.volume-guideGain)>.001;
   // Embedded YouTube has its own integer volume scale and no PCM access.
   $("yourTurnVolume").step="1";
   $("yourTurnVolume").value=ios||fixedVolume?0:repeatPercent;
   const guide=new Audio();
   guide.setAttribute("playsinline","");
-  // Quiet copies by source. A two-line chunk needs both of its clips.
+  // Quiet copies by source, for the last few clips.
   const guides=new Map();
-  let opened=0;
+  let opened=0,refused=false;
+  /* If the phone will not start the quiet copy, keep going with silent
+     turns. The next tap tries the quiet copy again. */
+  M.dropGuide=function(){refused=true;guide._primed=false;guide.onended=null;guide.pause()};
   function releaseGuide(){
     opened++;
     guide.onended=null;guide.pause();
@@ -102,7 +107,8 @@
   }
   if(fixedVolume){
     screen.addEventListener("click",()=>{
-      if(!guide._primed&&M.current?.type!=="youtube"&&!guides.size){
+      refused=false;
+      if(!guide._primed&&M.current?.type!=="youtube"&&!M.playing){
         const src=M.current?.lines[M.playStartIndex()]?.mediaEl?.src;
         if(src){guide.src=src;M.primeEl(guide)}
       }
@@ -113,7 +119,7 @@
     if(!fixedVolume)return media;
     guide.onended=null;guide.pause();
     if(!turn&&M.mode()!=="along")prepare(media);
-    const url=turn&&guides.get(media.src);
+    const url=turn&&!refused&&guides.get(media.src);
     if(!url)return media;
     if(guide.src!==url)guide.src=url;
     return guide;

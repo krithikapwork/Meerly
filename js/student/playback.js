@@ -263,6 +263,9 @@ M.playLine=function playLine(idx,fromTimer,turn){
   function onPlayError(err){
     if(mySeg!==M.seg||!M.playing||endHandled)return;
     if(m&&!m.paused)return;
+    if(turn&&m!==line.mediaEl&&M.dropGuide&&!(err&&err.name==="AbortError")){
+      M.dropGuide();M.playLine(idx,false,turn);return;
+    }
     /* AbortError: a seek interrupted the start — retry.
        NotAllowedError: iOS wants a tap. A long-press timer attempt
        hands over to the release; an automatic advance retries
@@ -325,6 +328,8 @@ M.playLine=function playLine(idx,fromTimer,turn){
         try{m.load();m.currentTime=startT}catch(e){}
         if(M.setGuide)M.setGuide(m,turn);else{m.muted=false;m.volume=1}
         tryPlay();
+      }else if(turn&&m!==line.mediaEl&&M.dropGuide){
+        M.dropGuide();M.playLine(idx,false,turn);return;
       }else{M.failStop(idx,{reason:"playback stalled"},m);return}}
     if(dur){
       if(head)head.style.left=((seg?FS.segFrac(line,ct):ct/dur)*100)+"%";
