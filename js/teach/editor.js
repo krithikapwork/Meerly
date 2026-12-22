@@ -6,8 +6,7 @@
 (function(T){
 const $=i=>document.getElementById(i),MIN=T.MIN;
 let S,P,lesson,pcm,rate,dur,peaks,quiet,pos=0,v0=0,vd=1,hist=[],step=1,speed=1;
-const au=new Audio();let url=null,playing=false,only=false,loop=-1,held=null,one=false,typing=0,gap,stopAt=0,from0=0,run=0;
-try{one=localStorage.meerlyTeachLoop==="1"}catch(e){}
+const au=new Audio();let url=null,playing=false,only=false,loop=-1,held=null,one=false,round=false,typing=0,gap,stopAt=0,from0=0,run=0;
 const L=()=>P.L,both=f=>[0,1].forEach(f),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const first=()=>S.parts.slice(0,S.p).reduce((n,p)=>n+p.L.length,0);
 
@@ -94,7 +93,7 @@ function leaveOut(i){
   L().splice(i,1);P.skip.push({s:x.s,e:x.e});
   both(k=>{if(P.src[k])T.fill(L(),P.src[k],k)});
   if(S.cur>=i&&S.cur)S.cur--;
-  if(pos>=x.s&&pos<x.e){if(playing&&!only)play(x.e,P.b);else{pos=x.e;const n=L()[i];if(n)S.cur=i}}
+  if(pos>=x.s&&pos<x.e){if(all())from(x.e);else{pos=x.e;const n=L()[i];if(n)S.cur=i}}
   render();say("");
 }
 function putBack(x){
@@ -110,9 +109,10 @@ function remove(i){
   if(L().length<2)return;
   const was=off(),l=L()[i],now=playing&&pos>=l.s&&pos<l.e;keep();
   both(k=>{if(was[k])P.src[k].splice(i,1)}); // rows still waiting for a line are kept
-  if(loop===i||now&&only)stop();else if(now)play(l.e,P.b);P.moved=true;L().splice(i,1);
+  if(loop===i||now&&only)stop();P.moved=true;L().splice(i,1);
   P.skip.push({s:l.s,e:l.e,w:[0,1].map(k=>was[k]?T.chunks(l.w[k])[0]||"":l.w[k]),j:l.j});rematch(was);
   if(loop>i)loop--;
+  if(now&&playing)from(l.e);
   if(playing){if(S.cur>i)S.cur--}else{S.cur=Math.min(i,L().length-1);pos=L()[S.cur].s}
   render(null,true);say("");
 }
@@ -129,11 +129,20 @@ function edge(i,end,t){
   l[end]=t;
 }
 function nudge(i,end,d){
-  const on=loop===i,other=loop>=0&&!on||playing&&!only;keep();P.moved=true;edge(i,end,L()[i][end]+d);
+  const on=loop===i,other=loop>=0&&!on||all();keep();P.moved=true;edge(i,end,L()[i][end]+d);
   if(other){if(loop>=0)stopAt=L()[loop].e;render(null,true);return} // heard later: something else is playing
   S.cur=i;render(null,true);
   const l=L()[i],from=end==="s"?l.s:Math.max(l.s,l.e-1.2);
   if(on)again(i,from);else play(from,end==="s"?Math.min(l.e,l.s+1.2):l.e,true);
+}
+/* Every line starts and ends at its sound. Pauses inside a line stay. */
+function trimAll(){
+  const was=snap();let n=0;
+  S.parts.forEach(p=>p.L.forEach(l=>{
+    const w=T.trim(quiet,l.s,l.e);if(w.s-l.s<.02&&l.e-w.e<.02)return;
+    l.s=w.s;l.e=w.e;p.moved=true;n++}));
+  if(!n)return say("No pauses to trim");
+  keep(was);if(!playing)pos=L()[S.cur].s;follow();render(null,true);say("Pauses trimmed on "+n+(n===1?" line":" lines"));
 }
 /* Split from the playing point on. Everything before it, and every left out piece, stays. */
 const start=()=>L().findIndex(l=>l.e-.3>pos);
@@ -250,58 +259,67 @@ function toNote(i){
 
 /* ---- playing: an audio element keeps the pitch at slow speed ---- */
 function play(a,b,single){
-  clearTimeout(gap);loop=-1;
+  clearTimeout(gap);loop=-1;round=false;
   if(!url){url=URL.createObjectURL(new Blob([T.wav(pcm,rate,0,dur)],{type:"audio/wav"}));au.src=url;au.preservesPitch=au.webkitPreservesPitch=true}
   only=!!single;au.defaultPlaybackRate=au.playbackRate=speed;au.currentTime=a;
   const me=++run;au.play().catch(()=>{if(me===run){stop();draw()}});
   stopAt=b;playing=true;pos=from0=a;icons();tick(me);
 }
-function stop(){run++;au.pause();playing=false;clearTimeout(gap);loop=-1;icons()}
-/* Play all goes on from a point. Loop line repeats the line that is there,
-   and starts at once. */
+function stop(){run++;au.pause();playing=round=false;clearTimeout(gap);loop=-1;icons()}
+/* Play all is on, also in the short rest before it starts again. */
+const all=()=>playing&&!only||round;
+/* Only what the lines hold is heard: from t, or from the next line when t is
+   between lines. After the last line it starts again at the first. */
+const heard=t=>{if(at(t)>=0)return t;const n=L().find(l=>l.s>=t);return n?n.s:L()[0].s};
 function from(t){
-  if(!one)return play(t>=P.b-.1?P.a:t,P.b);
-  let i=at(t);if(i<0)i=L().findIndex(l=>l.s>=t);if(i<0)i=L().length-1;
+  if(!one)return play(heard(t),P.b);
+  let i=at(t);if(i<0)i=at(heard(t));
   const l=L()[i];S.cur=i;again(i,t>l.s&&t<l.e-.15?t:l.s);mark();
 }
+/* Play all and Loop line: each starts, takes over from the other, and stops. */
 function mode(v){
-  one=v;try{localStorage.meerlyTeachLoop=v?"1":""}catch(e){}
-  modes();if(!playing&&loop<0){if(v)from(pos);return}
-  if(only&&loop<0)return;
-  if(v){const i=at(pos);if(i<0)return from(pos);loop=S.cur=i;only=true;stopAt=L()[i].e}
-  else if(playing){loop=-1;only=false;stopAt=P.b;from0=pos}
-  else play(pos,P.b);
+  if(v?loop>=0:all()){held=[S.cur,pos];stop();draw();return}
+  const was=loop>=0,l=L()[S.cur];one=v;
+  if(!v&&was&&playing){loop=-1;only=false;stopAt=P.b;from0=pos}
+  else if(v&&all()&&at(pos)>=0){round=false;loop=S.cur=at(pos);only=true;stopAt=L()[loop].e}
+  else if(v&&pos>=l.s-.01&&pos<=l.e+.01){again(S.cur,pos<l.e-.15?Math.max(pos,l.s):l.s)}
+  else from(pos);
   icons();mark();
 }
-function modes(){$("m0").setAttribute("aria-pressed",!one);$("m1").setAttribute("aria-pressed",one)}
 function again(i,t){const l=L()[i];play(t==null?l.s:t,l.e,true);loop=i;icons()}
+/* The button on a line repeats that line, and goes on where it was paused. */
 function toggle(i){
   if(sounds(i)){held=[i,pos];stop();draw();return}
-  const l=L()[i],h=held;held=null;S.cur=i;from(h&&h[0]===i&&h[1]>l.s&&h[1]<l.e-.15?h[1]:l.s);mark();
+  const l=L()[i],h=held;held=null;S.cur=i;one=true;again(i,h&&h[0]===i&&h[1]>l.s&&h[1]<l.e-.15?h[1]:l.s);mark();
 }
 const sounds=i=>loop>=0?loop===i:playing&&!only&&S.cur===i;
 function icons(){
-  $("play").textContent=playing||loop>=0?"Stop":"Play";
+  const a=$("m0"),b=$("m1").querySelector("span"),on=loop>=0;
+  a.textContent=all()?"Stop":"Play all";b.textContent=on?"Stop":"Loop line";a.classList.toggle("main",!on);$("m1").classList.toggle("main",on);
   document.querySelectorAll(".pl").forEach(b=>{const i=+b.dataset.i,on=sounds(i);if(b.dataset.on===String(on))return;b.dataset.on=on;b.innerHTML=on?PAUSE:PLAY;b.setAttribute("aria-label",(on?"Pause line ":"Play line ")+(first()+i+1))});
 }
 function tick(me){
   if(!playing||me!==run)return;
   if(!au.seeking)pos=clamp(au.currentTime,from0,stopAt);
   if(au.ended)pos=stopAt;
-  /* playing on from a line passes over what is left out */
-  if(!only&&!au.seeking){const x=P.skip.find(x=>pos>=x.s&&pos<x.e-.05&&from0<x.s);if(x){if(x.e>=P.b-.1)pos=stopAt;else{pos=x.e;au.currentTime=x.e}}}
+  /* Play all passes over whatever is between the lines. */
+  if(!only&&!au.seeking&&pos<stopAt&&at(pos)<0){
+    const n=L().find(l=>l.s>=pos);
+    if(!n)pos=stopAt;else if(n.s-pos>.06){pos=n.s;au.currentTime=n.s}
+  }
   if(!only){const i=at(pos);if(i>=0&&i!==S.cur){S.cur=i;icons();mark()}}
   if(pos>v0+vd*.97||pos<v0)v0=view(pos-vd*.1);
   if(pos>=stopAt){
-    if(loop<0)stop();
-    else{const i=loop;playing=false;au.pause();
-      gap=setTimeout(()=>{if(loop===i)again(i)},350)}
+    playing=false;au.pause();
+    if(loop>=0){const i=loop;gap=setTimeout(()=>{if(loop===i)again(i)},350)}
+    else if(!only){round=true;gap=setTimeout(()=>{if(round)play(L()[0].s,P.b)},700)}
+    else stop();
   }
   draw();requestAnimationFrame(()=>tick(me));
 }
 const view=x=>clamp(x,P.a,P.b-vd);
 function zoom(f,c){if(c==null)c=pos;if(c<v0||c>v0+vd)c=v0+vd/2;const r=(c-v0)/vd;vd=Math.min(P.b-P.a,Math.max(1.5,vd*f));v0=view(c-r*vd);draw()}
-function seek(t){t=clamp(t,P.a,P.b-.05);const on=playing&&!only||loop>=0;held=null;pos=t;const i=at(t);if(i>=0)S.cur=i;if(on)from(t);else stop();mark()}
+function seek(t){t=clamp(t,P.a,P.b-.05);const on=all()||loop>=0;held=null;pos=t;const i=at(t);if(i>=0)S.cur=i;if(on)from(t);else stop();mark()}
 
 /* ---- drawing ---- */
 const icon=d=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="'+d+'"/></svg>',PLAY=icon("M7 4v16l13-8z"),PAUSE=icon("M6 4h4v16H6zM14 4h4v16h-4z"),TRASH=icon("M9 3h6l1 2h5v2H3V5h5zM5 9h14l-1 12H6zM9 11v8h2v-8zM13 11v8h2v-8z");
@@ -315,7 +333,7 @@ function bars(g,w,h,a,d,gapx){
     for(let n=i;n<j&&n<peaks.length;n++)p=Math.max(p,peaks[n]);
     while(line<all.length&&all[line].e<=t)line++;
     const on=line<all.length&&t>=all[line].s,y=Math.max(1,p*h*.8);
-    g.fillStyle=!on?"#d8c6a8":line===S.cur?"#6d1220":"#b0705f";g.fillRect(x,(h-y)/2,Math.max(1,gapx-1),y);
+    g.fillStyle=!on?"#c4b9a8":line===S.cur?"#6d1220":"#b0705f";g.fillRect(x,(h-y)/2,Math.max(1,gapx-1),y);
   }
 }
 /* The strip above the picture holds the cursor's handle. */
@@ -332,8 +350,9 @@ function draw(){
   if(step>1)return;
   let [g,w,h]=fit($("wave"));if(!w)return;
   g.fillStyle="#ead7ac";g.fillRect(0,0,w,TOP);g.translate(0,TOP);h-=TOP;
+  g.fillStyle="#e3dcd2";g.fillRect(0,0,w,h); // whatever no line holds is left out
   const X=t=>(t-v0)/vd*w,q=seq(),target=near(q),n0=first(),thick=clamp(w*(P.b-P.a)/vd/q.length*.15,1,5);
-  q.forEach(l=>{const a=X(l.s),b=X(l.e);if(b<0||a>w)return;g.fillStyle=l.i<0?"#e3dcd2":l.i===S.cur?"#f3d48c":"#f8edd3";g.fillRect(a,0,b-a,h)});
+  q.forEach(l=>{const a=X(l.s),b=X(l.e);if(b<0||a>w||l.i<0)return;g.fillStyle=l.i===S.cur?"#f3d48c":"#f8edd3";g.fillRect(a,0,b-a,h)});
   bars(g,w,h,v0,vd,3);
   buttons=[];
   q.forEach((l,i)=>{
@@ -364,7 +383,7 @@ T.mk=mk;
 const cards=()=>[...$("list").querySelectorAll(".c")];
 function mark(stay){
   if(step===3){let on;[...$("paper").children].forEach(d=>{const now=d.dataset.i===String(S.cur);d.classList.toggle("now",now);if(now)on=d});if(on&&!stay&&document.activeElement!==$("text"))on.scrollIntoView({block:"nearest"})}
-  if(step===2){const box=$("list");cards().forEach((e,i)=>e.classList.toggle("on",i===S.cur));
+  if(step===2){const box=$("list");cards().forEach((e,i)=>{const on=i===S.cur;if(e.classList.contains("on")!==on){e.classList.toggle("on",on);size(e.querySelector("textarea"))}});
     const on=document.activeElement.closest&&document.activeElement.closest(".c")||box.querySelector(".on");if(on&&!stay)on.scrollIntoView({block:"nearest"})}
   draw();
 }
@@ -395,7 +414,8 @@ function render(focus,stay){
     const ends=end=>{const v=mk("span","nud"),word=end==="s"?"Start":"End",name=word+" of line "+(n0+i+1);
       v.append(mk("button","sq","−",name+" earlier",()=>nudge(i,end,-.1)),mk("small","",word),mk("button","sq","+",name+" later",()=>nudge(i,end,.1)));return v};
     const e=mk("div","ends"),cutter=mk("button","sq cut","","Cut line "+(n0+i+1),()=>cutLine(i));cutter.innerHTML=$("cut").querySelector("svg").outerHTML;
-    e.append(ends("s"),cutter,ends("e"));c.append(mk("b","",n0+i+1),b,x,e,d);
+    e.append(ends("s"),cutter,ends("e"));const again=mk("button","sq gen","","Auto generate line "+(n0+i+1),()=>{stop();save();T.writeWords(i)});again.innerHTML=$("write").innerHTML;again.title="Auto generate";
+    c.append(mk("b","",n0+i+1),b,x,e,again,d);
     /* Between two lines that follow each other: glue. */
     const j=q.findIndex(y=>y.i===i);
     if(!i)return[c];
@@ -411,11 +431,17 @@ function tab(n){stop();step=n;typing=0;$("editor").className="st"+n;
   say("");render()}
 
 /* ---- buttons ---- */
-$("play").onclick=()=>{if(playing||loop>=0){held=[S.cur,pos];stop();draw()}else from(pos)};
-$("m0").onclick=()=>mode(false);$("m1").onclick=()=>mode(true);modes();
-$("cut").onclick=()=>cut();$("glue").onclick=()=>glue();$("auto").onclick=()=>split();$("rest").onclick=moveRest;
-$("every").onclick=()=>{const n=clamp(parseFloat($("sec").value)||5,1,600);$("sec").value=n;split(n)};
-$("speed").replaceChildren(...[.5,.75,1].map(v=>{const b=mk("button","",v+"×","Speed "+v,()=>{speed=v;au.defaultPlaybackRate=au.playbackRate=v;[...$("speed").children].forEach(x=>x.setAttribute("aria-pressed",x===b))});b.setAttribute("aria-pressed",v===speed);return b}));
+$("m0").onclick=()=>mode(false);$("m1").onclick=()=>mode(true);
+$("cut").onclick=()=>cut();$("glue").onclick=()=>glue();$("trim").onclick=trimAll;$("rest").onclick=moveRest;
+/* One Split button: at pauses, or every so many seconds. */
+const by=$("by");
+function chosen(){$("how").className=by.value?"secs":"";try{localStorage.meerlyTeachSplit=by.value}catch(e){}}
+try{by.value=localStorage.meerlyTeachSplit||""}catch(e){}
+by.onchange=chosen;chosen();
+$("auto").onclick=()=>{if(!by.value)return split();const n=clamp(parseFloat($("sec").value)||5,1,600);$("sec").value=n;split(n)};
+function pace(v){speed=clamp(v,.5,2);au.defaultPlaybackRate=au.playbackRate=speed;
+  $("rate").textContent=speed+"×";$("rate").setAttribute("aria-label","Speed "+speed+"×, back to normal");$("slow").disabled=speed<=.5;$("fast").disabled=speed>=2}
+$("slow").onclick=()=>pace(speed-.25);$("fast").onclick=()=>pace(speed+.25);$("rate").onclick=()=>pace(1);
 $("zi").onclick=()=>zoom(.6);$("zo").onclick=()=>zoom(1/.6);
 $("undo").onclick=()=>{const on=step>1&&loop>=0;stop();typing=0;undo();if(on){again(S.cur);mark()}};
 $("over").onclick=()=>{
@@ -423,11 +449,7 @@ $("over").onclick=()=>{
   const words=[0,1].map(k=>P.src[k]||L().flatMap(l=>T.chunks(l.w[k])));fresh();
   both(k=>{P.src[k]=words[k].length>1?words[k]:null;T.fill(L(),words[k],k)});whole();render();say("Cuts cleared. Undo brings them back.")};
 $("text").oninput=typed;$("text").onclick=$("text").onkeyup=caret;
-/* The words can be typed in at any time; Edit says so, and starts at the line being heard. */
-$("text").onfocus=$("text").onblur=()=>{const on=document.activeElement===$("text");$("page").classList.toggle("typing",on);$("pen").textContent=on?"Done":"Edit"};
-$("pen").onpointerdown=$("pen").onmousedown=e=>e.preventDefault();
-$("pen").onclick=()=>{const t=$("text");if(document.activeElement===t)return t.blur();
-  const rows=t.value.split("\n"),j=T.scan(t.value).findIndex(x=>x.row===S.cur+1),at=rows.slice(0,j<0?rows.length:j+1).join("\n").length;t.focus();t.setSelectionRange(at,at)};
+$("text").onfocus=$("text").onblur=()=>$("page").classList.toggle("typing",document.activeElement===$("text"));
 $("k0").onclick=()=>{S.k=0;render();say("")};$("k1").onclick=()=>{S.k=1;render();say("")};
 document.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>tab(+b.dataset.step));
 $("go").onclick=()=>{stop();save();T.save()};
@@ -436,7 +458,7 @@ document.addEventListener("keydown",e=>{
   if($("editor").hidden||e.target.matches("textarea,input")||document.querySelector("dialog[open]"))return;
   if((e.ctrlKey||e.metaKey)&&e.key==="z"){e.preventDefault();$("undo").click();return}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
-  if(e.key===" "){e.preventDefault();$("play").click()}
+  if(e.key===" "){e.preventDefault();mode(one)}
   else if((e.key==="Enter"&&!e.target.matches("button")||e.key==="c")&&!e.repeat){e.preventDefault();cut()}
   else if(e.key==="g"&&step===1)glue();
   else if(e.key==="x"&&step===1&&at(pos)>=0)leaveOut(at(pos));
@@ -451,7 +473,7 @@ cv.onpointerdown=e=>{try{cv.setPointerCapture(e.pointerId)}catch(x){}fingers.set
 cv.onpointermove=e=>{if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,e.clientX);
   if(fingers.size===2){const x=[...fingers.values()],d=Math.abs(x[0]-x[1])||1;zoom(pinch/d,v0+((x[0]+x[1])/2-cv.getBoundingClientRect().left)/cv.clientWidth*vd);pinch=d;return}
   if(!drag||!drag.moved&&Math.abs(e.clientX-drag.x)<5)return;
-  if(!drag.moved){drag.moved=true;drag.on=playing&&!only||loop>=0;stop();scrub(drag)}
+  if(!drag.moved){drag.moved=true;drag.on=all()||loop>=0;stop();scrub(drag)}
   drag.x=e.clientX};
 function scrub(d){
   if(drag!==d)return;
@@ -483,6 +505,9 @@ T.editor={
   sound:()=>({pcm,rate,quiet}),
   /* Lines with no words in either script, and a way to fill them in one step. */
   bare:()=>L().map((l,i)=>({i,s:l.s,e:l.e})).filter(({i})=>L()[i].w.every(w=>!T.plain(w).length)),
+  line:i=>({i,s:L()[i].s,e:L()[i].e}),
+  /* New words for one line, in the script on the screen. */
+  redo(i,w){const l=L()[i],k=S.k;keep();l.w[k]=T.reword(l.w[k],w[k]);l.j[k]=0;resrc(k);S.cur=i;render(null,true);say("")},
   draft(found){
     if(!found.length)return;
     keep();for(const [i,w] of found)both(k=>{const l=L()[i];l.w[k]=T.reword(l.w[k],w[k]);l.j[k]=0});

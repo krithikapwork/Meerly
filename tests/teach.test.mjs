@@ -122,6 +122,7 @@ test("nothing works without the passcode, a long secret and the limiter",async()
   assert.equal((await s.call("POST","login","wrong")).status,401);
   await s.login();assert.equal((await s.call("GET","home")).status,200);
   const good=(await s.call("POST","login",PASS)).body.pass;
+  assert.ok(Math.abs(+good.split(".")[1]-Date.now()-7*864e5)<1e4,"a pass lasts 7 days");
   assert.equal((await s.call("GET","home",null,good.replace(/\.\d/,".9"))).status,401);
   assert.equal((await s.call("GET","home",null,good.replace(/\d{13}/,"1000000000000"))).status,401);
   assert.equal((await s.call("GET","home",null,good.replace("owner","teacher"))).status,401);

@@ -22,6 +22,7 @@ T.store={
   // Kept as bytes: older iPhones lose stored files.
   saveSound:(id,bytes)=>run(["sound"],"readwrite",t=>{t.objectStore("sound").put(bytes,id)}),
   sound:id=>run(["sound"],"readonly",t=>t.objectStore("sound").get(id)),
+  has:id=>run(["sound"],"readonly",t=>t.objectStore("sound").count(id)).then(n=>n>0),
   remove:id=>run(["lessons","sound"],"readwrite",t=>{t.objectStore("lessons").delete(id);t.objectStore("sound").delete(id)})
 };
 })(window.MeerlyTeach);

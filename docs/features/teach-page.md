@@ -26,18 +26,20 @@ Nothing saved here reaches students until the owner publishes it.
   A wrong lesson name is an error and nothing is saved. Wrong lines only warn.
   "all lines" is saved as 1 to the last line.
 - The student app does not show the note yet.
-- **The lesson:** three views of the same work, over the same Play, Play all /
-  Loop line and speed.
-  - **Wave** is the picture, with scissors, glue and both split buttons. Drag to
+- **The lesson:** three views of the same work, over the same Play all,
+  Loop line and speed (0.5 to 2, a quarter at a time).
+  - **Wave** is the picture, with scissors, glue and Split. Drag to
     move the blue cursor. The gold outline marks the red line glue will use. X
     leaves a piece out, + puts it back.
   - **Lines** has each line's words, - and + for its start and end (a tenth of a
-    second), its own scissors and a trash icon. Glue sits between two lines.
+    second), its own scissors and a trash icon. The chosen
+    line has a sparkle that writes its words again, only in the script on the
+    screen. Trim pauses takes the silence off both ends of every line. Glue sits between two lines.
     Enter moves the rest down, also in the middle of a word.
   - **Text** is all the words in one box, a row for each line. It never moves a
-    cut. Tapping the words or Edit starts typing.
+    cut. The sparkle in its corner is Auto generate.
 
-**Auto generate** (in Text) makes a first draft for lines without words, in
+**Auto generate** makes a first draft for lines without words, in
 both scripts, on the teacher's own device. The model is Vakyansh Sanskrit
 (sam_60, MIT licence); `js/teach/writer.js` turns its Devanagari into the plain
 English spelling. On Dhyana Slokam about 1 letter in 10 was wrong and many words
@@ -45,9 +47,10 @@ were joined, so every line needs checking. Its files, about 140 MB, come from
 `models/` in the private storage once and stay on the device. Not yet tried on
 a real phone.
 
-Play all goes on from the cursor or line; Loop line repeats one line, and
-starts it at once. The choice is
-remembered. Changing one line does not stop another from playing. Work is saved
+Play all goes on from the cursor or line and starts again after the last line.
+Only what the lines hold is heard; pauses and pieces that are left out are
+skipped, and grey in Wave. Loop line, or the button on a line, repeats one line.
+Changing one line does not stop another from playing. Work is saved
 on the device after every change; Save sends the lesson to the
 preview.
 
@@ -61,7 +64,7 @@ preview.
 - A line without words between others is held by a zero-width space in the text.
 - Split at pauses uses the number of pasted rows, so a short breath inside a
   line is ignored.
-- Both split buttons work from the cursor on. Lines before it and left out
+- Split (at pauses, or every so many seconds) works from the cursor on. Lines before it and left out
   pieces stay; the line under the cursor and everything after are split again.
 - X in Wave keeps all words, which move up. The trash icon in Lines removes the
   line's words too.
@@ -70,6 +73,8 @@ preview.
 - Cutting into 2 parts is offered for recordings over 10 minutes. A part is only
   for the teacher. Students see one lesson. Parts can be
   published from the first onward once every line has words.
+- Signing in lasts 7 days on a device (`localStorage`), or until Sign out in Edit.
+  Changing the passcode in Cloudflare ends it everywhere.
 - Unfinished work is kept in this browser only (IndexedDB `meerlyTeach`).
 - Clips are cut from the recording at publishing time: 24 kHz mono WAV.
 - A lesson without its full recording online opens from its clips instead.

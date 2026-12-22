@@ -80,6 +80,7 @@ async function loadHome(){
   try{const h=await online(()=>T.cloud.home());if(h)take(h);note("")}catch(e){note(e.message,true)}
   show3(view);
 }
+$("signOut").onclick=()=>{T.cloud.signOut();home=group=null;note("");show3("live")};
 $("locked").onsubmit=async e=>{
   e.preventDefault();const say=t=>{$("codeError").textContent=t},v=$("code").value;
   if(!v)return say("Type your passcode");
@@ -344,23 +345,26 @@ async function openPublished(l){
 
 /* ---- write the words ---- */
 $("write").hidden=!T.cloud.model;
-T.writeWords=async function(){
-  const bare=T.editor.bare(),{pcm,rate,quiet}=T.editor.sound(),found=[];
-  if(!bare.length)return T.editor.say("Every line has words already");
-  if(!await ask({title:"Auto generate the words",button:"Auto generate",
-    text:"This makes a first draft for "+(bare.length===1?"1 line":bare.length+" lines")+" without words. Check every line. The first time, it downloads about 140 MB."}))return;
+/* For every line without words, or again for line i alone. */
+T.writeWords=async function(i){
+  const one=i!=null,todo=one?[T.editor.line(i)]:T.editor.bare(),{pcm,rate,quiet}=T.editor.sound(),found=[];
+  if(!todo.length)return T.editor.say("Every line has words. To redo one, use its icon in Lines");
+  const here=await T.canWrite();
+  if((!one||!here)&&!await ask({title:"Auto generate the words",button:"Auto generate",
+    text:(one?"This writes the words of this line again.":"This makes a first draft for "+(todo.length===1?"1 line":todo.length+" lines")+" without words. Check every line.")+(here?"":" The first time, it downloads about 140 MB.")}))return;
   const tell=t=>{$("busyText").textContent=t};let go=true;
   $("busyStop").onclick=()=>{go=false;tell("Stopping…")};
+  const fill=()=>one?found.length?T.editor.redo(i,found[0][1]):T.editor.say("No words heard in this line"):T.editor.draft(found);
   try{
     if(!await online(async()=>{
       tell("Getting ready…");$("busyStop").hidden=true;$("busy").showModal();
-      try{await T.write(pcm,rate,quiet,bare,(n,said)=>{
-        if(said)found.push([bare[n].i,[T.english(said),said]]);
-        $("busyStop").hidden=false;if(go)tell((n+1)+" of "+bare.length);return go})}
+      try{await T.write(pcm,rate,quiet,todo,(n,said)=>{
+        if(said)found.push([todo[n].i,[T.english(said),said]]);
+        if(!one)$("busyStop").hidden=false;if(go&&!one)tell((n+1)+" of "+todo.length);return go})}
       finally{$("busy").close();$("busyStop").hidden=true}
       return true}))return;
-    T.editor.draft(found);
-  }catch(e){T.editor.draft(found);T.editor.say(e.code==="model"?"This isn’t set up yet":e.code||e.retry?e.message:"This device couldn’t do it. Try a computer")}
+    fill();
+  }catch(e){if(found.length)fill();T.editor.say(e.code==="model"?"This isn’t set up yet":e.code||e.retry?e.message:"This device couldn’t do it. Try a computer")}
 };
 
 /* ---- saving a lesson to the preview ---- */

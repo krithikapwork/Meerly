@@ -3,10 +3,10 @@ import { allowed, entry, types } from "./files.mjs";
 // folder that students' links never read. Only OWNER_PASSCODE can publish:
 // copy one change from preview/ to the live folders. TEACHER_PASSCODE is for
 // teachers who may change the preview only, and can be left out. Signing in is
-// rate limited and returns a pass that lasts 12 hours; changing a secret ends
+// rate limited and returns a pass that lasts 7 days; changing a secret ends
 // its passes. A "view" pass only reads the preview, for the student app in it.
 const enc = new TextEncoder();
-const HOURS = 12, MAX_LINES = 200, MAX_CLIP = 25e6, MAX_TEXT = 3e5, MAX_RECORDING = 95e6;
+const HOURS = 24 * 7, MAX_LINES = 200, MAX_CLIP = 25e6, MAX_TEXT = 3e5, MAX_RECORDING = 95e6;
 const goodName = s => typeof s === "string" && s === s.trim() && s.length <= 80 &&
   /^[^./\\\u0000-\u001f][^/\\\u0000-\u001f]*$/u.test(s) && !RANGE.test(s);
 const RANGE = /^(?:lines?\s*)?\d+\s*(?:[-–—]\s*\d+)?$/i;

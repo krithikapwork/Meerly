@@ -1,11 +1,12 @@
 /* The only file that talks to the online service. The passcode itself is
-   never stored; the pass it returns lasts until the tab closes or 12 hours. */
+   never stored; the pass it returns is kept on this device for 7 days, or
+   until Sign out. */
 (function(T){
 const root=()=>(window.MEERLY_R2_URL||"https://meerly-lessons.krithika-p-work.workers.dev").replace(/\/+$/,"");
 /* {pass, owner, view}: view only reads the preview, for the student app in it. */
 let me={};
-try{me=JSON.parse(sessionStorage.meerlyTeach||"{}")}catch(e){}
-function keep(x){me=x;try{x.pass?sessionStorage.meerlyTeach=JSON.stringify(x):delete sessionStorage.meerlyTeach}catch(e){}}
+try{me=JSON.parse(localStorage.meerlyTeach||"{}")}catch(e){}
+function keep(x){me=x;try{x.pass?localStorage.meerlyTeach=JSON.stringify(x):delete localStorage.meerlyTeach}catch(e){}}
 const WORDS={passcode:"That passcode isn’t right",wait:"Too many tries. Wait a minute, then try again",
   setup:"Publishing isn’t set up yet",changed:"Someone else changed this just now. Copy your text, refresh, and add it again",
   newer:"This was changed just now. Look at it again before you publish",lesson:"One of these lessons no longer exists. Refresh the page",
@@ -45,6 +46,7 @@ const q=o=>"?"+new URLSearchParams(o);
 T.cloud={
   signedIn:()=>!!me.pass,
   owner:()=>!!me.owner,
+  signOut:()=>keep({}),
   signIn:async code=>keep(await call("POST","login",code)),
   /* Where the student app finds its lessons: live, or with every change in place. */
   students:preview=>preview?root()+"/teach/view/"+me.view:root(),
