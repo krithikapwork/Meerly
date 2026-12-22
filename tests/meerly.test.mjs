@@ -2953,7 +2953,7 @@ test("line delete is immediate with Undo, no inline confirm", () => {
 });
 
 test("build stamp pinned visible every screen, student + teacher", () => {
-  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v91 /,
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v1\.0"/,
     "stamp updated with SW/script version each PR");
   for (const f of ["index.html", TEACHER_HTML]) {
     const html = read(f);
@@ -4290,7 +4290,7 @@ test("v50: Google throttle error shown with code, Loading deadline", async () =>
   assert.match(read("js/shared/helpers.js"),
     /meerlyCaptionScript==="english"\?\s*"english":"devanagari"/,
     "Devanagari default, English only when chosen");
-  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v91 /);
+  assert.match(read("config.js"), /MEERLY_BUILD="Meerly v1\.0"/);
   assert.match(read("sw.js"), /meerly-v91/);
 });
 

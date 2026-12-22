@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v91)
+## One practice screen (R2 student app, v1.0)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -219,6 +219,9 @@ mode settings in the R2 student app. The teacher link is unchanged.
   the waveform plays from there. The handles at its ends cut the line
   short.
 - Checking never interrupts sound; clearing the last checked line stops it.
+- **Version numbers:** people see v1.0, then v1.1, v1.2 and so on, set in
+  `config.js`. The build number (91 for v1.0) is internal: it goes up with every
+  release in `sw.js` and the `?v=` links, so phones fetch the new files.
 - **New releases** load by themselves: Meerly checks when it opens, comes back
   into view or returns to home, and reloads only on a quiet home page.
 - **About Meerly** ends Settings with the version and class, and points
