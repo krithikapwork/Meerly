@@ -555,6 +555,10 @@ body{overflow-x:hidden}
 #downloads button,.storage-link{display:block;width:100%;min-height:44px;margin-top:10px;
   border:1px solid #d9b98a;background:#fff7e6;color:var(--maroon);border-radius:15px;
   font:inherit;font-weight:600}
+#downloads h3{margin:18px 0 0;font:600 15px system-ui}
+#downloads #turnVoice{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#downloads #turnVoice button{padding:0;margin-top:8px;font-size:14px}
+#downloads #turnVoice button[aria-checked=true]{background:#f6e7c3;border-color:#b5803f;color:#721933;font-weight:700}
 #downloads form button{color:white;background:var(--maroon)}
 .build-stamp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 

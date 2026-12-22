@@ -256,12 +256,16 @@ with sync_playwright() as pw:
             t.wait_for_function("storageStatus.innerText.includes('0 lessons')")
             tap("#downloads form button")
             open_audio()
+            assert t.get_attribute("[data-voice=soft]","aria-checked")=="true"
+            tap("[data-voice=medium]")
             refresh("#clearDownloads")
+            assert t.get_attribute("[data-voice=medium]","aria-checked")=="true"
             assert t.evaluate("localStorage['meerly.student.meerlyMode']")=="along"
             tap("#gearBtn")
             t.wait_for_function("storageStatus.innerText.includes('0 lessons')")
             refresh("#resetStudent")
             assert t.evaluate("localStorage['meerly.student.meerlyMode']") is None
+            assert t.get_attribute("[data-voice=soft]","aria-checked")=="true"
             assert t.evaluate("localStorage.meerlyMode")=="unchanged"
             t.evaluate("""async () => {
               const M=MeerlyStudent, store=M.audioStore;

@@ -11,10 +11,10 @@
     $(id).textContent=short;
     $(id).setAttribute("aria-label",name);
   }
-  // Approximate a halving in perceived loudness per 10 dB drop.
-  // 15% on this scale is about -27 dB: soft, but audible on a phone speaker.
-  const repeatPercent=15;
-  const guideGain=10**(Math.log2(repeatPercent/100)/2);
+  /* Loudness of the guide voice in the learner's own turns, chosen in the
+     home settings. Soft is about -27 dB: just audible on a phone speaker. */
+  const levels={off:0,soft:.043,medium:.13,loud:.35};
+  let guideGain=levels.soft;
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||
     (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   // Reuse the speed input so audio, YouTube and saved preferences stay in sync.
@@ -33,13 +33,12 @@
   // iOS can ignore HTMLMediaElement.volume. Prepare a quiet mono WAV
   // from the loaded clip, keeping the original media and Safari tap intact.
   const probe=new Audio();
-  try{probe.volume=guideGain}catch{}
+  try{probe.volume=levels.soft}catch{}
   // Some iPhones report the new volume yet still play at full volume,
   // so never trust the probe there.
-  const fixedVolume=ios||Math.abs(probe.volume-guideGain)>.001;
+  const fixedVolume=ios||Math.abs(probe.volume-levels.soft)>.001;
   // Embedded YouTube has its own integer volume scale and no PCM access.
   $("yourTurnVolume").step="1";
-  $("yourTurnVolume").value=ios||fixedVolume?0:5; // already about -26 dB
   const guide=new Audio();
   guide.setAttribute("playsinline","");
   // Quiet copies by source, for the last few clips.
@@ -115,11 +114,32 @@
     },true);
     $("practiceBack").addEventListener("click",releaseGuide);
   }
+  function setVoice(name){
+    guideGain=levels[name];
+    releaseGuide(); // quiet copies are made at one loudness
+    $("yourTurnVolume").value=fixedVolume?0:Math.round(guideGain*100);
+    for(const b of $("turnVoice").children)
+      b.setAttribute("aria-checked",String(b.dataset.voice===name));
+  }
+  for(const name of Object.keys(levels)){
+    const button=document.createElement("button");
+    button.type="button";button.dataset.voice=name;
+    button.setAttribute("role","radio");
+    button.textContent=name[0].toUpperCase()+name.slice(1);
+    button.onclick=()=>{
+      setVoice(name);
+      try{M.preferences.meerlyTurnVoice=name}catch{}
+    };
+    $("turnVoice").append(button);
+  }
+  let voice;
+  try{voice=M.preferences.meerlyTurnVoice}catch{}
+  setVoice(Object.hasOwn(levels,voice||"")?voice:"soft");
   M.turnMedia=function(media,turn){
     if(!fixedVolume)return media;
     guide.onended=null;guide.pause();
-    if(!turn&&M.mode()!=="along")prepare(media);
-    const url=turn&&!refused&&guides.get(media.src);
+    if(!turn&&guideGain&&M.mode()!=="along")prepare(media);
+    const url=turn&&guideGain&&!refused&&guides.get(media.src);
     if(!url)return media;
     if(guide.src!==url)guide.src=url;
     return guide;
