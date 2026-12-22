@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v68)
+## One practice screen (R2 student app, v69)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -218,6 +218,15 @@ mode settings in the R2 student app. The teacher link is unchanged.
   button reads "Loop lines 1–7", so it covers the whole assignment. Tapping a line then narrows the choice to that line.
 - **Box above line 1**: "Select all" goes back to every line; when all are
   checked it reads "Clear all". With nothing checked, Play still plays all.
+- **Current lessons** on home lists the practice cards; the whole row opens
+  one with only its set lines. **All lessons** below opens every line.
+- **Next lesson** beside the box above line 1 opens the next practice card,
+  and the first after the last. Not shown for lessons from All lessons.
+- **Practice cards play one after another.** With every line checked, a card
+  is heard once and the next one opens and plays by itself, round and round
+  ("Loop all slokas"). Chosen lines keep repeating instead. A lone card, or
+  a lesson from All lessons, repeats itself. For iOS, the Play tap prepares
+  players for the next card; if sound is still refused, Play is one tap.
 - **Short waveform** under the active line (playing or last tapped, the
   first line on opening) and under any line cut short: drag either end to practise part of
   that line. Every turn uses the same part, also when changed while

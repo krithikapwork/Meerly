@@ -577,12 +577,13 @@ body{overflow-x:hidden}
 .student #practiceScreen:not(.running) #stopBtn,
 .student #practiceScreen .now-badge{display:none}
 .student .home-brand .eyebrow{font:700 30px Georgia,serif;letter-spacing:0;text-transform:none}
-.student .current-lesson{background:#711b30;color:#fff5dd;border:none;box-shadow:none;padding:18px}
-.student .current-eyebrow{color:#ffdf9a;letter-spacing:.01em;text-transform:none;font-size:17px;margin-bottom:12px}
-.student .current-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-color:#ffffff50}
+.student .current-lesson{background:#711b30;color:#fff5dd;border:none;box-shadow:none;padding:16px 18px 6px}
+.student .current-eyebrow{color:#ffdf9a;letter-spacing:.01em;text-transform:none;font-size:17px;margin-bottom:4px}
+.student .current-row{border-color:#ffffff50}
 .student .current-name{font-size:22px;color:inherit}
 .student .current-range{display:block;color:#ffe4bb;font:15px/1.6 system-ui}
-.student .current-practice{background:#ffdb91;color:#671127;margin:0;padding:0 14px;box-shadow:none}
+.student .current-practice{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:60px;margin:0;padding:8px 0;border-radius:0;background:none;color:inherit;box-shadow:none;text-align:left;font-weight:400}
+.student .current-practice .chev{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#ffdb91;color:#671127}
 .student #lessonList h3{font:600 23px Georgia,serif;margin:12px 0 2px}
 .student #lessonTitle{flex:1;text-align:center;font-size:clamp(20px,6vw,26px)}
 #phase{flex:none;text-align:center;font:700 20px/26px system-ui;padding:8px 0 4px;color:#761b31}
@@ -610,8 +611,7 @@ body{overflow-x:hidden}
 .student .home-medallion .setup-lotus{height:60px;width:60px}
 .student :is(.back-btn,.gear-btn){background:transparent;border:none;box-shadow:none}
 .student .current-range{font-size:14px}
-.student .current-row{display:grid;grid-template-columns:minmax(0,1fr) auto}
-.student .current-practice{font-size:14px;padding:0 12px}
+.student .current-row+.current-row{margin:0;padding:0}
 .student .lesson{background:none;box-shadow:none;border:0;border-bottom:1px solid #eadcc4;border-radius:0;padding:12px 4px}
 .student .lesson-list{gap:4px}
 .student .lesson-list h3{margin-top:20px}
@@ -624,9 +624,8 @@ body{overflow-x:hidden}
 @media(max-width:360px){
  .student .current-eyebrow{font-size:16px}
  .student .current-name{font-size:19px}
- .student .current-lesson{padding:14px}
+ .student .current-lesson{padding:14px 14px 4px}
  .student .home-brand .tagline{font-size:14px}
- .student .current-practice{padding:0 9px}
 }
 
 /* One practice screen: how to repeat, then the lines. */
@@ -654,10 +653,12 @@ body{overflow-x:hidden}
 #checkAll{flex:none;display:flex;align-items:center;gap:10px;width:auto;height:44px;padding:0 12px 0 10px;color:#815848;font:500 12px/1 system-ui}
 #checkAll:before{width:20px;height:20px;margin:0 2px;border-radius:6px;font-size:14px;line-height:16px}
 #checkAll[aria-checked=mixed]:before{content:"–";background:#721933;border-color:#721933}
-#lineTools{flex:none;display:flex;align-items:center;justify-content:space-between}
-#lineTools #clearPortions{min-height:44px;padding:0 10px;border:0;background:none;color:#815848;font:500 12px/1 system-ui;text-decoration:underline;text-underline-offset:3px}
-#lineTools #clearPortions.hidden,.student .loading-lesson #lineTools{display:none}
-@media(max-height:680px){.student #checkAll{height:32px}.student #lineTools #clearPortions{min-height:32px}.student #phase{min-height:0;margin:2px 0}}
+#lineTools{flex:none;display:flex;align-items:center}
+#checkAll{margin-right:auto}
+#lineTools :is(#clearPortions,#nextCard){min-height:44px;padding:0 8px;border:0;background:none;color:#815848;white-space:nowrap;font:500 12px/1 system-ui;text-decoration:underline;text-underline-offset:3px}
+#lineTools #nextCard{color:#721933;font-weight:600;text-decoration:none}
+#lineTools .hidden,.student .loading-lesson #lineTools{display:none}
+@media(max-height:680px){.student #checkAll{height:32px}.student #lineTools :is(#clearPortions,#nextCard){min-height:32px}.student #phase{min-height:0;margin:2px 0}}
 .playing-now .check:before{border-color:#fffaf0!important}
 .student #practiceScreen.running #lines .playing-now{background:#721933;color:white}
 .student #practiceScreen.running #lines .waiting{background:#d4f2e7;color:#084b36}

@@ -266,16 +266,16 @@ M.currentLessonCard=function currentLessonCard(list){
   var card=document.createElement("div");
   card.className="current-lesson";
   card.innerHTML='<div class="current-eyebrow">'+
-     (M.useR2?"Practice before next class":resolved.length>1?"Current lessons":"Current lesson")+'</div>';
+     (resolved.length>1?"Current lessons":"Current lesson")+'</div>';
   resolved.forEach(function(r){
     var snippet=A.snippet(r.lesson,r.start);
     var row=document.createElement("div");
     row.className="current-row";
-    row.innerHTML='<div class="current-name">'+esc(r.lesson.name)+
-      ' <span class="current-range">\u00b7 '+
-      esc(A.label(r.start,r.end))+'</span></div>'+
-      (snippet?'<div class="current-snippet">'+esc(snippet)+'</div>':'')+
-      '<button class="current-practice" type="button">Practice</button>';
+    row.innerHTML='<button class="current-practice" type="button">'+
+      '<span class="current-name">'+esc(r.lesson.name)+
+      ' <span class="current-range">'+esc(A.label(r.start,r.end))+'</span></span>'+
+      (snippet?'<span class="current-snippet">'+esc(snippet)+'</span>':'')+
+      CHEV+'</button>';
     var practice=row.querySelector(".current-practice");
     practice.setAttribute("aria-label","Practice "+r.lesson.name+", "+A.label(r.start,r.end));
     practice.onclick=function(){

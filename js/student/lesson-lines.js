@@ -82,7 +82,8 @@ M.openLesson=function openLesson(i,range){
        back to line 1, repeat pauses, long-press starts. */
     var isYt=M.current.type==="youtube";
     var isVid=/video/.test(line.mimeType||"");
-    var mel=isYt?null:document.createElement(isVid?"video":"audio");
+    var mel=isYt?null:isVid?document.createElement("video"):
+      M.takeAudio?M.takeAudio():document.createElement("audio");
     if(mel){
       mel.preload="none";
       mel.setAttribute("playsinline","");

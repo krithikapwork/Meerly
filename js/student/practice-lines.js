@@ -30,6 +30,10 @@
     if(turn<repeats())turnNow=turn+1;
     else{
       turnNow=0;
+      // The whole card has been heard: go on to the next one.
+      const after=loop?loopNext(pos):M.nextSelected(pos);
+      const card=(!loop||allChosen())&&after<=pos&&nextCard();
+      if(card){moveOn(card);return null}
       setActive(loop?loopNext(inLoop(pos)?pos:-1):M.nextSelected(pos));
     }
     return pos<0?null:{idx:pos,turn:turnNow};
@@ -39,6 +43,7 @@
 
   function play(i){
     if(i<0)return;
+    readySpare(i);
     const line=M.current.lines[i];
     if(M.playing)M.stop();
     // iOS only allows sound straight from a tap, so wait for the clip.
@@ -80,7 +85,16 @@
   all.setAttribute("role","checkbox");
   /* Beside it, only while some line is cut short. */
   const whole=$("clearPortions"),tools=document.createElement("div");
-  tools.id="lineTools";tools.append(all,whole);
+  const next=document.createElement("button");
+  next.type="button";next.id="nextCard";next.className="hidden";next.textContent="Next lesson ›";
+  next.onclick=()=>{
+    const card=nextCard();
+    // Keep the sound going if it was already on.
+    arriving=card&&M.playing?card.lesson:null;
+    if(arriving)readySpare(-1);
+    if(card)openCard(card);
+  };
+  tools.id="lineTools";tools.append(all,whole,next);
   $("lines").before(tools);
   whole.onclick=()=>{
     for(const line of M.current.lines){line.start=0;line.end=1;if(line.wave)paintTrim(line)}
@@ -212,6 +226,60 @@
     return wave;
   }
 
+  /* Practice cards follow one another, and the first follows the last. */
+  function nextCard(){
+    const range=M.openRange;
+    if(!range)return null; // opened from All lessons
+    const cards=window.MeerlyAssignment.resolveAll(M.assignments,M.lessons);
+    const at=cards.findIndex(c=>c.lesson===M.current&&c.start===range.start&&c.end===range.end);
+    return at<0||cards.length<2?null:cards[(at+1)%cards.length];
+  }
+  function openCard(card){
+    M.stop();
+    // iOS lets these start without a tap, so the next card reuses them.
+    for(const line of M.current.lines){
+      const m=line.mediaEl;
+      if(!m?._primed||m.tagName!=="AUDIO")continue;
+      line.mediaEl=null;
+      m.onended=m.onerror=null;m.pause();m.remove();
+      m.removeAttribute("src");m.load();
+      spare.push(m);
+    }
+    $("lines").scrollTop=0;
+    M.picked=card.index;
+    M.openLesson(card.index,{start:card.start,end:card.end});
+  }
+  const spare=[];
+  M.takeAudio=()=>spare.pop()||document.createElement("audio");
+  /* Inside a tap, get enough players ready for the longest card.
+     `starting` is the line this tap plays, which needs no help. */
+  function readySpare(starting){
+    if(!nextCard())return;
+    let ready=spare.length;
+    M.current.lines.forEach((line,i)=>{
+      const m=line.mediaEl;
+      if(!m||m.tagName!=="AUDIO")return;
+      if(i!==starting&&!(M.playing&&i===M.cur))M.primeEl(m,line);
+      if(m._primed)ready++;
+    });
+    const cards=window.MeerlyAssignment.resolveAll(M.assignments,M.lessons);
+    const most=Math.max(...cards.map(c=>c.end-c.start+1));
+    for(;ready<most;ready++){
+      const m=document.createElement("audio");
+      M.primeEl(m);
+      spare.push(m);
+    }
+  }
+  $("playBtn").addEventListener("click",()=>readySpare(M.playStartIndex()),true);
+  all.addEventListener("click",()=>readySpare(-1));
+  // Set while moving on by itself, until the next card is ready to play.
+  let arriving=null;
+  $("practiceBack").addEventListener("click",()=>{arriving=null},true);
+  function moveOn(card){
+    arriving=card.lesson;
+    setTimeout(()=>{if(arriving===card.lesson&&!M.playing)openCard(card)});
+  }
+
   M.openSetup=function(){
     pos=-1;turnNow=0;loop=wanted=dragging=null;
     M.current.lines.forEach((line,i)=>{
@@ -233,6 +301,15 @@
       if(line.waveBars)M.showWave(line);
     });
     chooseAll();
+    const card=nextCard();
+    next.classList.toggle("hidden",!card);
+    if(card)next.setAttribute("aria-label","Next lesson, "+card.lesson.name);
+    if(arriving===M.current&&M.current.type!=="youtube")setTimeout(()=>{
+      const here=arriving&&arriving===M.current&&!$("practiceScreen").classList.contains("hidden");
+      arriving=null;
+      if(here&&!M.playing)M.startFromLine(M.playStartIndex(),true);
+    });
+    else arriving=null;
     setActive(M.playStartIndex());
     M.refreshButtons();
   };
@@ -248,7 +325,7 @@
     const every=allChosen();
     paintWhole();
     if(!M.playing&&loop&&$("playLabel").textContent!=="Loading…")
-      $("playLabel").textContent=loop.from===loop.to?"Loop line "+(loop.from+1):
+      $("playLabel").textContent=every&&nextCard()?"Loop all slokas":loop.from===loop.to?"Loop line "+(loop.from+1):
         "Loop lines "+(loop.from+1)+"–"+(loop.to+1);
     all.setAttribute("aria-checked",every?"true":loop?"mixed":"false");
     all.textContent=every?"Clear all":"Select all";
