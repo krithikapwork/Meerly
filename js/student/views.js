@@ -105,6 +105,8 @@
     }catch{if(token===opened)guides.delete(source)} // Keep a silent turn if decoding is unavailable.
   }
   if(fixedVolume){
+    // Play all starts from the home page, before any clip is loaded.
+    M.readyGuide=()=>{refused=false;M.primeEl(guide)};
     screen.addEventListener("click",()=>{
       refused=false;
       if(!guide._primed&&M.current?.type!=="youtube"&&!M.playing){

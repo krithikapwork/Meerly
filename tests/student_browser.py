@@ -143,9 +143,7 @@ with sync_playwright() as pw:
         fail = ''
         route(held.pop())
         t.wait_for_function('!document.querySelector("#playBtn").disabled')
-        assert t.inner_text('#playLabel')=='Loop current lessons'
-        tap('#loopReach button:first-child'); assert t.inner_text('#playLabel').startswith('Loop lines 4–')
-        tap('#loopReach button:last-child')
+        assert t.inner_text('#playLabel').startswith('Loop lines 4–')
         assert not t.is_visible('#settingsBtn')
         tap('#scriptEnglish')
         line=lambda n: t.locator('#lines .line').nth(n-4)
@@ -182,7 +180,7 @@ with sync_playwright() as pw:
         shown=t.evaluate("[...document.querySelectorAll('#lines .check')].map((b,i)=>i+4)")
         assert every()==('mixed','Select all')
         tap('#checkAll'); assert checked()==shown and every()==('true','Clear all')
-        assert t.inner_text('#playLabel')=='Loop current lessons' and t.locator('.in-loop').count()==len(shown)
+        assert t.inner_text('#playLabel')==f'Loop lines {shown[0]}–{shown[-1]}' and t.locator('.in-loop').count()==len(shown)
         tap('#checkAll'); assert checked()==[] and every()==('false','Select all')
         assert t.inner_text('#playLabel')=='Play'
         box(5); box(6); assert every()[0]=='mixed'

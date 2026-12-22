@@ -167,7 +167,7 @@ controls — and none of that code is even shipped on this page.
   editor such as TextEdit) so the file can be edited by
   hand in Drive.
 - When entries resolve, home shows a **Current lesson**
-  section first ("**Current lessons**" when more than one),
+  section first ("**Current Lessons**" when more than one),
   library after it: one row per assignment in file order,
   "<lesson> · Lines 1–8" (or "Line 5"), the first caption of
   the range as a snippet (in the student's chosen script;
@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v73)
+## One practice screen (R2 student app, v74)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -220,22 +220,21 @@ mode settings in the R2 student app. The teacher link is unchanged.
   checked it reads "Clear all". With nothing checked, Play still plays all.
 - The class name shows under Meerly on home and in Settings. Private link
   codes are never shown.
-- **Current lessons** on home lists the practice cards; the whole row opens
-  one with only its set lines. **All lessons** below opens every line.
+- **Current Lessons** on home lists the practice cards; the whole row opens
+  one with only its set lines. **All Lessons** below opens every line.
 - More than three current lessons show as the first three and **Show more**.
 - **Long slokas in sections:** when `assignment.txt` lists the same lesson
   several times in a row with different ranges, home shows one row
   ("10 parts"). Each range is its own page, with "2 of 10" under the name.
 - **Home icon** returns to the home page. **Arrows either side of the name**
   open the previous and next sloka in the list it was opened from (Current
-  lessons or All lessons), going round at the ends.
-- **This lesson / Current lessons** above Play sets what repeats. The second
-  choice reads **All lessons** when opened from there. It starts on
-  Current lessons there, for the daily recital, and on This lesson from All
-  lessons; each choice is remembered. With every line checked, This lesson
-  repeats itself; the other plays each lesson in that list once, round and round. Chosen lines always repeat on
-  their own. Videos are passed over, since they cannot start by themselves.
-  For iOS, the Play tap prepares players for the lessons that follow.
+  lessons or All Lessons), going round at the ends.
+- **Play all** beside Current Lessons and All Lessons on home plays every
+  lesson in that list once, in order, round and round until Stop. The
+  practice screen says "Playing all · 2 of 4". A lesson opened by its name
+  repeats on its own, and chosen lines always do. Videos are passed over,
+  since they cannot start by themselves. For iOS, the Play all tap prepares
+  players for every lesson, and the quiet voice for the learner's turns.
 - **Short waveform** under the active line (playing or last tapped, the
   first line on opening) and under any line cut short: drag either end to practise part of
   that line. Every turn uses the same part, also when changed while

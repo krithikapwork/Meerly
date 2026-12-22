@@ -257,6 +257,13 @@ M.readAssignment=async function readAssignment(top){
     if(!file)return null;
     return A.parseAll(await M.markerText(file.id));
   }catch(e){return null}};
+M.playAllButton=function(current){
+  var b=document.createElement("button");
+  b.type="button";b.className="play-all";
+  b.innerHTML='<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.5v17l14-8.5z"/></svg>Play all';
+  b.setAttribute("aria-label","Play all, "+(current?"current":"all")+" lessons");
+  b.onclick=function(){M.startAll(current)};
+  return b};
 M.currentLessonCard=function currentLessonCard(list){
   var A=window.MeerlyAssignment;
   var resolved=A?A.resolveAll(
@@ -274,7 +281,8 @@ M.currentLessonCard=function currentLessonCard(list){
   var card=document.createElement("div");
   card.className="current-lesson";
   card.innerHTML='<div class="current-eyebrow">'+
-     (rows.length>1?"Current lessons":"Current lesson")+'</div>';
+     (rows.length>1?"Current Lessons":"Current Lesson")+'</div>';
+  if(M.startAll&&resolved.length>1)card.appendChild(M.playAllButton(true));
   /* A long list shows its first three until asked for the rest. */
   var few=!M.allCurrent;
   rows.forEach(function(r,n){
@@ -529,7 +537,11 @@ M.renderLessons=function renderLessons(){
   var list=M.$("lessonList");list.className=M.offline?"err-lessons":"lesson-list";list.innerHTML="";M.currentLessonCard(list);
   if(M.useR2&&M.lessons.length){
     var heading=document.createElement("h3");
-    heading.textContent="All lessons";list.appendChild(heading);
+    heading.textContent="All Lessons";
+    var row=document.createElement("div");row.className="list-head";
+    row.appendChild(heading);
+    if(M.startAll&&M.lessons.length>1)row.appendChild(M.playAllButton(false));
+    list.appendChild(row);
   }
   M.lessons.forEach(function(l,i){
     var b=document.createElement("button");
