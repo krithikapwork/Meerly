@@ -355,15 +355,16 @@
   }
   $("prevCard").onclick=()=>go(-1);
   $("nextCard").onclick=()=>go(1);
-  /* "Playing 2 of 4" during Play all, or "Part 2 of 8" of a long lesson. */
+  /* "Playing 2 of 4" lessons during Play all, however many parts each has.
+     Otherwise "Part 2 of 8" of a long lesson. */
   function paintPart(){
-    const cards=queue(),at=cardAt(cards);
+    const cards=queue(),at=cardAt(cards),names=[...new Set(cards.map(c=>c.lesson))];
     let first=at,last=at;
     if(M.openRange&&at>=0){
       while(cards[first-1]?.lesson===M.current)first--;
       while(cards[last+1]?.lesson===M.current)last++;
     }
-    const text=at<0?"":playAll&&cards.length>1?"Playing "+(at+1)+" of "+cards.length:
+    const text=at<0?"":playAll&&names.length>1?"Playing "+(names.indexOf(M.current)+1)+" of "+names.length:
       last>first?"Part "+(at-first+1)+" of "+(last-first+1):"";
     $("lessonPart").textContent=text;
     $("lessonPart").classList.toggle("hidden",!text);

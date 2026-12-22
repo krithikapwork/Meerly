@@ -225,7 +225,7 @@ with sync_playwright() as pw:
         t.wait_for_function('MeerlyStudent.curMedia?.currentTime>0')
         tap('#nextCard'); t.wait_for_function("lessonPart.textContent==='Part 3 of 5' && MeerlyStudent.curMedia?.currentTime>0")
         tap('#practiceBack')
-        tap('button.lesson'); t.wait_for_function("lessonPart.textContent==='Playing 1 of 5' && MeerlyStudent.curMedia?.currentTime>0")
+        tap('button.lesson'); t.wait_for_function("lessonPart.textContent==='Part 1 of 5' && MeerlyStudent.curMedia?.currentTime>0")
         tap('#practiceBack')
         for lesson in ['Full', 'Broken', 'Video']:
             tap('button.lesson:has-text("' + lesson + '")')
