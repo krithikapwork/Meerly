@@ -142,7 +142,7 @@ with sync_playwright() as pw:
             width=line(n).locator('.rail').bounding_box()['width']
             x,y=h['x']+h['width']/2,h['y']+h['height']/2
             t.mouse.move(x,y); t.mouse.down(); t.mouse.move(x+delta*width,y,steps=6); t.mouse.up()
-        assert t.locator('.trimWave').count()==9 and t.locator('.loop').count()==9
+        assert t.locator('.trimWave').count()==9 and t.locator('#lines .check').count()==9
         t.wait_for_function("document.querySelectorAll('.trimWave.plain').length===0")
         assert t.locator('.trimWave:visible').count()==1
         drag_end(4,'end',-.4); drag_end(4,'start',.2)
@@ -151,15 +151,17 @@ with sync_playwright() as pw:
         assert not state()
         line(5).locator('.caption-text').tap(); assert state()==5
         assert t.locator('.trimWave:visible').count()==2 # active, and the shortened line
-        line(5).locator('.loop').tap()
-        assert state()==5 and line(5).locator('.loop').get_attribute('aria-pressed')=='true'
-        line(7).locator('.caption-text').tap()
-        assert state()==7 and t.locator('.loop[aria-pressed=true]').count()==0
-        line(6).locator('.loop').tap(); assert state()==6
-        tap('#stopBtn')
+        checked=lambda: t.evaluate("[...document.querySelectorAll('#lines .check')].flatMap((b,i)=>b.getAttribute('aria-checked')==='true'?[i+4]:[])")
+        box=lambda n: line(n).locator('.check').tap()
+        box(6); box(8)
+        assert state()==5 and checked()==[6,7,8] # sound is not interrupted
+        tap('#stopBtn'); assert t.inner_text('#playLabel')=='Loop lines 6–8'
         tap('#playBtn'); assert state()==6
-        line(6).locator('.loop').tap(); assert state()==6; tap('#stopBtn')
-        assert t.locator('.loop[aria-pressed=true]').count()==0
+        line(7).locator('.caption-text').tap(); assert state()==7 and checked()==[6,7,8]
+        box(8); assert checked()==[6,7]
+        box(6); assert checked()==[7]
+        line(9).locator('.caption-text').tap(); assert state()==9 and checked()==[]
+        tap('#stopBtn'); assert t.inner_text('#playLabel')=='Play'
         snap('range')
         if w==390:
             for _ in range(4): tap('#faster')

@@ -205,12 +205,14 @@ mode settings in the R2 student app. The teacher link is unchanged.
   **Repeat once after teacher**, **Recite along**. Remembered on the device.
 - **Tap any line** to play from there. After its turns, the next line
   plays, then the first again after the last, until Stop.
-- **Loop icon** on each line keeps repeating that line. Tapping the icon on
-  another line stretches the loop to it, including the lines between, so
-  2 then 3 loops lines 2–3. Each line still gets its own turns. Tapping a
-  lit icon ends the loop and playback moves on. Tapping the words of a line
-  inside the loop starts there; tapping outside it ends the loop. Play
-  starts at the first looped line when there is one.
+- **Check boxes** choose one line, or a few in a row, to loop. Checked
+  lines are framed as one block and the button reads "Loop lines 1–3".
+  Nothing checked plays every line. Checking a line stretches the block to
+  it, filling gaps. Unchecking the first line drops only that line;
+  unchecking another drops it and those after it. Checking never starts or
+  interrupts sound: a playing line finishes its turns, then the block plays.
+  Tapping the words of a line in the block starts there; tapping outside
+  the block clears it.
 - **Short waveform** under the active line (playing or last tapped, the
   first line on opening) and under any line cut short: drag either end to practise part of
   that line. Every turn uses the same part, also when changed while

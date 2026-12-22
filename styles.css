@@ -635,10 +635,19 @@ body{overflow-x:hidden}
 #practiceSetup .mode .radio{display:none}
 #practiceSetup .mode-name{font:600 14px/1.25 system-ui;color:inherit;text-align:center}
 .student #practiceScreen #lines{gap:0;border-top:1px solid #dcccb7}
-.student #practiceScreen #lines .line.caption-line{display:grid;grid-template-columns:18px minmax(0,1fr) 48px;column-gap:6px;align-items:baseline;padding:6px 0 6px 6px;border:0;border-bottom:1px solid #eadfcd;border-radius:0;color:#442524;background:none;box-shadow:none;transition:none}
-.student #practiceScreen #lines .caption-num{grid-column:1;grid-row:1;margin:0;min-width:0;text-align:left}
-.student #practiceScreen #lines .caption-text{grid-column:2;grid-row:1;padding:0;line-height:1.4}
+.student #practiceScreen #lines .line.caption-line{display:grid;grid-template-columns:44px 18px minmax(0,1fr);column-gap:4px;align-items:baseline;padding:6px 8px 6px 0;border:0;border-bottom:1px solid #eadfcd;border-radius:0;color:#442524;background:none;box-shadow:none;transition:none}
+.student #practiceScreen #lines .caption-num{grid-column:2;grid-row:1;margin:0;min-width:0;text-align:left}
+.student #practiceScreen #lines .caption-text{grid-column:3;grid-row:1;padding:0;line-height:1.4}
 .student #lines .line-error{display:flex!important}
+/* Checked lines read as one framed block. */
+.student #practiceScreen #lines .caption-line.in-loop{background:#fdf0d9;box-shadow:inset 3px 0 #b5803f,inset -3px 0 #b5803f}
+.student #practiceScreen #lines .caption-line.loop-first{border-radius:14px 14px 0 0;box-shadow:inset 3px 3px #b5803f,inset -3px 0 #b5803f}
+.student #practiceScreen #lines .caption-line.loop-last{border-radius:0 0 14px 14px;box-shadow:inset 3px -3px #b5803f,inset -3px 0 #b5803f}
+.student #practiceScreen #lines .caption-line.loop-first.loop-last{border-radius:14px;box-shadow:inset 0 0 0 3px #b5803f}
+.check{grid-column:1;grid-row:1;align-self:center;width:44px;height:48px;padding:0;border:0;background:none;display:grid;place-items:center}
+.check:before{content:"";box-sizing:border-box;width:24px;height:24px;border:2px solid #907a63;border-radius:7px;background:#fffaf0;color:white;text-align:center;font:700 17px/20px system-ui}
+.check[aria-checked=true]:before{content:"✓";background:#721933;border-color:#721933}
+.playing-now .check:before{border-color:#fffaf0!important}
 .student #practiceScreen.running #lines .playing-now{background:#721933;color:white}
 .student #practiceScreen.running #lines .waiting{background:#d4f2e7;color:#084b36}
 .student #practiceScreen.running #lines :is(.playing-now,.waiting) .caption-text{font-size:26px;line-height:1.35}
@@ -647,12 +656,8 @@ body{overflow-x:hidden}
 .student .title-nav-row #scriptToggle{flex:none;margin:0;padding:2px}
 .student .title-nav-row #scriptToggle button{min-width:40px;min-height:40px;padding:0 4px;font-size:16px}
 .student .title-nav-row:has(#scriptToggle.hidden):after{content:"";flex:none;width:44px}
-.loop{grid-column:3;grid-row:1;align-self:center;width:48px;height:48px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:#907a63}
-.loop[aria-pressed=true]{background:#ffdb91;color:#671127}
-.playing-now .loop[aria-pressed=false]{color:#f2d9c4}
-.waiting .loop[aria-pressed=false]{color:#11634c}
 .line:not(.active) .trimWave:not(.trimmed){display:none}
-.trimWave{grid-column:1/3;grid-row:2;min-height:50px;display:flex;align-items:center;padding:0 12px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.trimWave{grid-column:2/4;grid-row:2;min-height:50px;display:flex;align-items:center;padding:0 12px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .trimWave .rail{position:relative;width:100%;height:24px;color:#b98f5e}
 .trimWave .bars{position:absolute;inset:0;display:flex;align-items:center;gap:2px}
 .trimWave.plain .bars{height:4px;top:10px;border-radius:2px;background:currentColor;opacity:.5}

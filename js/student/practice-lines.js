@@ -1,5 +1,5 @@
 /* The practice list. Lines play in order from wherever the learner taps.
-   Loop buttons keep playback on one line or a few lines in a row. The active line shows a short
+   Check boxes keep playback on one line or a few lines in a row. The active line shows a short
    waveform whose ends can be dragged to practise only part of it. The player asks
    nextStep() what follows each clip. */
 (function(M){
@@ -30,7 +30,7 @@
     if(turn<repeats())turnNow=turn+1;
     else{
       turnNow=0;
-      setActive(inLoop(pos)?loopNext(pos):M.nextSelected(pos));
+      setActive(loop?loopNext(inLoop(pos)?pos:-1):M.nextSelected(pos));
     }
     return pos<0?null:{idx:pos,turn:turnNow};
   };
@@ -52,13 +52,19 @@
     if(!inLoop(i))loop=null;
     play(i);
   };
-  /* First tap loops one line. Tapping another line's button stretches the
-     loop to it, filling any gap. Tapping a lit button ends the loop. */
-  function toggleLoop(i){
-    if(inLoop(i)){loop=null;M.refreshButtons();return}
-    loop=loop?{from:Math.min(loop.from,i),to:Math.max(loop.to,i)}:{from:i,to:i};
-    if(M.playing&&inLoop(pos))M.refreshButtons();
-    else play(loopNext(-1));
+  /* Check boxes choose a block of lines in a row; nothing checked means
+     every line. Checking a line stretches the block to it, filling any gap.
+     Unchecking the first line drops it; unchecking another drops it and
+     those after it. The line being played always finishes its turns. */
+  function toggle(i){
+    if(!loop)loop={from:i,to:i};
+    else if(i<loop.from)loop={from:i,to:loop.to};
+    else if(i>loop.to)loop={from:loop.from,to:i};
+    else if(i===loop.from)loop={from:i+1,to:loop.to};
+    else loop={from:loop.from,to:i-1};
+    if(loop.to<loop.from)loop=null;
+    if(!M.playing)setActive(M.playStartIndex());
+    M.refreshButtons();
   }
 
   /* Read PCM16 WAV samples directly because decoding many clips can stall
@@ -175,19 +181,20 @@
   M.openSetup=function(){
     pos=-1;turnNow=0;loop=wanted=dragging=null;
     M.current.lines.forEach((line,i)=>{
-      line.wave=line.loopBtn=null;
+      line.wave=line.check=null;
       if(!line.el||line.error)return;
       line.el.setAttribute("role","group");
       line.el.removeAttribute("aria-pressed");
       const button=document.createElement("button");
-      button.type="button";button.className="loop";
+      button.type="button";button.className="check";
+      button.setAttribute("role","checkbox");
       button.setAttribute("aria-label","Loop line "+(i+1));
-      button.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
-      button.onclick=e=>{e.stopPropagation();toggleLoop(i)};
+      button.onclick=e=>{e.stopPropagation();toggle(i)};
       button.onkeydown=e=>e.stopPropagation();
-      line.loopBtn=button;
+      line.check=button;
       line.wave=waveform(line,i);
-      line.el.append(line.wave,button);
+      line.el.prepend(button);
+      line.el.append(line.wave);
       paintTrim(line);
       if(line.waveBars)M.showWave(line);
     });
@@ -200,13 +207,17 @@
       "Your turn"+(repeats()>1?" · "+turnNow+" of 2":"");
     if(wanted!==null&&M.current.lines[wanted]?.ready===false)
       return "Line "+(wanted+1)+" is still loading";
-    if(loop)return "Play loops line"+(loop.from===loop.to?" "+(loop.from+1):
-      "s "+(loop.from+1)+"–"+(loop.to+1));
-    return "Tap any line to start there";
+    return loop?"Press Loop to repeat this block":"Tap a line to play. Check lines to loop.";
   };
   M.paintSetup=function(){
+    if(!M.playing&&loop&&$("playLabel").textContent!=="Loading…")
+      $("playLabel").textContent=loop.from===loop.to?"Loop line "+(loop.from+1):
+        "Loop lines "+(loop.from+1)+"–"+(loop.to+1);
     M.current.lines.forEach((l,i)=>{
-      l.loopBtn?.setAttribute("aria-pressed",String(inLoop(i)));
+      l.check?.setAttribute("aria-checked",String(inLoop(i)));
+      l.el?.classList.toggle("in-loop",inLoop(i));
+      l.el?.classList.toggle("loop-first",loop?.from===i);
+      l.el?.classList.toggle("loop-last",loop?.to===i);
       if(l.wave&&(!M.playing||pos!==i))l.wave.style.setProperty("--read",l.start*100+"%");
     });
   };
