@@ -217,9 +217,16 @@
     return wave;
   }
 
-  /* Play all on the home page plays each lesson of that list in turn,
-     round and round. A lesson opened by its name repeats on its own. */
-  let playAll=false;
+  /* The loop icon: on, this lesson repeats; off, every lesson in the list
+     it was opened from plays in turn, round and round. Opening a lesson by
+     its name starts with it on, Play all on the home page with it off. */
+  let stay=true;
+  const again=document.createElement("button");
+  again.type="button";again.id="repeatLesson";
+  again.setAttribute("aria-label","Repeat this lesson");
+  again.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.5 20.5 6 17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5 3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg>';
+  again.onclick=()=>{stay=!stay;readySpare(-1);M.refreshButtons()};
+  $("lessonPart").after(again);
   function cardsOf(current){
     return current?window.MeerlyAssignment.resolveAll(M.assignments,M.lessons):
       M.lessons.map((lesson,index)=>({lesson,index}));
@@ -227,7 +234,7 @@
   M.startAll=function(current){
     const cards=cardsOf(current),first=cards[0];
     if(!first)return;
-    playAll=true;
+    stay=false;
     arriving=first.lesson;
     if(M.readyGuide)M.readyGuide();
     fillSpare(spare.length,cards);
@@ -236,7 +243,7 @@
     M.openLesson(first.index,current?{start:first.start,end:first.end}:undefined);
   };
   function nextCard(){
-    if(!playAll)return null;
+    if(stay)return null;
     // A video cannot start by itself, so it is passed over.
     for(let step=1;;step++){
       const card=beside(step);
@@ -262,20 +269,23 @@
   }
   $("prevCard").onclick=()=>go(-1);
   $("nextCard").onclick=()=>go(1);
-  /* "Playing all · 2 of 4", or "2 of 10" for a long lesson in sections. */
+  /* "Playing all · 2 of 4" or "Repeating this lesson". A long lesson in
+     sections says which part is repeating. */
   function paintPart(){
     const cards=cardsOf(M.openRange),range=M.openRange;
     const at=cards.findIndex(c=>c.lesson===M.current&&(!range||c.start===range.start&&c.end===range.end));
     let first=at,last=at;
-    if(playAll){first=0;last=cards.length-1}
-    else if(range&&at>=0){
+    if(range&&at>=0){
       while(cards[first-1]?.lesson===M.current)first--;
       while(cards[last+1]?.lesson===M.current)last++;
     }
-    // Chosen lines repeat on their own, so it is not playing all then.
-    const show=at>=0&&last>first&&!(playAll&&loop&&!allChosen());
-    $("lessonPart").textContent=show?(playAll?"Playing all · ":"")+(at-first+1)+" of "+(last-first+1):"";
+    // Chosen lines repeat on their own, whatever the icon says.
+    const show=at>=0&&cards.length>1&&(!loop||allChosen());
+    $("lessonPart").textContent=!show?"":!stay?"Playing all · "+(at+1)+" of "+cards.length:
+      last>first?"Repeating part "+(at-first+1)+" of "+(last-first+1):"Repeating this lesson";
     $("lessonPart").classList.toggle("hidden",!show);
+    again.classList.toggle("hidden",!show);
+    again.setAttribute("aria-pressed",String(stay));
   }
   M.paintArrows=function(){
     paintPart();
@@ -305,7 +315,7 @@
   /* Inside a tap, get enough players ready for the longest card.
      `starting` is the line this tap plays, which needs no help. */
   function readySpare(starting,going){
-    if(!going&&!nextCard())return;
+    if(stay?!going:!nextCard())return;
     let ready=spare.length;
     M.current.lines.forEach((line,i)=>{
       const m=line.mediaEl;
@@ -313,7 +323,7 @@
       if(i!==starting&&!(M.playing&&i===M.cur))M.primeEl(m,line);
       if(m._primed)ready++;
     });
-    fillSpare(ready,playAll?cardsOf(M.openRange):[going]);
+    fillSpare(ready,stay?[going]:cardsOf(M.openRange));
   }
   function fillSpare(ready,cards){
     // A lesson not read yet has an unknown length, so allow for a long one.
@@ -328,7 +338,7 @@
   all.addEventListener("click",()=>readySpare(-1));
   // Set while moving on by itself, until the next card is ready to play.
   let arriving=null;
-  $("practiceBack").addEventListener("click",()=>{arriving=null;playAll=false},true);
+  $("practiceBack").addEventListener("click",()=>{arriving=null;stay=true},true);
   function moveOn(card){
     arriving=card.lesson;
     setTimeout(()=>{if(arriving===card.lesson&&!M.playing)openCard(card)});
@@ -375,7 +385,7 @@
       "Your turn"+(repeats()>1?" · "+turnNow+" of 2":"");
     if(wanted!==null&&M.current.lines[wanted]?.ready===false)
       return "Line "+(wanted+1)+" is still loading";
-    return loop&&!allChosen()?"Check more lines to add them":"Tap a line to hear it over and over";
+    return "";
   };
   M.paintSetup=function(){
     const every=allChosen();

@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v77)
+## One practice screen (R2 student app, v78)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -229,16 +229,18 @@ mode settings in the R2 student app. The teacher link is unchanged.
 - More than three current lessons show as the first three and **Show more**.
 - **Long slokas in sections:** when `assignment.txt` lists the same lesson
   several times in a row with different ranges, home shows one row
-  ("10 parts"). Each range is its own page, with "2 of 10" under the name.
+  ("10 parts"). Each range is its own page, with "Repeating part 2 of 10" under the name.
 - **Home icon** returns to the home page. **Arrows either side of the name**
   open the previous and next sloka in the list it was opened from (Current
   lessons or All Lessons), going round at the ends.
-- **Play all** beside Current Lessons and All Lessons on home plays every
-  lesson in that list once, in order, round and round until Stop. The
-  practice screen says "Playing all · 2 of 4". A lesson opened by its name
-  repeats on its own, and chosen lines always do. Videos are passed over,
-  since they cannot start by themselves. For iOS, the Play all tap prepares
-  players for every lesson, and the quiet voice for the learner's turns.
+- **Loop icon** under the lesson name: on, this lesson repeats; off, every
+  lesson in the list it was opened from plays once in turn, round and round
+  ("Playing all · 2 of 4"). A lesson opened by its name starts with it on.
+  The arrows leave it as it is. Chosen lines always repeat on their own.
+- **Play all** beside Current Lessons and All Lessons on home starts at the
+  first lesson with the loop icon off. Videos are passed over, since they
+  cannot start by themselves. For iOS, the tap prepares players for every
+  lesson, and the quiet voice for the learner's turns.
 - **Short waveform** under the active line (playing or last tapped, the
   first line on opening) and under any line cut short: drag either end to practise part of
   that line. Every turn uses the same part, also when changed while

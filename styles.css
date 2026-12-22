@@ -587,7 +587,7 @@ body{overflow-x:hidden}
 .student .current-practice .chev{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#ffdb91;color:#671127}
 .student #lessonList h3{font:600 23px Georgia,serif;margin:12px 0 2px}
 .student #lessonTitle{flex:1;text-align:center;font-size:clamp(20px,6vw,26px)}
-#phase{flex:none;text-align:center;font:700 20px/26px system-ui;padding:8px 0 4px;color:#761b31}
+#phase{flex:none;text-align:center;font:700 20px/26px system-ui;min-height:26px;box-sizing:content-box;padding:4px 0 2px;color:#761b31}
 .student #practiceScreen:not(.running) #phase{font-size:15px;line-height:26px;font-weight:500;color:#815848}
 .quiet #phase{color:#11634c}
 .student #practiceScreen .line.caption-line.selected{background:#fae9d5;opacity:1;color:#442524}
@@ -667,6 +667,11 @@ body{overflow-x:hidden}
 .current-lesson:has(.play-all) .current-eyebrow{min-height:36px}
 .list-head{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
 .student .list-head h3{margin:0}
+.lesson-name{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:8px}
+#lessonNav #lessonTitle{flex:1 0 100%}
+#repeatLesson{display:inline-grid;place-items:center;width:44px;height:36px;padding:0;border:1px solid #d9b98a;border-radius:18px;background:none;color:#815848}
+#repeatLesson[aria-pressed=true]{background:#721933;border-color:#721933;color:#fffaf0}
+#repeatLesson.hidden,.student .loading-lesson #repeatLesson{display:none}
 /* Long names stop at two lines, so the lines below keep their room. */
 #lessonNav #lessonTitle{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media(max-height:680px){
@@ -676,7 +681,7 @@ body{overflow-x:hidden}
 #checkAll{margin-right:auto}
 #lineTools #clearPortions{min-height:44px;padding:0 8px;border:0;background:none;color:#815848;white-space:nowrap;font:500 12px/1 system-ui;text-decoration:underline;text-underline-offset:3px}
 #lineTools .hidden,.student .loading-lesson #lineTools{display:none}
-@media(max-height:680px){.student #checkAll{height:32px}.student #lineTools #clearPortions{min-height:32px}.student #phase{min-height:0;margin:2px 0}}
+@media(max-height:680px){.student #checkAll{height:32px}.student #lineTools #clearPortions{min-height:32px}.student #phase{margin:0}}
 .playing-now .check:before{border-color:#fffaf0!important}
 .student #practiceScreen.running #lines .playing-now{background:#721933;color:white}
 .student #practiceScreen.running #lines .waiting{background:#d4f2e7;color:#084b36}
