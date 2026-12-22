@@ -551,6 +551,9 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       var a = line.ytStart + (line.start || 0) * len;
       segEnd = line.ytStart + (line.end == null ? 1 : line.end) * len;
       segLen = Math.max(0.1, segEnd - a); segStart = a;
+      /* Resume part of the way through (student page). */
+      var begun = M.resumeAt || 0; M.resumeAt = null;
+      a += begun * segLen;
       clearMarks();
       var box = el("lines"); if (box) box.classList.add("has-playing");
       if (line.el) {
@@ -602,6 +605,11 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       var myGen = gen, startedAt = Date.now(), reseeks = 0, lastReseek = 0, lastPlayTry = Date.now();
       var lastT = -1, lastProgress = Date.now(), stallRetried = false;
       var lastVolCheck = 0;
+      M.seekTo = function (share) {
+        if (!M.playing || myGen !== gen || !player) return;
+        begun = Math.min(share, .98); startedAt = lastProgress = Date.now();
+        try { player.seekTo(segStart + begun * segLen, true) } catch (e) {}
+      };
       tickInt = setInterval(function () {
         if (!M.playing || myGen !== gen || !player) return;
         var t = 0;
@@ -669,7 +677,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
           return;
         }
         if (t >= segEnd - 0.05 && t >= segStart &&
-            Date.now() - startedAt > Math.max(300, segLen * 600 / speed()))
+            Date.now() - startedAt > Math.max(300, segLen * (1 - begun) * 600 / speed()))
           finish(phase);
       }, 100);
     }
@@ -687,7 +695,8 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
       if (window.MeerlyPlayError) window.MeerlyPlayError.clear(M);
       if (M.beginStep) idx = M.beginStep(idx);
       M.playing = true; setUi(true); hooks.refresh();
-      playIdx(idx);
+      var turn = M.turnNow ? M.turnNow() : 0;
+      playIdx(idx, turn ? { quiet: true, round: turn - 1 } : null);
     };
     M.ytStop = function (quiet) {
       gen++; pendingIdx = null; pendingPhase = null; curIdx = -1;

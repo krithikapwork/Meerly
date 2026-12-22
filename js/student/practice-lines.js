@@ -1,6 +1,7 @@
 /* The practice list. Checked lines play, others do not. Tapping a line checks
    it and plays from it. The active line shows a short waveform whose ends can
-   be dragged to practise only part of it. The player asks nextStep() what
+   be dragged to practise only part of it, and a round knob that moves to any
+   spot. The player asks nextStep() what
    follows each clip. */
 (function(M){
   if(!M.useR2)return;
@@ -8,6 +9,9 @@
   const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
   const BAR_COUNT=48,MIN=.08;
   let pos=-1,turnNow=0,wanted=null,dragging=null;
+  /* Where the sound is in the active line, from 0 to 1, and where a paused
+     line carries on: its number, whose turn it was, and that place. */
+  let readAt=0,held=null;
   const repeats=()=>({along:0,repeat:1,twice:2})[M.mode()];
 
   const usable=()=>M.current.lines.flatMap((l,i)=>l.sel&&!l.error?[i]:[]);
@@ -19,7 +23,7 @@
   M.liveTrim=true;
   /* Only the active line, and lines cut short, show their waveform. */
   function setActive(i){
-    pos=i;
+    pos=i;readAt=M.current.lines[i]?.start||0;
     M.current.lines.forEach((l,n)=>l.el?.classList.toggle("active",n===i));
   }
   /* Three clips load at a time, beginning with the line being waited for
@@ -54,7 +58,17 @@
     list.scrollTo({top:list.scrollTop+by,
       behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
   };
-  M.beginStep=function(i){setActive(i);turnNow=0;return i};
+  M.beginStep=function(i){
+    const from=held?.idx===i&&held.lesson===M.current?held:null;
+    held=null;
+    setActive(i);
+    turnNow=from?Math.min(from.turn,repeats()):0;
+    const share=from&&turnNow===from.turn?shareOf(M.current.lines[i],from.at):0;
+    M.resumeAt=share>0&&share<1?share:null;
+    return i;
+  };
+  M.turnNow=()=>turnNow;
+  const shareOf=(line,at)=>(at-line.start)/(line.end-line.start);
   /* turn: 0 = guide voice, then the learner's one or two turns. */
   M.nextStep=function(turn){
     if(turn<repeats())turnNow=turn+1;
@@ -77,11 +91,21 @@
     // After Stop, carry on from that line, or the next one still checked.
     return lines.find(i=>i>=(M.resumeIdx??0))??lines[0]??-1;
   };
+  function hold(idx,turn,at){
+    if(idx<0)return;
+    M.resumeIdx=idx;
+    held={lesson:M.current,idx,turn,at};
+    M.refreshButtons();
+  }
+  // Pause: the next Play carries on from this very spot.
   M.stopHere=()=>{
-    const at=pos;
+    const idx=pos,turn=turnNow,at=readAt;
     M.stop();
-    if(at>=0)M.resumeIdx=at;
+    hold(idx,turn,at);
   };
+  const heldIdx=()=>held?.lesson===M.current&&checked.has(held.idx)&&M.playStartIndex()===held.idx?held.idx:-1;
+  // Carry on without a tap, for players that have already been started in one.
+  M.resume=()=>{const i=heldIdx();if(i>=0&&!M.playing)M.startPlayback(i)};
 
   function play(i){
     if(i<0)return;
@@ -107,7 +131,29 @@
     M.current.lines.forEach((l,n)=>{if(n!==i&&l.sel&&!l.error)M.primeEl(l.mediaEl,l)});
     M.startFromLine(i,false);
   }
-  M.tapLine=function(i){checked.add(i);play(i)};
+  M.tapLine=function(i){held=null;checked.add(i);play(i)};
+  /* The button on the active line. */
+  const icons={pause:'<rect x="6" y="5" width="4.5" height="14" rx="1.5"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.5"/>',
+    play:'<path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5Z"/>'};
+  function lineButton(i){
+    const button=document.createElement("button");
+    button.type="button";button.className="lineGo";
+    button.onclick=e=>{
+      e.stopPropagation();
+      if(M.playing&&pos===i)M.stopHere();
+      else if(heldIdx()===i)play(i);
+      else M.tapLine(i);
+    };
+    button.onkeydown=e=>e.stopPropagation();
+    return button;
+  }
+  function paintLineButton(button,i){
+    const now=M.playing&&pos===i?"Pause":heldIdx()===i?"Resume":"Play";
+    if(button.dataset.now===now)return;
+    button.dataset.now=now;
+    button.setAttribute("aria-label",now+" line "+(i+1));
+    button.innerHTML='<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'+icons[now==="Pause"?"pause":"play"]+"</svg>";
+  }
   function toggle(i){
     if(!checked.delete(i))checked.add(i);
     chosen();
@@ -195,7 +241,7 @@
       const mid=(n+.5)/BAR_COUNT;
       bar.classList.toggle("out",mid<start||mid>end);
     });
-    const [left,right]=wave.querySelectorAll("[role=slider]");
+    const [left,right]=wave.querySelectorAll(".start,.end");
     left.setAttribute("aria-valuenow",Math.round(start*100));
     right.setAttribute("aria-valuenow",Math.round(end*100));
     paintWhole();
@@ -206,10 +252,18 @@
     else line.end=b>.97?1:clamp(b,line.start+MIN,1);
     paintTrim(line);
   }
+  /* Go to a spot in the active line. Paused, it waits there for Resume. */
+  function moveTo(line,i,at){
+    at=clamp(at,line.start,line.end);
+    readAt=at;
+    line.wave.querySelector(".read").setAttribute("aria-valuenow",Math.round(at*100));
+    if(M.playing)M.seekTo?.(shareOf(line,at));
+    else hold(i,heldIdx()===i?held.turn:0,at);
+  }
   function waveform(line,i){
     const wave=document.createElement("div");
     wave.className="trimWave plain";
-    wave.innerHTML='<div class="rail"><span class="bars"></span><span class="read"></span></div>';
+    wave.innerHTML='<div class="rail"><span class="bars"></span></div>';
     const rail=wave.firstChild;
     for(const part of ["start","end"]){
       const thumb=document.createElement("span");
@@ -227,14 +281,39 @@
       };
       rail.append(thumb);
     }
-    // Drag either end. A plain tap here plays the line like the words do.
+    const knob=document.createElement("span");
+    knob.className="read";knob.tabIndex=0;
+    knob.setAttribute("role","slider");
+    knob.setAttribute("aria-label","Place in line "+(i+1));
+    knob.setAttribute("aria-valuemin","0");
+    knob.setAttribute("aria-valuemax","100");
+    knob.setAttribute("aria-valuenow","0");
+    knob.onkeydown=e=>{
+      const step={ArrowLeft:-.05,ArrowDown:-.05,ArrowRight:.05,ArrowUp:.05}[e.key];
+      e.stopPropagation();
+      if(!step)return;
+      e.preventDefault();
+      if(pos===i)moveTo(line,i,readAt+step);
+    };
+    rail.append(knob);
+    // The brackets sit just outside the part they mark, so a touch between
+    // them moves the knob and one outside drags the nearer bracket.
     let moved=false;
+    const place=e=>{
+      const box=rail.getBoundingClientRect();
+      return {at:(e.clientX-box.left)/box.width,width:box.width};
+    };
+    function partAt({at,width}){
+      const edge=3/width;
+      if(at<line.start+edge)return "start";
+      if(at>line.end-edge)return "end";
+      return pos===i?"read":Math.abs(at-line.start)<=Math.abs(at-line.end)?"start":"end";
+    }
     wave.onpointerdown=e=>{
       moved=false;
       if(dragging||!e.isPrimary||e.button||line.error)return;
-      const box=rail.getBoundingClientRect(),at=(e.clientX-box.left)/box.width;
-      const part=Math.abs(at-line.start)<=Math.abs(at-line.end)?"start":"end";
-      dragging={wave,part,id:e.pointerId,x:e.clientX,width:box.width,from:line[part]};
+      const spot=place(e),part=partAt(spot);
+      dragging={wave,part,id:e.pointerId,x:e.clientX,width:spot.width,from:line[part]};
       wave.setPointerCapture(e.pointerId);
     };
     wave.onpointermove=e=>{
@@ -243,25 +322,38 @@
       const dx=e.clientX-d.x;
       if(!moved&&Math.abs(dx)<5)return;
       moved=true;wave.classList.add("dragging");
-      trim(line,d.part,d.from+dx/d.width,d.from+dx/d.width);
+      if(d.part==="read"){
+        d.at=clamp(place(e).at,line.start,line.end);
+        wave.style.setProperty("--read",d.at*100+"%");
+      }else trim(line,d.part,d.from+dx/d.width,d.from+dx/d.width);
     };
     wave.onpointerup=wave.onpointercancel=wave.onlostpointercapture=e=>{
-      if(dragging?.wave!==wave||dragging.id!==e.pointerId)return;
+      const d=dragging;
+      if(d?.wave!==wave||d.id!==e.pointerId)return;
       dragging=null;wave.classList.remove("dragging");
+      // The line may have ended meanwhile; then there is nothing to move.
+      if(d.at!==undefined&&pos===i)moveTo(line,i,d.at);
     };
-    wave.onclick=e=>{if(moved){moved=false;e.stopPropagation()}};
+    wave.onclick=e=>{
+      if(moved){moved=false;e.stopPropagation();return}
+      if(pos!==i)return; // plays the line, as a tap on its words does
+      e.stopPropagation();
+      const spot=place(e);
+      if(partAt(spot)!=="read")return;
+      moveTo(line,i,spot.at);
+      if(!M.playing){checked.add(i);play(i)}
+    };
     return wave;
   }
 
   /* Set by Play all on the home page: go on to the next lesson after the last
-     checked line, unless the loop icon is on. */
+     checked line, unless Loop is on. */
   let playAll=false,oneLesson=false; // oneLesson: only the parts of this one
   const again=document.createElement("button");
   again.type="button";again.id="repeatLesson";
-  again.setAttribute("aria-label","Repeat the checked lines");
-  again.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.5 20.5 6 17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5 3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg>';
+  again.textContent="Loop";
   again.onclick=()=>{repeat=!repeat;readySpare(-1);M.refreshButtons()};
-  $("stopBtn").after(again);
+  tools.append(again);
   /* A card holds at most this many lines: enough to learn at once, and few
      enough for a phone to keep a player ready for each. */
   const MOST=12;
@@ -427,10 +519,10 @@
   }
 
   M.openSetup=function(){
-    pos=-1;turnNow=0;wanted=dragging=null;
+    pos=-1;turnNow=0;wanted=dragging=held=null;
     checked=new Set(usable());
     M.current.lines.forEach((line,i)=>{
-      line.wave=line.check=null;
+      line.wave=line.check=line.go=null;
       if(!line.el||line.error)return;
       line.el.setAttribute("role","group");
       line.el.removeAttribute("aria-pressed");
@@ -443,7 +535,8 @@
       line.check=button;
       line.wave=waveform(line,i);
       line.el.prepend(button);
-      line.el.append(line.wave);
+      line.go=lineButton(i);
+      line.el.append(line.go,line.wave);
       paintTrim(line);
       if(line.waveBars)M.showWave(line);
     });
@@ -473,7 +566,7 @@
     paintWhole();
     paintPart();
     if(!M.playing&&$("playLabel").textContent!=="Loading…")
-      $("playLabel").textContent="Play";
+      $("playLabel").textContent=heldIdx()<0?"Play":"Resume";
     const some=playable().length>0,every=some&&allChecked();
     if(!some)$("playBtn").disabled=true;
     all.setAttribute("aria-checked",every?"true":some?"mixed":"false");
@@ -484,14 +577,17 @@
       l.el?.classList.toggle("in-loop",on(i));
       l.el?.classList.toggle("loop-first",on(i)&&!on(i-1));
       l.el?.classList.toggle("loop-last",on(i)&&!on(i+1));
-      if(l.wave&&(!M.playing||pos!==i))l.wave.style.setProperty("--read",l.start*100+"%");
+      if(l.go)paintLineButton(l.go,i);
+      if(l.wave&&(!M.playing||pos!==i)&&dragging?.wave!==l.wave)
+        l.wave.style.setProperty("--read",100*(heldIdx()===i?clamp(held.at,l.start,l.end):l.start)+"%");
     });
   };
   M.paintProgress=function(fraction){
     const line=M.playing&&M.current?.lines[pos];
     if(!line?.wave)return;
-    line.wave.style.setProperty("--read",
-      100*(line.start+clamp(fraction,0,1)*(line.end-line.start))+"%");
+    readAt=line.start+clamp(fraction,0,1)*(line.end-line.start);
+    if(dragging?.wave===line.wave&&dragging.at!==undefined)return;
+    line.wave.style.setProperty("--read",100*readAt+"%");
   };
 
   // The three choices sit on the practice screen instead of in settings.
