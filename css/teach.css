@@ -28,6 +28,7 @@ h2{font:500 23px/1.15 Newsreader,Georgia,serif;margin:0 0 8px}
 .tag{font-size:14px;font-weight:600;background:var(--gold);border-radius:8px;padding:2px 8px;flex:none}
 #edit p{margin:0}#edit textarea{display:block;width:100%;font:19px/1.5 Newsreader,Georgia,serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;resize:none;overflow:hidden}
 .field{display:grid;gap:4px;margin:12px 0;color:var(--dim);font-weight:600}
+#locked{gap:0}#code{width:100%;height:50px;font:17px Figtree,sans-serif;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}#codeError:empty{display:none}
 .wide,#unlock{width:100%;min-height:50px;margin-top:8px;font-size:17px}
 #told{margin-bottom:12px;display:grid;gap:8px}#told>div,.change .warn{border-radius:12px;padding:10px 14px;background:var(--soft)}#told .bad{background:#fbe3dc}.warn{border:1px solid var(--gold)}.warn p+p,.bad p+p{margin-top:6px!important}
 .lesson{display:flex;gap:4px;align-items:center;min-height:56px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:4px 6px 4px 14px;margin-bottom:8px}

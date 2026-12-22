@@ -27,7 +27,7 @@ function ask({title,text,button,input,secret,check,work}){
     d.onclose=()=>done(out);d.showModal();if(input!=null&&!secret)field.select();
   });
 }
-const signIn=()=>T.cloud.signedIn()?Promise.resolve(true):ask({title:"Passcode",button:"Open",input:"",secret:true,
+const signIn=()=>T.cloud.signedIn()?Promise.resolve(true):ask({title:"Enter your passcode",button:"Sign in",input:"",secret:true,
   check:v=>v?"":"Type your passcode",work:v=>T.cloud.signIn(v)});
 /* Run something online, asking for the passcode first, or again when it has run out. */
 async function online(work){
@@ -80,7 +80,12 @@ async function loadHome(){
   try{const h=await online(()=>T.cloud.home());if(h)take(h);note("")}catch(e){note(e.message,true)}
   show3(view);
 }
-$("unlock").onclick=loadHome;
+$("locked").onsubmit=async e=>{
+  e.preventDefault();const say=t=>{$("codeError").textContent=t},v=$("code").value;
+  if(!v)return say("Type your passcode");
+  say("");$("unlock").disabled=true;
+  try{await T.cloud.signIn(v);$("code").value="";await loadHome()}catch(x){say(x.message)}finally{$("unlock").disabled=false}
+};
 
 /* ---- edit: this week's practice ---- */
 function size(){for(const b of [$("box"),$("message")]){b.style.height="auto";b.style.height=b.scrollHeight+2+"px"}}

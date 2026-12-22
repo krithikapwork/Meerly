@@ -21,7 +21,7 @@
  <header><div><small id="kind"></small><h1 id="className">Meerly Teacher</h1></div><select id="group" aria-label="Class" hidden></select></header>
  <nav aria-label="View" id="views" hidden><button data-view="live">Live</button><button data-view="preview">Preview</button><button data-view="edit">Edit</button></nav>
  <p id="note" role="status"></p>
- <div id="locked" class="page"><button class="main" id="unlock">Open</button></div>
+ <form id="locked" class="page"><label class="field" for="code">Enter your passcode<input id="code" type="password" autocomplete="current-password"></label><p id="codeError" class="bad" role="alert"></p><button class="main" id="unlock">Sign in</button></form>
  <div id="bar" hidden><button id="changes"></button></div>
  <div id="student" hidden></div>
  <main id="edit" class="page" hidden>
