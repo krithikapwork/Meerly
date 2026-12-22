@@ -132,3 +132,28 @@ lessons and lines, save), with **Add a lesson** beside it.
   especially) and line 4 of Deepa Jyothi Slokam.
 - Results on a real iPhone: home-screen icon keeps the class, a long lesson
   plays through its parts, and the voice is soft on "Your turn".
+
+## Agreed flow (22 December 2026)
+
+This replaces anything above that differs. Planned only, not built yet.
+
+- The class page has three views and opens on Live. The top says "Teacher view".
+  - **Live:** what students see now. Only for looking.
+  - **Preview:** the same student view with the changes in place, marked New or
+    Changed. Publish is here, one change at a time.
+  - **Edit:** change this week's practice, add a lesson, edit a lesson. Anything
+    changed has "Revert to live". A lesson that was never live has "Remove".
+- Two links open the same page: one shared by all teachers, one for the owner.
+  Publish works only on the owner's link, and the online service must enforce it.
+- All changes go to one shared preview folder that students' links never read.
+- A practice that uses an unpublished lesson waits until that lesson is published.
+- "+ Add lesson" opens its own page: name, upload the recording, cuts and words, Save.
+- No separate link for each teacher for now.
+
+Features to agree next, one at a time:
+
+1. Weekly practice: choose a lesson from the list, then its lines. Typing and
+   pasting still work, and Save checks names and line numbers.
+2. A teacher's note with the week's practice.
+3. The lesson page: sound, cuts and words, without tabs.
+4. Words from a PDF or screenshot. Needs a real sample to test first.
