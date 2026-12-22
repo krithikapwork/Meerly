@@ -2,7 +2,7 @@
 sanskrit-1.onnx, sanskrit-1.json and ort-1.31.1.wasm.
 
   pip install torch transformers onnx onnxruntime
-  python3 tools/word-model.py OUT
+  python3 tools/word-model.py OUT [FOLDER]   # FOLDER: the model, already downloaded
   npm pack onnxruntime-web@1.31.1   # copy dist/ort-wasm-simd-threaded.wasm
                                     # to OUT/ort-1.31.1.wasm
 
@@ -14,8 +14,8 @@ from huggingface_hub import hf_hub_download
 from onnxruntime.quantization import QuantType, quantize_dynamic
 from transformers import Wav2Vec2ForCTC
 
-NAME = "Harveenchadha/vakyansh-wav2vec2-sanskrit-sam-60"
 out = sys.argv[1]
+NAME = sys.argv[2] if len(sys.argv) > 2 else "Harveenchadha/vakyansh-wav2vec2-sanskrit-sam-60"
 os.makedirs(out, exist_ok=True)
 model = Wav2Vec2ForCTC.from_pretrained(NAME, attn_implementation="eager").eval()
 
@@ -35,7 +35,8 @@ torch.onnx.export(Logits(), (torch.randn(1, 48000),), big, input_names=["x"], ou
 quantize_dynamic(big, os.path.join(out, "sanskrit-1.onnx"), weight_type=QuantType.QUInt8,
                  op_types_to_quantize=["MatMul"])
 os.remove(big)
-vocab = json.load(open(hf_hub_download(NAME, "vocab.json"), encoding="utf-8"))
+vocab_file = os.path.join(NAME, "vocab.json") if os.path.isdir(NAME) else hf_hub_download(NAME, "vocab.json")
+vocab = json.load(open(vocab_file, encoding="utf-8"))
 letters = [""] * (max(vocab.values()) + 1)
 for letter, i in vocab.items():
     letters[i] = "" if letter.startswith("<") else letter
