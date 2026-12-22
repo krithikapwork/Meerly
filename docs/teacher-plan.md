@@ -154,8 +154,15 @@ First version (MVP), as the owner asked:
 
 - Start with only the owner's link, which has both Edit and Publish.
 - **Weekly practice** is one editable text box with a "Note for students" box
-  under it and one Save. No pickers or shortcuts. Save points out a wrong lesson
-  name or line number. Text not saved yet is kept while looking at a lesson.
+  under it and one Save. No pickers or shortcuts. Text not saved yet is kept while
+  looking at a lesson.
+  - A lesson name that doesn't exist is an error: nothing is saved. Capitals don't
+    matter, as in the student app.
+  - Lines are "all lines" or a range. Line problems are warnings: it still saves,
+    says what students will get, and Preview repeats the warning before Publish.
+    Past the end is shortened, fully outside is left out, no lines means all lines.
+  - The student app only reads number ranges, so "all lines" is stored as 1 to the
+    last line. The student app needs no change for this.
 - **Opening a lesson in Edit** shows its numbered lines, "Edit audio and lines"
   and "Edit captions" as separate pages, and "Move to backup".
 - **Lesson list:** change the order, or move a lesson to a backup folder and bring
