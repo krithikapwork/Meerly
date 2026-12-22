@@ -12,6 +12,7 @@ const goodName = s => typeof s === "string" && s === s.trim() && s.length <= 80 
 const RANGE = /^(?:lines?\s*)?\d+\s*(?:[-–—]\s*\d+)?$/i;
 const goodCode = s => /^[A-Za-z0-9_-]{16,128}$/.test(s || "");
 const goodId = s => /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(s || "");
+const CLIP = /^(?:wavs\/)?\d{3,}\.wav$/i;
 const STAGED = /^(?:\d{3}\.wav|(?:lines|captions(?:-devanagari)?)\.txt|notes\.json)$/;
 const SOURCE = /^[0-9a-f]{8}-recording\.(?:wav|mp3|m4a|aac|ogg|flac|mp4|webm)$/;
 const type = f => /\.wav$/.test(f) ? "audio/wav" : /\.txt$/.test(f) ? "text/plain; charset=utf-8" : "application/octet-stream";
@@ -62,9 +63,11 @@ async function all(bucket, prefix) {
   } while (cursor);
   return out;
 }
-async function copy(bucket, from, to) {
+/* With a tag, only that exact file is copied, not one that took its place. */
+async function copy(bucket, from, to, tag) {
   const o = await bucket.get(from);
-  if (!o) throw new Refused(409, "missing");
+  if (!o) throw new Refused(409, tag ? "stale" : "missing");
+  if (tag && o.etag !== tag) throw new Refused(409, "stale");
   await bucket.put(to, o.body, { httpMetadata: { contentType: type(to) } });
 }
 const PRE = "preview/";
@@ -119,14 +122,14 @@ const bump = (bucket, code, stamp) => bucket.put("classes/" + code + "/version.t
 async function openLesson(bucket, name) {
   if (!goodName(name)) throw new Refused(404, "name");
   const waiting = await lessonAbout(bucket, name);
-  const prefix = (waiting ? PRE : "") + "lessons/" + name + "/", keys = (await all(bucket, prefix)).map(o => o.key.slice(prefix.length));
+  const prefix = (waiting ? PRE : "") + "lessons/" + name + "/", found = await all(bucket, prefix), keys = found.map(o => o.key.slice(prefix.length));
   const read = f => keys.includes(f) ? bucket.get(prefix + f).then(text) : "";
   const [captions, devanagari, lines] = await Promise.all(["captions.txt", "captions-devanagari.txt", "lines.txt"].map(read));
-  const clips = keys.filter(k => /^(?:wavs\/)?\d{3,}\.wav$/i.test(k)).sort();
+  const clips = keys.filter(k => CLIP.test(k)).sort(), tags = clips.map(k => found.find(o => o.key === prefix + k).etag);
   const source = rows(lines)[1] || "";
   const kept = SOURCE.test(source) && await bucket.head("originals/" + name + "/" + source);
   const notes = await text(await bucket.get(waiting ? prefix + "notes.json" : "originals/" + name + "/notes.json"));
-  return { captions, devanagari, lines, clips, notes, source: kept ? source : "" };
+  return { captions, devanagari, lines, clips, tags, notes, source: kept ? source : "" };
 }
 // Uploads wait in uploads/<id>/ and only a complete set becomes a preview.
 // Publishing copies a preview to the live folder in the same way.
@@ -142,7 +145,9 @@ async function run(bucket, box, what, plan, last) {
   let job = JSON.parse(await text(await bucket.get(box + "job")) || "null");
   if (!job) job = { what, stamp: new Date().toISOString(), next: 0, ...await plan() };
   else if (job.what !== what) throw new Refused(400, "request");
-  // A step never mixes the two, so nothing is replaced before its backup exists.
+  // A step never mixes the two, so nothing is replaced before its backup (or,
+  // for a preview, its copy of a kept clip) exists.
+  if (job.clear && job.next === job.backups) await bucket.delete(job.clear);
   const end = Math.min(job.next + STEP, job.next < job.backups ? job.backups : job.copies.length);
   await bucket.put(box + "job", JSON.stringify(job));
   await each(job.copies.slice(job.next, end), c => copy(bucket, ...c));
@@ -169,19 +174,26 @@ async function replacing(bucket, id, name, from, files, to, extraOld = []) {
   const notes = "originals/" + name + "/notes.json";
   return { backups: saved.length, extra, copies: [...saved, ...files.map(f => [from + f, f === "notes.json" ? notes : to + f])] };
 }
-async function finish(bucket, { id, name, count, replace }) {
-  if (!goodId(id) || !goodName(name) || !Number.isInteger(count) || count < 1 || count > MAX_LINES)
+/* keep: {"002.wav": ["003.wav", tag]}: line 2 is line 3 of the version that is
+   there now, and was not uploaded again. Kept clips join the upload first, so
+   lines can change places. */
+async function finish(bucket, { id, name, count, replace, keep = {} }) {
+  if (!goodId(id) || !goodName(name) || !Number.isInteger(count) || count < 1 || count > MAX_LINES ||
+      Object.entries(keep).some(([f, k]) => !/^\d{3}\.wav$/.test(f) || !Array.isArray(k) || !CLIP.test(k[0]) || !k[1] || typeof k[1] !== "string"))
     throw new Refused(400, "request");
   const from = "uploads/" + id + "/", to = PRE + "lessons/" + name + "/";
   return run(bucket, from, name, async () => {
-    const staged = (await all(bucket, from)).map(o => o.key.slice(from.length)).filter(f => STAGED.test(f));
+    const sent = (await all(bucket, from)).map(o => o.key.slice(from.length)).filter(f => STAGED.test(f));
+    const kept = Object.keys(keep).filter(f => !sent.includes(f)), staged = sent.concat(kept);
+    const now = (kept.length && await lessonAbout(bucket, name) ? PRE : "") + "lessons/" + name + "/";
     const clips = staged.filter(f => f.endsWith(".wav")).sort();
     if (!staged.includes("captions.txt") || clips.length !== count ||
         clips.some((f, i) => f !== String(i + 1).padStart(3, "0") + ".wav")) throw new Refused(409, "incomplete");
     if (!replace && ((await all(bucket, to)).length || (await all(bucket, "lessons/" + name + "/")).length)) throw new Refused(409, "exists");
-    // Until the new one is complete there is nothing here to publish.
-    await bucket.delete(to + "about.json");
-    return { staged, ...await replacing(bucket, id, name, from, staged, to) };
+    const { copies, extra } = await replacing(bucket, id, name, from, staged, to);
+    // Until the new one is complete there is nothing here to publish: "clear".
+    return { staged, extra, backups: kept.length, clear: to + "about.json",
+      copies: [...kept.map(f => [now + keep[f][0], from + f, keep[f][1]]), ...copies] };
   }, async job => {
     // Written last: only now is this a change that can be seen or published.
     await put(bucket, to + "about.json", JSON.stringify({ at: job.stamp, id, count }));

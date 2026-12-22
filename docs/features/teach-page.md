@@ -32,12 +32,14 @@ Nothing saved here reaches students until the owner publishes it.
     move the blue cursor. The gold outline marks the red line glue will use. X
     leaves a piece out, + puts it back.
   - **Lines** has each line's words, - and + for its start and end (a tenth of a
-    second), its own scissors and a trash icon. The chosen
-    line has a sparkle that writes its words again, only in the script on the
+    second), its own scissors and a trash icon. The
+    sparkle in a line's box writes its words again, only in the script on the
     screen. Trim pauses takes the silence off both ends of every line. Glue sits between two lines.
     Enter moves the rest down, also in the middle of a word.
   - **Text** is all the words in one box, a row for each line. It never moves a
-    cut. The sparkle in its corner is Auto generate.
+    cut. The sparkle in its corner asks which
+    lines: empty ones (both scripts), or this one, some or all (the script on the
+    screen, after a warning when words would be replaced).
 
 **Auto generate** makes a first draft for lines without words, in
 both scripts, on the teacher's own device. The model is Vakyansh Sanskrit
@@ -76,6 +78,9 @@ preview.
 - Signing in lasts 7 days on a device (`localStorage`), or until Sign out in Edit.
   Changing the passcode in Cloudflare ends it everywhere.
 - Unfinished work is kept in this browser only (IndexedDB `meerlyTeach`).
+- Save uploads only clips that differ from what was opened (`x.base` in app.js).
+  The Worker copies the rest from the version that is there, by its etag; if one
+  changed meanwhile, everything is sent. A save without changes does nothing.
 - Clips are cut from the recording at publishing time: 24 kHz mono WAV.
 - A lesson without its full recording online opens from its clips instead.
 - Video lessons cannot be changed here yet.

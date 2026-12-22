@@ -262,6 +262,27 @@ test("only the paths a lesson needs can be written or read",async()=>{
   await s.call("PUT",rec,"first");await s.call("PUT",rec,"second");
   assert.equal(s.text("originals/Old/01234567-recording.m4a"),"first");
 });
+test("only changed clips are uploaded, and kept ones may change places",async()=>{
+  const s=await seed(),up=(id,f,v)=>s.call("PUT","upload?id="+id+"&file="+f,v),ids=["1","2","3","4"].map(n=>id.slice(0,-1)+n);
+  const finish=async x=>{let r;do r=await s.call("POST","finish",{name:"Old",replace:true,...x});while(r.body.more);return r};
+  let l=(await s.call("GET","lesson?name=Old")).body;assert.deepEqual(l.clips,["wavs/001.wav","wavs/002.wav"]);
+  // from live: line 1 is new, line 2 was line 1, line 3 was line 2
+  await up(ids[0],"001.wav","new");await up(ids[0],"captions.txt","n\nx\ny\n");
+  assert.equal((await finish({id:ids[0],count:3,keep:{"002.wav":[l.clips[0],l.tags[0]],"003.wav":[l.clips[1],l.tags[1]]}})).status,200);
+  const clips=()=>["001","002","003"].map(n=>s.text("preview/lessons/Old/"+n+".wav"));
+  assert.deepEqual(clips(),["new","o1","o2"]);assert.equal(s.text("lessons/Old/wavs/001.wav"),"o1");
+  // from the preview, in place: all three trade places, nothing uploaded but words
+  l=(await s.call("GET","lesson?name=Old")).body;await up(ids[1],"captions.txt","y\nn\nx\n");
+  await finish({id:ids[1],count:3,keep:{"001.wav":[l.clips[2],l.tags[2]],"002.wav":[l.clips[0],l.tags[0]],"003.wav":[l.clips[1],l.tags[1]]}});
+  assert.deepEqual(clips(),["o2","new","o1"]);assert.equal([...s.m.keys()].filter(k=>/^uploads.*wav$/.test(k)).length,0);
+  // a clip that is no longer the one that was opened is refused, and the preview stays
+  await up(ids[2],"captions.txt","a\n");
+  const bad=await finish({id:ids[2],count:1,keep:{"001.wav":["001.wav",l.tags[0]]}});assert.deepEqual([bad.status,bad.body.error],[409,"stale"]);
+  assert.deepEqual(clips(),["o2","new","o1"]);assert.ok(s.text("preview/lessons/Old/about.json"));
+  // no reading outside the lesson, and a missing line is still noticed
+  for(const k of [["../x/001.wav","e1"],["001.wav"],["captions.txt","e1"]])assert.equal((await finish({id:ids[3],count:1,keep:{"001.wav":k}})).status,400);
+  await up(ids[3],"captions.txt","a\n");assert.equal((await finish({id:ids[3],count:2,keep:{"001.wav":["001.wav","e1"]}})).body.error,"incomplete");
+});
 test("a long lesson is copied in steps, all backups before any replacement",async()=>{
   const s=await seed(),n=60;
   for(let i=1;i<=n;i++)await s.env.LESSONS.put("uploads/"+id+"/"+String(i).padStart(3,"0")+".wav","n"+i);

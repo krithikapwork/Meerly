@@ -314,6 +314,10 @@ $("file").onchange=e=>{
   },"Couldn’t open this file. Try an m4a, mp3 or wav");
 };
 const openDraft=x=>busy(async()=>begin(x,await decode(await T.store.sound(x.id))),"This recording is no longer on this device. Add it again");
+/* What is online, to save only what differs: each line's place in the sound
+   with its clip, and all the words and notes. */
+const allSaid=L=>JSON.stringify([L.map(l=>l.w.map(w=>T.plain(w).join(" "))),[0,1].map(k=>T.doc(L,k))]);
+function remember(x,L,d){x.base={at:x.at,said:allSaid(L),clips:L.map((l,i)=>[l.s,l.e,d.clips[i],(d.tags||[])[i]])}}
 /* A published lesson opens from its full recording when that was kept,
    otherwise from its clips joined with short silences. */
 async function openPublished(l){
@@ -326,7 +330,7 @@ async function openPublished(l){
     const x={id:crypto.randomUUID(),name:l.name,from:l.name,at:l.change?l.change.at:"",updated:Date.now()};let sound,L,bytes;
     if(d.source&&times.length){
       bytes=await T.cloud.file(l.name,d.source);sound=await decode(bytes);
-      L=times.map(t=>T.line(t.start,t.end));x.ext=extension(d.source);x.size=bytes.byteLength;x.source=d.source;x.sourceName=l.name;
+      L=times.map(t=>T.line(t.start,t.end));if(d.clips.length!==L.length)d.clips=[];x.ext=extension(d.source);x.size=bytes.byteLength;x.source=d.source;x.sourceName=l.name;
     }else{
       if(!d.clips.length)throw new Error("empty");
       const clips=new Array(d.clips.length),queue=d.clips.map((f,i)=>[f,i]);
@@ -338,6 +342,7 @@ async function openPublished(l){
     let notes=[];try{notes=JSON.parse(d.notes)||[]}catch(e){}
     L.forEach((n,i)=>{n.w=[0,1].map(k=>{const c=T.chunks(notes[k]);return c.length===L.length?T.reword(c[i],words[k][i]||""):words[k][i]||""})});
     x.state={parts:[{a:0,b:sound.pcm.length/sound.rate,L,src:[null,null],moved:true}],p:0,cur:0,k:words[0].some(Boolean)?0:1};
+    remember(x,L,d);
     await T.store.saveSound(x.id,bytes).catch(()=>{});await T.store.save(x).catch(()=>{});
     begin(x,sound);
   },"Couldn’t open this lesson. Try again");
@@ -345,26 +350,41 @@ async function openPublished(l){
 
 /* ---- write the words ---- */
 $("write").hidden=!T.cloud.model;
-/* For every line without words, or again for line i alone. */
-T.writeWords=async function(i){
-  const one=i!=null,todo=one?[T.editor.line(i)]:T.editor.bare(),{pcm,rate,quiet}=T.editor.sound(),found=[];
-  if(!todo.length)return T.editor.say("Every line has words. To redo one, use its icon in Lines");
-  const here=await T.canWrite();
-  if((!one||!here)&&!await ask({title:"Auto generate the words",button:"Auto generate",
-    text:(one?"This writes the words of this line again.":"This makes a first draft for "+(todo.length===1?"1 line":todo.length+" lines")+" without words. Check every line.")+(here?"":" The first time, it downloads about 140 MB.")}))return;
+/* list: line numbers to write again, in the script on the screen. Without a
+   list: every line without words, in both scripts. ask: check first when words
+   would be replaced. */
+T.writeWords=async function(list,careful){
+  const todo=list?list.map(T.editor.line):T.editor.bare(),{pcm,rate,quiet}=T.editor.sound(),found=[],many=todo.length>1;
+  if(!todo.length)return T.editor.say("Every line has words already");
+  const here=await T.canWrite(),lost=careful&&list?T.editor.worded(list):0;
+  const text=[lost?"This replaces the words on "+lines(lost)+".":list?"":"This makes a first draft for "+lines(todo.length)+". Check every line.",here?"":"The first time, it downloads about 140 MB."].filter(Boolean).join(" ");
+  if(text&&!await ask({title:"Auto generate",button:lost?"Replace":"Auto generate",text}))return;
   const tell=t=>{$("busyText").textContent=t};let go=true;
   $("busyStop").onclick=()=>{go=false;tell("Stopping…")};
-  const fill=()=>one?found.length?T.editor.redo(i,found[0][1]):T.editor.say("No words heard in this line"):T.editor.draft(found);
+  const fill=()=>{if(!found.length)T.editor.say("No words heard");else if(list)T.editor.redo(found);else T.editor.draft(found)};
   try{
     if(!await online(async()=>{
       tell("Getting ready…");$("busyStop").hidden=true;$("busy").showModal();
       try{await T.write(pcm,rate,quiet,todo,(n,said)=>{
         if(said)found.push([todo[n].i,[T.english(said),said]]);
-        if(!one)$("busyStop").hidden=false;if(go&&!one)tell((n+1)+" of "+todo.length);return go})}
+        if(many)$("busyStop").hidden=false;if(go&&many)tell((n+1)+" of "+todo.length);return go})}
       finally{$("busy").close();$("busyStop").hidden=true}
       return true}))return;
     fill();
   }catch(e){if(found.length)fill();T.editor.say(e.code==="model"?"This isn’t set up yet":e.code||e.retry?e.message:"This device couldn’t do it. Try a computer")}
+};
+/* The sparkle in Text: which lines? */
+T.askWrite=function(){
+  const {n0,count,cur}=T.editor.where(),bare=T.editor.bare().length,d=$("which"),pick=(list,careful)=>{d.close();T.writeWords(list,careful)};
+  const span=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+  $("wBare").querySelector("small").textContent=bare||"none";$("wBare").disabled=!bare;$("wBare").onclick=()=>pick();
+  $("wOne").querySelector("small").textContent="line "+(n0+cur+1);$("wOne").onclick=()=>pick([cur],true);
+  $("wAll").querySelector("small").textContent=count;$("wAll").onclick=()=>pick(span(0,count-1),true);
+  $("wA").value=n0+cur+1;$("wB").value=Math.min(n0+count,n0+cur+4);$("wError").textContent="";
+  $("wSome").onsubmit=e=>{e.preventDefault();const a=+$("wA").value-n0-1,b=+$("wB").value-n0-1;
+    if(!(Number.isInteger(a)&&Number.isInteger(b)&&a>=0&&b>=a&&b<count))return $("wError").textContent="Choose from line "+(n0+1)+" to "+(n0+count);
+    pick(span(a,b),true)};
+  $("wNo").onclick=()=>d.close();d.showModal();
 };
 
 /* ---- saving a lesson to the preview ---- */
@@ -373,6 +393,11 @@ T.save=async function(){
   if(!r.parts)return T.editor.say("Every line needs its own words first");
   if(r.lines.length>200)return T.editor.say("A lesson can have up to 200 lines");
   const x=lesson;let done=false,name=x.from;
+  /* The clip that is online for a line that did not move. */
+  const base=x.base&&x.base.at===x.at?x.base:null,near=(a,b)=>Math.abs(a-b)<.001;
+  const clipOf=l=>base?base.clips.findIndex(c=>near(c[0],l.s)&&near(c[1],l.e)):-1;
+  if(base&&r.parts===r.of&&r.lines.length===base.clips.length&&r.lines.every((l,i)=>clipOf(l)===i)&&JSON.stringify([r.lines.map(l=>l.w),r.docs])===base.said)
+    return T.editor.say("Nothing has changed");
   const left=(r.parts<r.of?(r.parts===1?"Part 1":"Parts 1 to "+r.parts)+" of "+r.of+", ":"")+lines(r.lines.length)+(r.notes?", "+r.notes+(r.notes===1?" note":" notes")+" left":"");
   if(!name)name=await ask({title:"Name",input:x.name,button:"Save",text:left,check:T.nameProblem});
   else if(r.parts<r.of&&!await ask({title:"Save "+name+"?",text:left,button:"Save"}))return;
@@ -395,12 +420,16 @@ T.save=async function(){
         }
       }
       const {pcm,rate}=T.editor.sound(),texts=T.texts(r.lines,source);
-      const files=r.lines.map((l,i)=>[String(i+1).padStart(3,"0")+".wav",()=>T.wav(pcm,rate,l.s,l.e)])
-        .concat(Object.keys(texts).map(f=>[f,()=>texts[f]]),[["notes.json",()=>JSON.stringify(r.docs)]]);
-      await T.cloud.save(crypto.randomUUID(),name,r.lines.length,files,!!same,(n,of)=>tell("Saving "+n+" of "+of));
+      const keep={},clip=i=>String(i+1).padStart(3,"0")+".wav",now=same&&same.change?same.change.at:"";
+      if(base&&same&&now===base.at)r.lines.forEach((l,i)=>{const c=base.clips[clipOf(l)];if(c&&c[2]&&c[3])keep[clip(i)]=[c[2],c[3]]});
+      const sounds=r.lines.map((l,i)=>[clip(i),()=>T.wav(pcm,rate,l.s,l.e)]),words=Object.keys(texts).map(f=>[f,()=>texts[f]]).concat([["notes.json",()=>JSON.stringify(r.docs)]]);
+      const send=keep=>T.cloud.save(crypto.randomUUID(),name,r.lines.length,sounds.filter(([f])=>!keep[f]).concat(words),!!same,(n,of)=>tell("Saving "+n+" of "+of),keep);
+      /* A clip changed since this was opened: send every line. */
+      try{await send(keep)}catch(e){if(e.code!=="stale")throw e;await send({})}
       done=!!(source||x.joined)&&r.parts===r.of;
     });
     take(await T.cloud.home());x.name=x.from=name;const now=find(name);x.at=now&&now.change?now.change.at:"";
+    x.base=null;if(!done)try{const d=await T.cloud.lesson(name);if(d.clips.length===r.lines.length)x.base={at:x.at,said:JSON.stringify([r.lines.map(l=>l.w),r.docs]),clips:r.lines.map((l,i)=>[l.s,l.e,d.clips[i],(d.tags||[])[i]])}}catch(e){}
     /* Someone else may change the class list at this moment: add to theirs. */
     for(let n=0;!same&&group&&!group.next.lessons.includes(name);n++)
       try{took(await T.cloud.list({code:group.code,base:group.base.list,lessons:[...group.next.lessons,name]}))}

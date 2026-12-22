@@ -68,7 +68,9 @@ canvas{display:block;width:100%;border-radius:10px;background:var(--card);touch-
 #by{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}#how.secs #by{left:auto;width:38px}#how:focus-within{outline:3px solid var(--gold);outline-offset:-3px;border-radius:0 12px 12px 0}
 #cut{border:2px solid #c8201a;color:#a3120d}#glue{border:2px solid var(--gold)}
 .nud{display:flex;align-items:center;gap:6px}
-.gen{display:none;color:#7a5410}.on .gen{display:inline-flex;align-items:center;justify-content:center}
+.field2{position:relative;flex:1;display:block}.gen{position:absolute;right:0;top:0;border:0;background:transparent;color:#7a5410;display:inline-flex;align-items:center;justify-content:center}#list .tx textarea{padding-right:42px}
+#which{display:none}#which[open]{display:grid;gap:8px}#which h2{margin:0 0 4px}#which>button{display:flex;justify-content:space-between;align-items:center;min-height:48px;width:100%;text-align:left}#which>#wNo{justify-content:center;border-color:transparent;background:transparent}#which small{color:var(--dim);font-size:15px}
+#wSome{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 14px}#wSome input{width:58px;height:42px;margin:0;text-align:center;padding:0;appearance:textfield}#wSome button{margin-left:auto}#wError:empty{display:none}
 .sw{display:flex}.sw button{border-radius:0;font-size:14px;padding:0 12px}.sw button+button{border-left:0}.sw button:first-child{border-radius:12px 0 0 12px}.sw button:last-child{border-radius:0 12px 12px 0}
 :is(.sw button,#parts button)[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}
 #say{color:var(--dim);font-size:15px}#say.bad{color:#a3231f}
@@ -106,7 +108,7 @@ dialog::backdrop{background:#3d0a1399}
 dialog p{margin:0 0 12px}dialog input{width:100%;height:48px;font:17px Figtree,sans-serif;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);margin-bottom:12px}
 #askError:empty{display:none}#busyStop{width:100%;margin-top:16px}#busyText{margin:0;text-align:center;font-size:18px}
 @media(max-width:760px){
- .c{flex-wrap:wrap;row-gap:4px}.c .tx{flex:1 1 90px}.c :is(.gen,.bin){order:1}.c .ends{order:2;flex-basis:100%;justify-content:space-between;gap:4px}
+ .c{flex-wrap:wrap;row-gap:4px}.c .tx{flex:1 1 90px}.c .bin{order:1}.c .ends{order:2;flex-basis:100%;justify-content:space-between;gap:4px}
 }
 @media(max-width:640px){
  h1{font-size:21px}.row{gap:6px}#editor button{padding:0 10px;font-size:14px}#editor button.sq{padding:0;font-size:22px}

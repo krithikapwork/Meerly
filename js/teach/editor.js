@@ -383,7 +383,7 @@ T.mk=mk;
 const cards=()=>[...$("list").querySelectorAll(".c")];
 function mark(stay){
   if(step===3){let on;[...$("paper").children].forEach(d=>{const now=d.dataset.i===String(S.cur);d.classList.toggle("now",now);if(now)on=d});if(on&&!stay&&document.activeElement!==$("text"))on.scrollIntoView({block:"nearest"})}
-  if(step===2){const box=$("list");cards().forEach((e,i)=>{const on=i===S.cur;if(e.classList.contains("on")!==on){e.classList.toggle("on",on);size(e.querySelector("textarea"))}});
+  if(step===2){const box=$("list");cards().forEach((e,i)=>e.classList.toggle("on",i===S.cur));
     const on=document.activeElement.closest&&document.activeElement.closest(".c")||box.querySelector(".on");if(on&&!stay)on.scrollIntoView({block:"nearest"})}
   draw();
 }
@@ -410,12 +410,12 @@ function render(focus,stay){
       if(e.key==="Backspace"&&!t.selectionStart&&!t.selectionEnd&&i){e.preventDefault();keep();const p=T.plain(L()[i-1].w[k]).join("\n").length;T.joinWords(L()[i-1],l,k);l.w[k]="";l.j[k]=0;resrc(k);render([i-1,p]);say("")}
       else if((e.key==="ArrowUp"||e.key==="ArrowDown")&&!e.shiftKey){const n=$("w"+(i+(e.key==="ArrowUp"?-1:1)));if(n&&t.scrollHeight<60){e.preventDefault();n.focus()}}};
     const d=mk("button","sq bin","","Delete line "+(n0+i+1),()=>remove(i));d.innerHTML=TRASH;d.disabled=L().length<2;
-    x.append(t);const notes=T.notes(l.w[k]);if(notes.length){const h=mk("button","hash","#","Note: "+notes.join("; "),()=>toNote(i));h.title=notes.join("; ");x.append(h)}
+    const notes=T.notes(l.w[k]);if(notes.length){const h=mk("button","hash","#","Note: "+notes.join("; "),()=>toNote(i));h.title=notes.join("; ");x.append(h)}
     const ends=end=>{const v=mk("span","nud"),word=end==="s"?"Start":"End",name=word+" of line "+(n0+i+1);
       v.append(mk("button","sq","−",name+" earlier",()=>nudge(i,end,-.1)),mk("small","",word),mk("button","sq","+",name+" later",()=>nudge(i,end,.1)));return v};
     const e=mk("div","ends"),cutter=mk("button","sq cut","","Cut line "+(n0+i+1),()=>cutLine(i));cutter.innerHTML=$("cut").querySelector("svg").outerHTML;
-    e.append(ends("s"),cutter,ends("e"));const again=mk("button","sq gen","","Auto generate line "+(n0+i+1),()=>{stop();save();T.writeWords(i)});again.innerHTML=$("write").innerHTML;again.title="Auto generate";
-    c.append(mk("b","",n0+i+1),b,x,e,again,d);
+    e.append(ends("s"),cutter,ends("e"));const again=mk("button","sq gen","","Auto generate line "+(n0+i+1),()=>{stop();save();T.writeWords([i])}),field=mk("span","field2");again.innerHTML=$("write").innerHTML;again.title="Auto generate";
+    c.append(mk("b","",n0+i+1),b,x,e,d);field.append(t,again);x.prepend(field);
     /* Between two lines that follow each other: glue. */
     const j=q.findIndex(y=>y.i===i);
     if(!i)return[c];
@@ -453,7 +453,7 @@ $("text").onfocus=$("text").onblur=()=>$("page").classList.toggle("typing",docum
 $("k0").onclick=()=>{S.k=0;render();say("")};$("k1").onclick=()=>{S.k=1;render();say("")};
 document.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>tab(+b.dataset.step));
 $("go").onclick=()=>{stop();save();T.save()};
-$("write").onclick=()=>{stop();save();T.writeWords()};
+$("write").onclick=()=>{stop();save();T.askWrite()};
 document.addEventListener("keydown",e=>{
   if($("editor").hidden||e.target.matches("textarea,input")||document.querySelector("dialog[open]"))return;
   if((e.ctrlKey||e.metaKey)&&e.key==="z"){e.preventDefault();$("undo").click();return}
@@ -506,8 +506,11 @@ T.editor={
   /* Lines with no words in either script, and a way to fill them in one step. */
   bare:()=>L().map((l,i)=>({i,s:l.s,e:l.e})).filter(({i})=>L()[i].w.every(w=>!T.plain(w).length)),
   line:i=>({i,s:L()[i].s,e:L()[i].e}),
-  /* New words for one line, in the script on the screen. */
-  redo(i,w){const l=L()[i],k=S.k;keep();l.w[k]=T.reword(l.w[k],w[k]);l.j[k]=0;resrc(k);S.cur=i;render(null,true);say("")},
+  where:()=>({n0:first(),count:L().length,cur:S.cur}),
+  worded:list=>list.filter(i=>T.plain(L()[i].w[S.k]).length).length,
+  /* New words for some lines, in the script on the screen. One Undo. */
+  redo(found){const k=S.k;keep();for(const [i,w] of found){const l=L()[i];l.w[k]=T.reword(l.w[k],w[k]);l.j[k]=0}
+    resrc(k);S.cur=found[0][0];render(null,true);say("")},
   draft(found){
     if(!found.length)return;
     keep();for(const [i,w] of found)both(k=>{const l=L()[i];l.w[k]=T.reword(l.w[k],w[k]);l.j[k]=0});
