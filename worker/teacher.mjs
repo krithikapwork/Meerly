@@ -194,6 +194,11 @@ export async function teacher(request, env) {
       if (!o) throw new Refused(404, "file");
       return new Response(o.body, { headers: { ...headers, "Content-Type": "application/octet-stream" } });
     }
+    if (route === "GET model") {
+      const file = q.get("file") || "", o = /^[a-z0-9.-]+\.(?:onnx|wasm|json)$/.test(file) && await bucket.get("models/" + file);
+      if (!o) throw new Refused(404, "model");
+      return new Response(o.body, { headers: { ...headers, "Content-Type": "application/octet-stream" } });
+    }
     if (route === "PUT upload") {
       const id = q.get("id"), file = q.get("file") || "";
       if (!goodId(id) || !STAGED.test(file)) throw new Refused(400, "file");

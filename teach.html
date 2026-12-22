@@ -51,7 +51,8 @@
   <div class="row" id="info"><span id="say" role="status"></span><span id="clock"></span><span class="sp"></span><span id="from" class="s12"></span></div>
   <div class="tools"><button class="main" id="play">Play</button>
    <button id="cut" class="s1"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.7 20 17M8.5 16.3 20 7"/></svg>Cut</button>
-   <button id="glue" class="s1"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 7V4l6-1.5V7M8 7h8v4H8zM7 11h10v10.5H7zM7 15h10"/></svg>Glue</button><button id="copy" class="s3">Copy all</button></div>
+   <button id="glue" class="s1"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 7V4l6-1.5V7M8 7h8v4H8zM7 11h10v10.5H7zM7 15h10"/></svg>Glue</button></div>
+  <div class="row s3"><button id="write">Write the words</button><button id="copy">Copy all</button></div>
   <div class="row s12"><button id="auto">Split at pauses</button><span class="ev"><button id="every">Split every</button><input id="sec" type="number" inputmode="decimal" min="1" max="600" step="0.5" value="5" aria-label="Seconds"><label for="sec">sec</label></span></div>
   <div class="row"><span class="sw" role="group" aria-label="Play"><button id="m0">Play all</button><button id="m1">Loop 1</button></span><span class="sw" id="speed" role="group" aria-label="Speed"></span><button id="rest" class="s1">Cut into 2 parts here</button></div>
  </section>
@@ -60,13 +61,14 @@
 
 <dialog id="ask" aria-labelledby="askTitle"><form id="askForm"><h2 id="askTitle"></h2><p id="askText"></p><input id="askField"><p id="askError" class="bad" role="alert"></p>
  <div class="row"><button type="button" id="askNo">Cancel</button><span class="sp"></span><button class="main" id="askGo"></button></div></form></dialog>
-<dialog id="busy"><p id="busyText" role="status"></p></dialog>
+<dialog id="busy"><p id="busyText" role="status"></p><button id="busyStop" hidden>Stop</button></dialog>
 <dialog id="offer" aria-labelledby="offerTitle"><h2 id="offerTitle"></h2><p>Add it to a class?</p><div id="offerList"></div><button id="offerNo">Not now</button></dialog>
 
 <script src="js/shared/helpers.js"></script>
 <script src="js/teach/core.js"></script>
 <script src="js/teach/store.js"></script>
 <script src="js/teach/cloud.js"></script>
+<script src="js/teach/writer.js"></script>
 <script src="js/teach/editor.js"></script>
 <script src="js/teach/app.js"></script>
 </body>

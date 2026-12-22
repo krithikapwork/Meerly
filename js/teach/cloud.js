@@ -10,7 +10,7 @@ const WORDS={passcode:"That passcode isn’t right",wait:"Too many tries. Wait a
   exists:"There is already a lesson with this name",size:"That file is too big"};
 async function call(method,path,body,raw){
   /* A service that never answers must not leave the page waiting. */
-  const size=body&&body.byteLength||0,stuck=new AbortController(),limit=raw?300:size?60+size/2e4:path==="login"?15:30,clock=setTimeout(()=>stuck.abort(),limit*1000);
+  const size=body&&body.byteLength||0,stuck=new AbortController(),limit=raw?600:size?60+size/2e4:path==="login"?15:30,clock=setTimeout(()=>stuck.abort(),limit*1000);
   try{return await send(method,path,body,raw,stuck.signal)}
   catch(e){if(stuck.signal.aborted)throw Object.assign(new Error("No answer. Check your internet, then try again"),{code:"slow",retry:method==="PUT"||path==="finish"});throw e}
   finally{clearTimeout(clock)}
@@ -43,6 +43,7 @@ T.cloud={
   home:()=>patient("GET","home"),
   lesson:name=>patient("GET","lesson"+q({name})),
   file:(name,file)=>patient("GET","file"+q({name,file}),null,true),
+  model:file=>patient("GET","model"+q({file}),null,true),
   practice:x=>call("POST","practice",x),
   recording:(name,file,bytes)=>patient("PUT","recording"+q({name,file}),bytes),
   /* files: [[name, bytes or text]]. Nothing students see changes until finish. */

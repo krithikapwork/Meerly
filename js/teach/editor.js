@@ -428,6 +428,7 @@ $("k0").onclick=()=>{S.k=0;render();say("")};$("k1").onclick=()=>{S.k=1;render()
 document.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>tab(+b.dataset.step));
 $("go").onclick=()=>{stop();save();T.publish()};
 let savedT;
+$("write").onclick=()=>{stop();save();T.writeWords()};
 $("keep").onclick=()=>{save();$("keep").textContent="Saved";clearTimeout(savedT);savedT=setTimeout(()=>{$("keep").textContent="Save"},1500)};
 document.addEventListener("keydown",e=>{
   if($("editor").hidden||e.target.matches("textarea,input")||document.querySelector("dialog[open]"))return;
@@ -477,7 +478,14 @@ T.editor={
   close(){stop();save();lesson=null;pcm=null;P=null;if(url){URL.revokeObjectURL(url);url=null;au.removeAttribute("src")}},
   save(){if(saveT)save()},
   say,
-  sound:()=>({pcm,rate}),
+  sound:()=>({pcm,rate,quiet}),
+  /* Lines with no words in either script, and a way to fill them in one step. */
+  bare:()=>L().map((l,i)=>({i,s:l.s,e:l.e})).filter(({i})=>L()[i].w.every(w=>!T.plain(w).length)),
+  draft(found){
+    if(!found.length)return;
+    keep();for(const [i,w] of found)both(k=>{const l=L()[i];l.w[k]=T.reword(l.w[k],w[k]);l.j[k]=0});
+    both(k=>{P.src[k]=null});render();say("");
+  },
   /* Parts that are ready, from the first one on: every line has words and nothing is left over. */
   ready(){
     const ok=p=>{const k=[0,1].filter(k=>p.L.some(l=>T.plain(l.w[k]).length));

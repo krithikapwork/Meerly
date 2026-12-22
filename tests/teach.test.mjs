@@ -7,7 +7,7 @@ import worker from "../worker/index.mjs";
 /* ---- page rules ---- */
 const el={textContent:"",src:""};
 const window={};
-vm.runInNewContext(["shared/helpers","teach/core"].map(f=>readFileSync(new URL("../js/"+f+".js",import.meta.url),"utf8")).join("\n"),
+vm.runInNewContext(["shared/helpers","teach/core","teach/writer"].map(f=>readFileSync(new URL("../js/"+f+".js",import.meta.url),"utf8")).join("\n"),
   {window,location:{hash:""},navigator:{},document:{querySelectorAll:()=>[el],querySelector:()=>null},Float32Array,DataView,ArrayBuffer});
 const T=window.MeerlyTeach,plain=x=>JSON.parse(JSON.stringify(x));
 /* tones with silences: [seconds of sound, seconds of silence] */
@@ -221,4 +221,19 @@ test("notes are kept for teachers, backed up, and out of the students' folder",a
   assert.equal((await send(id.replace("0","1"),'["a",""]')).status,200);
   assert.equal(s.text("originals/Noted/notes.json"),'["a",""]');
   assert.equal(s.text([...s.m.keys()].find(k=>/^originals\/backup-.*notes\.json$/.test(k))),'["a # one",""]');
+});
+test("written words: Devanagari becomes the spelling the lessons use",()=>{
+  for(const [d,e] of [["वनमालाधारिणम्","vanamaladharinam"],["शुक्लाम्बरधरं विष्णुं","shuklambaradharam vishnum"],["गुरुः साक्षात् परं ब्रह्म","guruh sakshat param brahma"],["कृष्णाय","krishnaya"],["संकीर्तनं यस्य","sankirtanam yasya"],["ॐ नमः । १०","om namah 10"],["",""]])assert.equal(T.english(d),e);
+  // moments: 1 1 0 1 2 2 with letters x, y
+  const m=[1,1,0,1,2,2].flatMap(i=>[0,1,2].map(j=>+(i===j)));
+  assert.equal(T.reading(m,6,3,["","x","|"]),"xx");
+  assert.equal(T.reading([0,1,2,1,3].flatMap(i=>[0,1,2,3].map(j=>+(i===j))),5,4,["क","्","्","े"]),"के");
+  const a=T.forModel(song[0],8000,.5,1.5);assert.equal(a.length,16000);
+  assert.ok(Math.abs(a.reduce((n,x)=>n+x*x,0)/a.length-1)<.01);
+});
+test("the word model needs a pass, and only its own files can be read",async()=>{
+  const s=await seed();await s.env.LESSONS.put("models/a-1.onnx","m");
+  assert.equal((await s.call("GET","model?file=a-1.onnx",undefined,"")).status,401);
+  assert.equal((await s.call("GET","model?file=a-1.onnx")).status,200);
+  for(const f of ["../lessons/Old/captions.txt","b.onnx","a-1.txt"])assert.equal((await s.call("GET","model?file="+encodeURIComponent(f))).status,404);
 });

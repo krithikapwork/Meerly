@@ -102,3 +102,10 @@ A short-code folder and a long-link folder have independent lesson lists,
 assignments and versions, even when they share the same recordings. Update
 both if both groups should see a change. The browser remembers the last
 successful class on that device. Use the gear and Change class to switch.
+
+### Files for "Write the words"
+
+The teach page reads `models/sanskrit-1.onnx`, `models/sanskrit-1.json` and
+`models/ort-1.31.1.wasm` from the bucket, only with a teacher's pass. Make them
+with `tools/word-model.py`. Without them the button says it isn't set up yet;
+everything else works.

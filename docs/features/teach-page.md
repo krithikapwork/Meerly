@@ -23,6 +23,14 @@ teacher page is separate and unchanged.
   - **Text** is all the words in one box, a row for each line. It never moves a
     cut. Copy all takes the notes along.
 
+**Write the words** (in Text) makes a first draft for lines without words, in
+both scripts, on the teacher's own device. The model is Vakyansh Sanskrit
+(sam_60, MIT licence); `js/teach/writer.js` turns its Devanagari into the plain
+English spelling. On Dhyana Slokam about 1 letter in 10 was wrong and many words
+were joined, so every line needs checking. Its files, about 140 MB, come from
+`models/` in the private storage once and stay on the device. Not yet tried on
+a real phone.
+
 Play all goes on from the cursor or line; Loop 1 repeats one line. The choice is
 remembered. Changing one line does not stop another from playing. Work is saved
 on the device after every change; Save only confirms it.

@@ -169,6 +169,27 @@ async function openPublished(l){
   },"Couldn’t open this lesson. Try again");
 }
 
+/* ---- write the words ---- */
+$("write").hidden=!T.cloud.model;
+T.writeWords=async function(){
+  const bare=T.editor.bare(),{pcm,rate,quiet}=T.editor.sound(),found=[];
+  if(!bare.length)return T.editor.say("Every line has words already");
+  if(!await ask({title:"Write the words",button:"Write",
+    text:"This makes a first draft for "+(bare.length===1?"1 line":bare.length+" lines")+" without words. Check every line. The first time, it downloads about 140 MB."}))return;
+  const tell=t=>{$("busyText").textContent=t};let go=true;
+  $("busyStop").onclick=()=>{go=false;tell("Stopping…")};
+  try{
+    if(!await online(async()=>{
+      tell("Getting ready…");$("busyStop").hidden=true;$("busy").showModal();
+      try{await T.write(pcm,rate,quiet,bare,(n,said)=>{
+        if(said)found.push([bare[n].i,[T.english(said),said]]);
+        $("busyStop").hidden=false;if(go)tell((n+1)+" of "+bare.length);return go})}
+      finally{$("busy").close();$("busyStop").hidden=true}
+      return true}))return;
+    T.editor.draft(found);
+  }catch(e){T.editor.draft(found);T.editor.say(e.code==="model"?"This isn’t set up yet":e.code||e.retry?e.message:"This device couldn’t do it. Try a computer")}
+};
+
 /* ---- publishing ---- */
 T.publish=async function(){
   const r=T.editor.ready();
