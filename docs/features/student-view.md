@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v79)
+## One practice screen (R2 student app, v80)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
