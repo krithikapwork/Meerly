@@ -56,7 +56,7 @@ self.addEventListener("fetch",function(e){
      separate from Safari). Names/icons match the static files. */
   if(/\/manifest(-teacher)?\.webmanifest$/.test(url.pathname)){
     var code=url.searchParams.get("class")||"";
-    var useClass=!url.pathname.endsWith("-teacher.webmanifest")&&/^(?:[0-9]{4}|[A-Za-z0-9_-]{16,128})$/.test(code);
+    var useClass=!url.pathname.endsWith("-teacher.webmanifest")&&/^[A-Za-z0-9_-]{4,128}$/.test(code);
     var folder=useClass?code:url.searchParams.get("folder")||"";
     if(useClass||/^[A-Za-z0-9_-]{10,}$/.test(folder)){
       var teacher=url.pathname.indexOf("manifest-teacher")>=0;

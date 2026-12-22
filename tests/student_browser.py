@@ -35,7 +35,7 @@ def route(r):
     q = parse_qs(u.query)
     if q.get('class') == ['meerly-class-9999']:
         return r.fulfill(status=403,headers={'Access-Control-Allow-Origin':'*'})
-    assert q.get('class') in (['sampleClassCode123'],['meerly-class-0123'])
+    assert q.get('class') in (['sampleClassCode123'],['meerly-class-0123'],['meerly-class-nj-gk-level2'])
     h = {'Access-Control-Allow-Origin': '*'}
     f = q.get('folder', [''])[0]
     n = q.get('file', [''])[0]
@@ -70,7 +70,7 @@ with sync_playwright() as pw:
         t.fill("#classInput",value)
         t.tap("#joinClass button")
     join("123")
-    t.wait_for_selector("#driveMsg:has-text('four digits')")
+    t.wait_for_selector("#driveMsg:has-text('Check your class name')")
     join("9999")
     t.wait_for_selector("#driveMsg:has-text('unavailable')")
     join(" 0123 ")
@@ -79,6 +79,11 @@ with sync_playwright() as pw:
     t.goto(home)
     t.wait_for_selector(".current-practice")
     assert t.url==home+"?class=0123"
+    t.tap("#gearBtn")
+    t.tap("#changeClass")
+    join("NJ GK Level2 ")
+    t.wait_for_selector(".current-practice")
+    assert t.url==home+"?class=nj-gk-level2"
     t.tap("#gearBtn")
     t.tap("#changeClass")
     join(home+"?class=sampleClassCode123")

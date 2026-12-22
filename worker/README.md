@@ -74,6 +74,11 @@ The prefix only adapts the folder name to the existing Worker. Anyone
 can guess a code in 10,000 tries or fewer. Keep private lessons out of
 these classes. Delete that folder's lessons.txt to disable future access.
 
+A class can have a name instead of digits, such as `nj-gk-level2`, stored at
+`classes/meerly-class-nj-gk-level2/`. Use 4 to 15 lowercase letters, digits
+and single dashes, with at least one letter. Students may type capitals or
+spaces instead. A name is as public as a four-digit code.
+
 A short-code folder and a long-link folder have independent lesson lists,
 assignments and versions, even when they share the same recordings. Update
 both if both groups should see a change. The browser remembers the last

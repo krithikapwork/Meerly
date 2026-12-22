@@ -3,9 +3,15 @@
 (function(M){
   if(!window.MEERLY_R2_URL)return;
   const limit=100000000, prefix="meerly.student.";
-  const code=new URLSearchParams(location.search).get("class")||"";
+  // Four digits, or a class name of 4 to 15 characters such as nj-gk-level2.
+  const short=/^(?:[0-9]{4}|(?=.{4,15}$)(?=.*[a-z])[a-z0-9]+(?:-[a-z0-9]+)*)$/;
+  // Typed by hand, so capitals and spaces are forgiven.
+  const tidy=value=>{
+    const name=value.trim().toLowerCase().replace(/\s*-\s*|\s+/g,"-");
+    return short.test(name)?name:value.trim();
+  };
+  const code=tidy(new URLSearchParams(location.search).get("class")||"");
   const scope=window.MEERLY_R2_URL+"|"+code;
-  const short=/^[0-9]{4}$/;
   const valid=value=>short.test(value)||/^[A-Za-z0-9_-]{16,128}$/.test(value);
   // Short codes identify separate class folders under the existing Worker rules.
   M.classCode=short.test(code)?"meerly-class-"+code:code;
@@ -17,8 +23,9 @@
     event.preventDefault();
     let value=M.$("classInput").value.trim();
     try{value=new URL(value).searchParams.get("class")||""}catch{}
+    value=tidy(value);
     if(!valid(value)){
-      M.$("driveMsg").textContent="Check the four digits or paste the full class link.";
+      M.$("driveMsg").textContent="Check your class name or code, or paste the full class link.";
       M.$("classInput").focus();
       return;
     }
