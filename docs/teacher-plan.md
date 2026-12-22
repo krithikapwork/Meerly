@@ -1,7 +1,10 @@
 # Teacher page: notes to plan from
 
-**Status: not agreed yet.** This collects what is already decided and what is
-still open. Plan with the owner first. No teacher code until they agree.
+**Status: first version built, not live.** The owner agreed the design; see the
+[teach page](features/teach-page.md). It still needs a try with real recordings,
+the online service update in [the Worker notes](../worker/README.md), and the
+owner's yes before release. The rest of this page is the original planning
+notes; where they differ, the teach page notes win.
 
 ## How to work with the owner
 

@@ -1,3 +1,4 @@
+import {teacher} from "./teacher.mjs";
 // Keep the entire bucket private. A class link grants read access only to
 // folders listed in that class's lessons.txt, including for direct clip URLs.
 const part = /^[^./\\\r\n][^/\\\r\n]*$/u;
@@ -27,6 +28,7 @@ async function list(bucket, folder, names) {
 }
 export default {
   async fetch(request, env) {
+    if(new URL(request.url).pathname.startsWith("/teach/"))return teacher(request,env);
     const headers = {"Access-Control-Allow-Origin":"*", "Cache-Control":"no-store",
       "X-Content-Type-Options":"nosniff"};
     const reply = (body,status=200) => new Response(body,{status,headers});

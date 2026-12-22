@@ -79,6 +79,7 @@ whether it is **Implemented** or Built Dec 19, 2026.
 | [Design](features/design.md) | Implemented |
 | [Student view](features/student-view.md) | Implemented |
 | [Teacher view](features/teacher-view.md) | Implemented |
+| [Teach page](features/teach-page.md) | Built, not live |
 | [Line-by-line lessons](features/line-by-line-lessons.md) | Implemented |
 | [Playback](features/playback.md) | Implemented |
 | [YouTube lessons](features/youtube-lessons.md) | Implemented |

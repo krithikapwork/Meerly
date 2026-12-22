@@ -1,7 +1,7 @@
 # Class links and shared R2 lessons
 
 Keep the R2 Standard bucket private. Disable public bucket domains and r2.dev.
-The Worker accepts read requests only. Anyone who has a class link can
+Student links can only read. Writing needs the teacher passcode, below. Anyone who has a class link can
 read all lines of each lesson listed for that class. An assignment selects
 a practice range and does not restrict access within a lesson.
 
@@ -35,6 +35,25 @@ a practice range and does not restrict access within a lesson.
    `https://krithikapwork.github.io/Meerly/?class=<code>`. Use the full link
    for home-screen installation. An empty Worker URL retains Drive mode.
    No bucket credentials belong in the app. Teacher setup is unchanged.
+
+## Teacher passcode
+
+`teacher.mjs` serves `/teach/` for `teach.html`. It stays switched off until
+both the passcode and the sign-in limiter exist.
+
+1. The owner sets the passcode, at least 16 characters, as a secret named
+   `TEACHER_PASSCODE`: Cloudflare dashboard, Workers, meerly-lessons, Settings,
+   Variables and Secrets. Never put it in this repository or in chat.
+2. Deploy with Wrangler 4.36 or later so the `TEACHER_TRIES` limiter in
+   wrangler.toml is created. It allows 5 sign-ins a minute per address.
+3. Changing the secret signs everyone out.
+
+A publish uploads to `uploads/<id>/` first. When the set is complete the old
+lesson is copied to `originals/backup-<date>-<id>/`, the new files replace it,
+and `version.txt` changes in each class that has it. Saving a class keeps the
+previous text in `originals/classes/<code>/`. Full recordings are kept in
+`originals/<lesson>/` and never replaced. Unfinished `uploads/` are safe to
+delete.
 
 ## Download controls
 
