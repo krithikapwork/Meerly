@@ -55,6 +55,7 @@
       const after=loop?loopNext(pos):M.nextSelected(pos);
       const card=(!loop||allChosen())&&after<=pos&&nextCard();
       if(card){moveOn(card);return null}
+      if(!stay&&after<=pos)return null; // nothing to go on to
       setActive(loop?loopNext(inLoop(pos)?pos:-1):M.nextSelected(pos));
     }
     return pos<0?null:{idx:pos,turn:turnNow};
@@ -87,8 +88,10 @@
     M.startFromLine(i,false);
   }
   M.tapLine=function(i){
-    // Narrow to the pressed line, unless it is in a block they chose.
-    if(!inLoop(i)||allChosen())loop={from:i,to:i};
+    // Repeating: narrow to the pressed line, unless it is in a block they
+    // chose. Otherwise play on from it.
+    if(!stay)chooseAll();
+    else if(!inLoop(i)||allChosen())loop={from:i,to:i};
     play(i);
   };
   /* Check boxes choose a block of lines in a row; nothing checked means
@@ -102,6 +105,7 @@
     else if(i===loop.from)loop={from:i+1,to:loop.to};
     else loop={from:loop.from,to:i-1};
     if(loop.to<loop.from)loop=null;
+    if(loop&&!allChosen())stay=true; // lines are chosen to be repeated
     chosen();
   }
   function chooseAll(){
@@ -250,7 +254,7 @@
     return wave;
   }
 
-  /* The loop icon: on, this lesson repeats; off, every lesson in the list
+  /* The loop icon: on, this lesson or the chosen lines repeat; off, every lesson in the list
      it was opened from plays in turn, round and round. Opening a lesson by
      its name starts with it on, Play all on the home page with it off. */
   let stay=true;
@@ -258,7 +262,11 @@
   again.type="button";again.id="repeatLesson";
   again.setAttribute("aria-label","Repeat this lesson");
   again.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.5 20.5 6 17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5 3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg>';
-  again.onclick=()=>{stay=!stay;readySpare(-1);M.refreshButtons()};
+  again.onclick=()=>{
+    stay=!stay;
+    if(!stay)chooseAll(); // play on past the chosen lines
+    readySpare(-1);M.refreshButtons();
+  };
   $("stopBtn").after(again);
   /* A card holds at most this many lines: enough to learn at once, and few
      enough for a phone to keep a player ready for each. */
@@ -344,14 +352,12 @@
       while(cards[first-1]?.lesson===M.current)first--;
       while(cards[last+1]?.lesson===M.current)last++;
     }
-    // Chosen lines repeat on their own, whatever the icon says.
-    const show=at>=0&&cards.length>1&&(!loop||allChosen());
-    $("lessonPart").textContent=!show?"":!stay?"Playing "+(at+1)+" of "+cards.length:
+    $("lessonPart").textContent=
+      loop&&!allChosen()?"Repeating line"+(loop.from===loop.to?" "+(loop.from+1):"s "+(loop.from+1)+"–"+(loop.to+1)):
+      !stay?at>=0&&cards.length>1?"Playing "+(at+1)+" of "+cards.length:"Playing once":
       last>first?"Repeating part "+(at-first+1)+" of "+(last-first+1):"Repeating this lesson";
-    $("lessonPart").classList.toggle("hidden",!show);
-    // With nothing to go on to, it stays lit and cannot be turned off.
-    again.disabled=!show;
-    again.setAttribute("aria-pressed",String(stay||!show));
+    $("lessonPart").classList.remove("hidden");
+    again.setAttribute("aria-pressed",String(stay));
   }
   M.paintArrows=function(){
     paintPart();

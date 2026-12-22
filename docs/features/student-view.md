@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v83)
+## One practice screen (R2 student app, v84)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -236,8 +236,9 @@ mode settings in the R2 student app. The teacher link is unchanged.
 - **Loop icon** beside Play: on, this lesson repeats; off, every
   lesson in the list it was opened from plays once in turn, round and round
   ("Playing 2 of 4"). A lesson opened by its name starts with it on.
-  The arrows leave it as it is. Chosen lines always repeat on their
-  own, so the icon is then fixed on.
+  The arrows leave it as it is. Choosing
+  lines turns it on, and the name line says which repeat. Turning it off
+  plays on past them, and a tapped line then plays on from there.
 - **At most 12 lines on a card.** A longer lesson, or a longer assigned
   range, becomes parts. A part ends where a sloka ends (its caption finishes
   with `॥` or `||`), or else parts are of even size. In All Lessons, tapping

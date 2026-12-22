@@ -671,7 +671,6 @@ body{overflow-x:hidden}
 #repeatLesson{display:grid;place-items:center;width:52px;height:52px;padding:0;border:2px solid #b5803f;border-radius:26px;background:none;color:#721933}
 #repeatLesson svg{width:22px;height:22px}
 #repeatLesson[aria-pressed=true]{background:#721933;border-color:#721933;color:#fffaf0}
-#repeatLesson:disabled{opacity:1}
 .student .lesson.reading{opacity:.55}
 .student .lesson[aria-expanded=true] svg{transform:rotate(90deg)}
 .lesson-parts{display:grid;gap:8px;padding:10px 0 12px;border-bottom:1px solid #ecdfc9}
