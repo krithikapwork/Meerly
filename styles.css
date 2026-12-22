@@ -659,6 +659,17 @@ body{overflow-x:hidden}
 .lesson-name{flex:1;min-width:0;text-align:center}
 #lessonPart{color:#815848;font:500 13px/18px system-ui}
 @media(max-height:680px){#lessonNav .back-btn{height:36px}}
+#loopReach{flex:none;display:flex;justify-content:center;gap:4px;margin-top:6px}
+#loopReach.hidden,.student .loading-lesson #loopReach{display:none}
+#loopReach button{min-height:36px;padding:0 16px;border:0;border-radius:18px;background:none;color:#815848;font:600 13px/1 system-ui}
+#loopReach button[aria-checked=true]{background:#f6e7c3;color:#721933}
+/* Long names stop at two lines, so the lines below keep their room. */
+#lessonNav #lessonTitle{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media(max-height:680px){
+ #loopReach{margin-top:2px}
+ #loopReach button{min-height:32px}
+ #lessonNav #lessonTitle{font-size:19px;line-height:1.15}
+}
 #lineTools{flex:none;display:flex;align-items:center}
 #checkAll{margin-right:auto}
 #lineTools #clearPortions{min-height:44px;padding:0 8px;border:0;background:none;color:#815848;white-space:nowrap;font:500 12px/1 system-ui;text-decoration:underline;text-underline-offset:3px}

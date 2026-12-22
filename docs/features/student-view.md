@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v71)
+## One practice screen (R2 student app, v72)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -223,15 +223,17 @@ mode settings in the R2 student app. The teacher link is unchanged.
 - More than three current lessons show as the first three and **Show more**.
 - **Long slokas in sections:** when `assignment.txt` lists the same lesson
   several times in a row with different ranges, home shows one row
-  ("10 slokas"). Each range is its own page, with "2 of 10" under the name.
+  ("10 parts"). Each range is its own page, with "2 of 10" under the name.
 - **Home icon** returns to the home page. **Arrows either side of the name**
   open the previous and next sloka in the list it was opened from (Current
   lessons or All lessons), going round at the ends.
-- **Practice cards play one after another.** With every line checked, a card
-  is heard once and the next one opens and plays by itself, round and round
-  ("Loop all slokas"). Chosen lines keep repeating instead. A lone card, or
-  a lesson from All lessons, repeats itself. For iOS, the Play tap prepares
-  players for the next card; if sound is still refused, Play is one tap.
+- **This lesson / Current lessons** above Play sets what repeats. The second
+  choice reads **All lessons** when opened from there. It starts on
+  Current lessons there, for the daily recital, and on This lesson from All
+  lessons; each choice is remembered. With every line checked, This lesson
+  repeats itself; the other plays each lesson in that list once, round and round. Chosen lines always repeat on
+  their own. Videos are passed over, since they cannot start by themselves.
+  For iOS, the Play tap prepares players for the lessons that follow.
 - **Short waveform** under the active line (playing or last tapped, the
   first line on opening) and under any line cut short: drag either end to practise part of
   that line. Every turn uses the same part, also when changed while

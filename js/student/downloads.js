@@ -3,8 +3,9 @@
 (function(M){
   if(!window.MEERLY_R2_URL)return;
   const limit=100000000, prefix="meerly.student.";
-  // Four digits, or a class name of 4 to 15 characters such as nj-gk-level2.
-  const short=/^(?:[0-9]{4}|(?=.{4,15}$)(?=.*[a-z])[a-z0-9]+(?:-[a-z0-9]+)*)$/;
+  // Four digits, or a class name such as nj-gk-level2: up to 30 characters
+  // with a dash, 15 without. Longer codes are private links, used as given.
+  const short=/^(?:[0-9]{4}|(?=.{4,15}$|.{1,25}-.*$)(?=.{4,30}$)(?=.*[a-z])[a-z0-9]+(?:-[a-z0-9]+)*)$/;
   // Typed by hand, so capitals and spaces are forgiven.
   const tidy=value=>{
     const name=value.trim().toLowerCase().replace(/\s*-\s*|\s+/g,"-");
@@ -31,7 +32,7 @@
     }
     location.replace("?class="+encodeURIComponent(value));
   };
-  const prefs=["meerlyMode","meerlySpeed","meerlyYourTurnVolume","meerlyCaptionScript","meerlyTurnVoice"];
+  const prefs=["meerlyMode","meerlySpeed","meerlyYourTurnVolume","meerlyCaptionScript","meerlyTurnVoice","meerlyLoopLessons","meerlyLoopAllLessons"];
   M.preferences={};
   for(const key of prefs)Object.defineProperty(M.preferences,key,{
     get(){return localStorage.getItem(prefix+key)},

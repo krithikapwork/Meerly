@@ -279,7 +279,7 @@ M.currentLessonCard=function currentLessonCard(list){
   var few=!M.allCurrent;
   rows.forEach(function(r,n){
     if(few&&n>=3)return;
-    var about=r.sections>1?r.sections+" slokas":A.label(r.start,r.end);
+    var about=r.sections>1?r.sections+" parts":A.label(r.start,r.end);
     var snippet=A.snippet(r.lesson,r.start);
     var row=document.createElement("div");
     row.className="current-row";

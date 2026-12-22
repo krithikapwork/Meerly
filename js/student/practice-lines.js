@@ -217,27 +217,67 @@
     return wave;
   }
 
-  /* Practice cards follow one another, and the first follows the last. */
-  function nextCard(){return M.openRange?beside(1):null}
-  /* The sloka before or after this one, in the list it was opened from. */
+  /* What Play repeats: this lesson, or every lesson in the list it was
+     opened from. The first follows the last. */
+  // Current lessons are recited in full each day, so there it starts on
+  // the whole list; from All lessons it starts on the one opened.
+  const picked={};
+  const reachKey=()=>M.openRange?"meerlyLoopLessons":"meerlyLoopAllLessons";
+  function loopList(){
+    let saved=picked[reachKey()];
+    if(!saved)try{saved=M.preferences[reachKey()]}catch{}
+    return saved?saved==="list":!!M.openRange;
+  }
+  const reach=document.createElement("div"),one=document.createElement("button"),many=document.createElement("button");
+  reach.id="loopReach";reach.setAttribute("role","radiogroup");reach.setAttribute("aria-label","Loop");
+  one.type=many.type="button";one.textContent="This lesson";
+  for(const b of [one,many])b.setAttribute("role","radio");
+  reach.append(one,many);
+  document.querySelector("#practiceScreen .bottom-bar").before(reach);
+  function setReach(list){
+    picked[reachKey()]=list?"list":"one";
+    try{M.preferences[reachKey()]=picked[reachKey()]}catch{}
+    if(list){readySpare(-1);readList()}
+    M.refreshButtons();
+  }
+  one.onclick=()=>setReach(false);
+  many.onclick=()=>setReach(true);
+  /* All lessons are read one at a time as they open. To move on without a
+     tap, their lengths must be known by the time Play is pressed. */
+  async function readList(){
+    if(M.openRange||!loopList())return;
+    for(const lesson of M.lessons)
+      if(!lesson.loaded)try{await M.loadLesson(lesson)}catch{}
+  }
+  function nextCard(){
+    if(!loopList())return null;
+    // A video cannot start by itself, so it is passed over.
+    for(let step=1;;step++){
+      const card=beside(step);
+      if(!card||card.lesson===M.current&&card.start===M.openRange?.start&&card.end===M.openRange?.end)return null;
+      if(card.lesson.type!=="youtube")return card;
+    }
+  }
+  /* The lesson before or after this one, in the list it was opened from. */
   function beside(step){
     const range=M.openRange;
     const list=range?window.MeerlyAssignment.resolveAll(M.assignments,M.lessons):
       M.lessons.map((lesson,index)=>({lesson,index}));
     const at=list.findIndex(c=>c.lesson===M.current&&(!range||c.start===range.start&&c.end===range.end));
-    return at<0||list.length<2?null:list[(at+step+list.length)%list.length];
+    if(at<0||list.length<2)return null;
+    return list[(at+step+list.length)%list.length];
   }
   function go(step){
     const card=beside(step);
     if(!card)return;
-    // Between practice cards, keep the sound going if it was already on.
-    arriving=M.playing&&card.start?card.lesson:null;
-    if(arriving)readySpare(-1);
+    // Keep the sound going if it was already on.
+    arriving=M.playing?card.lesson:null;
+    if(arriving)readySpare(-1,card);
     openCard(card);
   }
   $("prevCard").onclick=()=>go(-1);
   $("nextCard").onclick=()=>go(1);
-  /* "2 of 10" when a long sloka is practised in sections. */
+  /* "2 of 10" when a long lesson is practised in sections. */
   function paintPart(){
     const cards=M.openRange?window.MeerlyAssignment.resolveAll(M.assignments,M.lessons):[];
     const at=cards.findIndex(c=>c.lesson===M.current&&c.start===M.openRange.start&&c.end===M.openRange.end);
@@ -276,8 +316,8 @@
   M.takeAudio=()=>spare.pop()||document.createElement("audio");
   /* Inside a tap, get enough players ready for the longest card.
      `starting` is the line this tap plays, which needs no help. */
-  function readySpare(starting){
-    if(!nextCard())return;
+  function readySpare(starting,going){
+    if(!going&&!nextCard())return;
     let ready=spare.length;
     M.current.lines.forEach((line,i)=>{
       const m=line.mediaEl;
@@ -285,8 +325,10 @@
       if(i!==starting&&!(M.playing&&i===M.cur))M.primeEl(m,line);
       if(m._primed)ready++;
     });
-    const cards=window.MeerlyAssignment.resolveAll(M.assignments,M.lessons);
-    const most=Math.max(...cards.map(c=>c.end-c.start+1));
+    const sizes=M.openRange?
+      window.MeerlyAssignment.resolveAll(M.assignments,M.lessons).map(c=>c.end-c.start+1):
+      (loopList()?M.lessons:[going.lesson]).map(l=>l.loaded?l.lines.length:20);
+    const most=Math.max(...sizes);
     for(;ready<most;ready++){
       const m=document.createElement("audio");
       M.primeEl(m);
@@ -325,6 +367,7 @@
     });
     chooseAll();
     M.paintArrows();
+    readList();
     if(arriving===M.current&&M.current.type!=="youtube")setTimeout(()=>{
       const here=arriving&&arriving===M.current&&!$("practiceScreen").classList.contains("hidden");
       arriving=null;
@@ -345,8 +388,14 @@
   M.paintSetup=function(){
     const every=allChosen();
     paintWhole();
+    reach.classList.toggle("hidden",!beside(1));
+    // Chosen lines always repeat on their own.
+    reach.style.visibility=!loop||every?"":"hidden";
+    many.textContent=M.openRange?"Current lessons":"All lessons";
+    one.setAttribute("aria-checked",String(!loopList()));
+    many.setAttribute("aria-checked",String(loopList()));
     if(!M.playing&&loop&&$("playLabel").textContent!=="Loading…")
-      $("playLabel").textContent=every&&nextCard()?"Loop all slokas":loop.from===loop.to?"Loop line "+(loop.from+1):
+      $("playLabel").textContent=every&&nextCard()?"Loop "+(M.openRange?"current":"all")+" lessons":loop.from===loop.to?"Loop line "+(loop.from+1):
         "Loop lines "+(loop.from+1)+"–"+(loop.to+1);
     all.setAttribute("aria-checked",every?"true":loop?"mixed":"false");
     all.textContent=every?"Clear all":"Select all";
