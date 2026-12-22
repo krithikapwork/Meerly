@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v84)
+## One practice screen (R2 student app, v85)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -207,17 +207,15 @@ mode settings in the R2 student app. The teacher link is unchanged.
 - **Tap any line** to hear it. It is checked and loops until another line is
   tapped. A tap always means "play this line"; only check boxes add lines.
 - **Check boxes** choose one line, or a few in a row, to loop. Checked
-  lines are framed as one block and the button reads "Loop lines 1–3".
+  lines are framed as one block, and the line under the name says which repeat.
   Nothing checked plays every line. Checking a line stretches the block to
   it, filling gaps. Unchecking the first line drops only that line;
   unchecking another drops it and those after it. Checking never starts or
   interrupts sound: a playing line finishes its turns, then the block plays.
   Tapping the words of a line in the block starts there; tapping a line
   outside it checks and loops that line instead.
-- **A lesson opens with every line shown already checked**, framed, and the
-  button reads "Loop lines 1–7", so it covers the whole assignment. Tapping a line then narrows the choice to that line.
-- **Box above line 1**: "Select all" goes back to every line; when all are
-  checked it reads "Clear all". With nothing checked, Play still plays all.
+- **A lesson opens with nothing checked**, and Play goes through every line.
+  There is no "Select all": it would change nothing.
 - **New releases** load by themselves: Meerly checks when it opens, comes back
   into view or returns to home, and reloads only on a quiet home page.
 - **About Meerly** ends Settings with the version and class, and points

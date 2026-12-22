@@ -161,6 +161,7 @@ with sync_playwright() as pw:
         assert t.locator('.trimWave').count()==9 and t.locator('#lines .check').count()==9
         t.wait_for_function("document.querySelectorAll('.trimWave.plain').length===0")
         assert t.locator('.trimWave:visible').count()==1
+        assert not t.locator('#lines [aria-checked=true]').count() and not t.is_visible('#clearPortions')
         drag_end(4,'end',-.4); drag_end(4,'start',.2)
         part=t.evaluate("(()=>{const l=MeerlyStudent.current.lines[3];return [l.start,l.end]})()")
         assert abs(part[0]-.2)<.03 and abs(part[1]-.6)<.03, part
@@ -172,27 +173,23 @@ with sync_playwright() as pw:
         box(6); box(8)
         assert state()==5 and checked()==[5,6,7,8] # sound is not interrupted
         box(5); assert state()==5 and checked()==[6,7,8]
-        tap('#stopBtn'); assert t.inner_text('#playLabel')=='Play 6–8'
+        tap('#stopBtn'); assert t.inner_text('#playLabel')=='Play'
         tap('#playBtn'); assert state()==6
         line(7).locator('.caption-text').tap(); assert state()==7 and checked()==[6,7,8]
         box(8); assert checked()==[6,7]
         box(6); assert checked()==[7]
         line(9).locator('.caption-text').tap(); assert state()==9 and checked()==[9]
-        tap('#stopBtn'); assert t.inner_text('#playLabel')=='Play 9'
-        every=lambda: (t.get_attribute('#checkAll','aria-checked'),t.inner_text('#checkAll'))
-        shown=t.evaluate("[...document.querySelectorAll('#lines .check')].map((b,i)=>i+4)")
-        assert every()==('mixed','Select all')
-        tap('#checkAll'); assert checked()==shown and every()==('true','Clear all')
-        assert t.inner_text('#playLabel')=='Play' and t.locator('.in-loop').count()==len(shown)
-        tap('#checkAll'); assert checked()==[] and every()==('false','Select all')
+        tap('#stopBtn'); assert t.inner_text('#playLabel')=='Play'
+        assert not t.locator('#checkAll').count()
+        box(9); assert checked()==[] and not t.locator('.in-loop').count()
         assert t.inner_text('#playLabel')=='Play'
-        box(5); box(6); assert every()[0]=='mixed'
+        box(5); box(6); assert t.inner_text('#lessonPart')=='Repeating lines 5–6'
         snap('range')
-        tap('#checkAll'); assert checked()==shown
+        box(5); box(6); assert checked()==[]
         # Line 4 was cut short above.
         assert t.is_visible('#clearPortions')
         tap('#clearPortions')
-        assert not t.is_visible('#clearPortions') and checked()==shown
+        assert not t.is_visible('#clearPortions')
         assert t.evaluate("MeerlyStudent.current.lines.filter(l=>l.el).every(l=>l.start===0&&l.end===1)")
         if w==390:
             for _ in range(4): tap('#faster')

@@ -90,7 +90,7 @@
   M.tapLine=function(i){
     // Repeating: narrow to the pressed line, unless it is in a block they
     // chose. Otherwise play on from it.
-    if(!stay)chooseAll();
+    if(!stay)loop=null;
     else if(!inLoop(i)||allChosen())loop={from:i,to:i};
     play(i);
   };
@@ -108,21 +108,13 @@
     if(loop&&!allChosen())stay=true; // lines are chosen to be repeated
     chosen();
   }
-  function chooseAll(){
-    const lines=usable();
-    loop=lines.length?{from:lines[0],to:lines.at(-1)}:null;
-  }
   function allChosen(){
     const lines=usable();
     return !!loop&&loop.from<=lines[0]&&loop.to>=lines.at(-1);
   }
-  /* The box above the lines: checks every line, or clears them all. */
-  const all=document.createElement("button");
-  all.type="button";all.id="checkAll";all.className="check";
-  all.setAttribute("role","checkbox");
-  /* Beside it, only while some line is cut short. */
+  /* Above the lines, only while some line is cut short. */
   const whole=$("clearPortions"),tools=document.createElement("div");
-  tools.id="lineTools";tools.append(all,whole);
+  tools.id="lineTools";tools.append(whole);
   $("lines").before(tools);
   whole.onclick=()=>{
     for(const line of M.current.lines){line.start=0;line.end=1;if(line.wave)paintTrim(line)}
@@ -131,12 +123,9 @@
   function paintWhole(){
     const cut=M.current.lines.some(l=>l.wave&&(l.start>0||l.end<1));
     whole.disabled=!cut;
-    whole.classList.toggle("hidden",!cut);
+    // Never move the lines under a finger that is dragging a handle.
+    if(!dragging)for(const el of [tools,whole])el.classList.toggle("hidden",!cut);
   }
-  all.onclick=()=>{
-    if(allChosen())loop=null;else chooseAll();
-    chosen();
-  };
   function chosen(){
     if(!M.playing)setActive(M.playStartIndex());
     M.refreshButtons();
@@ -264,7 +253,7 @@
   again.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.5 20.5 6 17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5 3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg>';
   again.onclick=()=>{
     stay=!stay;
-    if(!stay)chooseAll(); // play on past the chosen lines
+    if(!stay)loop=null; // play on past the chosen lines
     readySpare(-1);M.refreshButtons();
   };
   $("stopBtn").after(again);
@@ -407,7 +396,6 @@
     }
   }
   $("playBtn").addEventListener("click",()=>readySpare(M.playStartIndex()),true);
-  all.addEventListener("click",()=>readySpare(-1));
   // Set while moving on by itself, until the next card is ready to play.
   let arriving=null;
   $("practiceBack").addEventListener("click",()=>{arriving=null;stay=true},true);
@@ -436,7 +424,6 @@
       paintTrim(line);
       if(line.waveBars)M.showWave(line);
     });
-    chooseAll();
     M.paintArrows();
     if(arriving===M.current&&M.current.type!=="youtube")setTimeout(()=>{
       const here=arriving&&arriving===M.current&&!$("practiceScreen").classList.contains("hidden");
@@ -460,14 +447,10 @@
     return "";
   };
   M.paintSetup=function(){
-    const every=allChosen();
     paintWhole();
     paintPart();
-    if(!M.playing&&loop&&$("playLabel").textContent!=="Loading…")
-      $("playLabel").textContent=every?nextCard()?"Play all":"Play":
-        "Play "+(loop.from+1)+(loop.to>loop.from?"–"+(loop.to+1):"");
-    all.setAttribute("aria-checked",every?"true":loop?"mixed":"false");
-    all.textContent=every?"Clear all":"Select all";
+    if(!M.playing&&$("playLabel").textContent!=="Loading…")
+      $("playLabel").textContent="Play";
     M.current.lines.forEach((l,i)=>{
       l.check?.setAttribute("aria-checked",String(inLoop(i)));
       l.el?.classList.toggle("in-loop",inLoop(i));
