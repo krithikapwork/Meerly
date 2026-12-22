@@ -68,7 +68,7 @@ with sync_playwright() as pw:
     t.goto(home)
     def join(value):
         t.fill("#classInput",value)
-        t.tap("#joinClass button")
+        t.tap("#joinClass>button")
     join("123")
     t.wait_for_selector("#driveMsg:has-text('Check your class name')")
     join("9999")
@@ -86,10 +86,18 @@ with sync_playwright() as pw:
     assert t.url==home+"?class=nj-gk-level2"
     t.tap("#gearBtn")
     t.tap("#changeClass")
+    t.wait_for_url(home+"?class="); t.wait_for_selector("#classList button")
+    assert t.locator("#classList button").all_inner_texts()==["0123","nj-gk-level2"]
+    # Nothing is lost by looking: a class reopens from the list or by itself.
+    t.goto(home); t.wait_for_selector(".current-practice")
+    assert t.url==home+"?class=nj-gk-level2"
+    t.tap("#className"); t.locator("#classList button").first.tap()
+    t.wait_for_url(home+"?class=0123"); t.wait_for_selector(".current-practice")
+    t.tap("#className")
     join("nj god-stuti Class")
     t.wait_for_selector(".current-practice")
     assert t.url==home+"?class=nj-god-stuti-class"
-    assert t.inner_text("#className")=="Class: nj-god-stuti-class"
+    assert t.inner_text("#className")=="Class: nj-god-stuti-class ›"
     t.tap("#gearBtn")
     assert t.inner_text("#classNow")=="Your class: nj-god-stuti-class"
     assert t.inner_text("#aboutVersion")=="Meerly v51 · Class: nj-god-stuti-class"
@@ -98,6 +106,20 @@ with sync_playwright() as pw:
     t.wait_for_selector(".current-practice")
     assert t.url==home+"?class=sampleClassCode123"
     assert not t.is_visible("#className") and "sampleClassCode123" not in t.inner_text("body")
+    t.goto(home+"?class=9999"); t.wait_for_selector("#driveMsg:has-text('unavailable')")
+    assert t.locator("#classList button").all_inner_texts()==["0123","nj-gk-level2","nj-god-stuti-class","Private class"]
+    t.locator("#classList button").last.tap(); t.wait_for_url(home+"?class=sampleClassCode123")
+    t.wait_for_selector(".current-practice")
+    t.tap("#gearBtn"); t.tap("#downloads form button"); assert not t.is_visible("#downloads")
+    t.tap("#gearBtn"); t.touchscreen.tap(5,400); assert not t.is_visible("#downloads")
+    t.close()
+    # An iPhone icon starts in the class used last, then follows links as usual.
+    t=b.new_page(service_workers="block",viewport={"width":390,"height":844},has_touch=True)
+    t.route("**/*",route)
+    t.add_init_script("Object.defineProperty(navigator,'standalone',{value:true});if(!localStorage.length)localStorage.setItem('meerly.student.class','nj-gk-level2')")
+    t.goto(home+"?class=0123"); t.wait_for_selector(".current-practice")
+    assert t.url==home+"?class=nj-gk-level2"
+    t.tap("#className"); t.wait_for_selector("#myClasses:visible"); assert t.url==home+"?class="
     t.close()
     print("Class entry and restore passed",flush=True)
     for w, height in [(320, 568), (390, 844), (412, 915)]:

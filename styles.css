@@ -560,15 +560,24 @@ body{overflow-x:hidden}
 #downloads #turnVoice{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #downloads #turnVoice button{padding:0;margin-top:8px;font-size:14px}
 #downloads #turnVoice button[aria-checked=true]{background:#f6e7c3;border-color:#b5803f;color:#721933;font-weight:700}
-#downloads form button{color:white;background:var(--maroon)}
+#downloads{padding-top:0}
+#downloads form{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;margin-right:-10px;padding:14px 0 6px;background:#fffaf0}
+#downloads form button{width:44px;margin:0;border:0;background:none;font-size:20px}
 .build-stamp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 #joinClass{max-width:340px;margin:32px auto 0;text-align:center;color:#6d1220}
 #joinClass label{font-size:24px;font-weight:700}
+#joinClass.has-classes{margin-top:20px}
+#joinClass.has-classes label{font-size:18px}
+#myClasses{margin-bottom:32px;text-align:left}
+#myClasses h2{margin:0 0 10px;font-size:24px}
+#classList{display:grid;gap:10px}
+#classList button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:12px 18px;border:0;border-radius:16px;background:#721933;color:#fffaf0;font:600 18px/1.4 system-ui;text-align:left;overflow-wrap:anywhere}
+#classList button:after{content:"›";color:#ffdb91}
 #joinClass p{font-size:16px;line-height:1.45;color:#624b34}
-#joinClass input,#joinClass button{width:100%;box-sizing:border-box;min-height:50px;border-radius:12px;font-size:18px;text-align:center}
+#joinClass input,#joinClass>button{width:100%;box-sizing:border-box;min-height:50px;border-radius:12px;font-size:18px;text-align:center}
 #joinClass input{background:white;border:1px solid #99754e;padding:10px}
-#joinClass button{margin-top:12px;background:#6d1220;color:white;border:0;font-weight:600}
+#joinClass>button{margin-top:12px;background:#6d1220;color:white;border:0;font-weight:600}
 
 /* Student practice */
 .student .home-brand .app-title,.student .current-snippet,
@@ -657,7 +666,8 @@ body{overflow-x:hidden}
 .lesson-name{flex:1;min-width:0;text-align:center}
 #lessonPart{color:#815848;font:500 13px/18px system-ui}
 @media(max-height:680px){#lessonNav .back-btn{height:36px}}
-#className{color:#815848;font:600 13px/1.4 system-ui;overflow-wrap:anywhere}
+#className{display:block;margin:-4px 0;padding:8px 12px 8px 0;border:0;background:none;text-align:left;color:#815848;font:600 13px/1.4 system-ui;overflow-wrap:anywhere}
+#className.hidden{display:none}
 #downloads #classNow{font-weight:600;color:#721933;overflow-wrap:anywhere}
 .play-all{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:40px;padding:0 16px;border:0;border-radius:20px;background:#721933;color:#fffaf0;font:600 14px/1 system-ui}
 .current-lesson{position:relative}

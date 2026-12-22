@@ -16,7 +16,11 @@
 try {
   const page=new URL(location.href);
   const saved=localStorage.getItem("meerly.student.class");
-  if(!page.searchParams.has("class")&&!page.searchParams.has("folder")&&saved){
+  // An iPhone icon always opens the class it was made with. When it starts,
+  // go to the class used last instead. Each icon has its own storage.
+  const started=navigator.standalone===true&&!sessionStorage.getItem("meerly.student.started");
+  sessionStorage.setItem("meerly.student.started","1");
+  if((started||!page.searchParams.has("class"))&&!page.searchParams.has("folder")&&saved){
     page.searchParams.set("class",saved);
     history.replaceState(null,"",page);
   }
@@ -38,7 +42,7 @@ try {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=89">
+<link rel="stylesheet" href="styles.css?v=90">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -101,7 +105,7 @@ try {
         <div class="medallion-wrap home-medallion"><div class="setup-lotus"><img class="mirabai-img" alt="Mirabai playing the veena, in a Kangra miniature painting"></div></div>
         <div>
           <div class="brand-line"><span class="eyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
-          <div id="className" class="hidden"></div>
+          <button type="button" id="className" class="hidden"></button>
           <h2 class="app-title">Lessons</h2>
         </div>
       </div>
@@ -114,7 +118,8 @@ try {
       <div><div class="err-big">You're offline.</div></div>
     </div>
     <form id="joinClass" class="hidden">
-      <label for="classInput">Join your class</label>
+      <div id="myClasses" class="hidden"><h2>My Classes</h2><div id="classList"></div></div>
+      <label for="classInput" id="joinTitle">Join your class</label>
       <p>Enter your class name or paste your class link.</p>
       <input id="classInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Class name, code or link" aria-describedby="driveMsg">
       <button type="submit">Join class</button>
@@ -247,7 +252,7 @@ try {
 
 </div><p class="build-stamp" data-build-stamp></p></div></main>
 <dialog id="downloads" aria-labelledby="storageTitle">
-  <h2 id="storageTitle">Settings</h2>
+  <form method="dialog"><h2 id="storageTitle">Settings</h2><button aria-label="Close settings">✕</button></form>
   <h3>Playback settings</h3>
   <p id="turnVoiceTitle">When it's my turn, play the voice:</p>
   <div id="turnVoice" role="radiogroup" aria-labelledby="turnVoiceTitle"></div>
@@ -255,7 +260,7 @@ try {
   <p id="storageStatus" role="status"></p>
   <p>Refresh to check for new assignments. Clearing downloads or resetting takes you back to Lessons.</p>
   <p id="classNow" class="hidden"></p>
-  <button type="button" id="changeClass">Change class</button>
+  <button type="button" id="changeClass">My Classes</button>
   <button type="button" id="refreshLessons">Refresh lessons</button>
   <button type="button" id="clearDownloads">Clear downloads</button>
   <button type="button" id="resetStudent">Reset app</button>
@@ -263,24 +268,23 @@ try {
   <p>Meerly helps you learn by merely listening and repeating, one line at a time.</p>
   <p><b>Questions or ideas?</b> Send a message in your class WhatsApp group.</p>
   <p id="aboutVersion"></p>
-  <form method="dialog"><button>Close</button></form>
 </dialog>
-<script src="config.js?v=89"></script>
-<script src="assets/mirabai.js?v=89"></script>
-<script src="assets/bundled-lesson.js?v=89"></script>
-<script src="js/shared/helpers.js?v=89"></script>
-<script src="js/shared/youtube.js?v=89"></script>
-<script src="js/shared/full-song.js?v=89"></script>
-<script src="js/student/state.js?v=89"></script>
-<script src="js/student/downloads.js?v=89"></script>
-<script src="js/student/lessons-drive.js?v=89"></script>
-<script src="js/student/waveform-controls.js?v=89"></script>
-<script src="js/student/lesson-lines.js?v=89"></script>
-<script src="js/student/playback.js?v=89"></script>
-<script src="js/student/controls-settings.js?v=89"></script>
-<script src="js/student/views.js?v=89"></script>
-<script src="js/student/practice-lines.js?v=89"></script>
-<script src="js/student/connect-settings.js?v=89"></script>
-<script src="js/student/youtube-playback.js?v=89"></script>
+<script src="config.js?v=90"></script>
+<script src="assets/mirabai.js?v=90"></script>
+<script src="assets/bundled-lesson.js?v=90"></script>
+<script src="js/shared/helpers.js?v=90"></script>
+<script src="js/shared/youtube.js?v=90"></script>
+<script src="js/shared/full-song.js?v=90"></script>
+<script src="js/student/state.js?v=90"></script>
+<script src="js/student/downloads.js?v=90"></script>
+<script src="js/student/lessons-drive.js?v=90"></script>
+<script src="js/student/waveform-controls.js?v=90"></script>
+<script src="js/student/lesson-lines.js?v=90"></script>
+<script src="js/student/playback.js?v=90"></script>
+<script src="js/student/controls-settings.js?v=90"></script>
+<script src="js/student/views.js?v=90"></script>
+<script src="js/student/practice-lines.js?v=90"></script>
+<script src="js/student/connect-settings.js?v=90"></script>
+<script src="js/student/youtube-playback.js?v=90"></script>
 </body>
 </html>

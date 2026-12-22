@@ -21,15 +21,53 @@
   // Show which class this is. A private link's code is not put on screen.
   if(valid(code)){
     const named=short.test(code);
-    M.$("className").textContent=named?"Class: "+code:"";
+    M.$("className").textContent=named?"Class: "+code+" ›":"";
     M.$("className").classList.toggle("hidden",!named);
     M.$("classNow").textContent=named?"Your class: "+code:"You joined with a private class link.";
     M.$("classNow").classList.remove("hidden");
   }
   M.rememberClass=function(){
-    try{localStorage.setItem(prefix+"class",code)}catch{}
+    try{
+      localStorage.setItem(prefix+"class",code);
+      saveClasses([...new Set([...myClasses(),code])]);
+    }catch{}
   };
-  M.$("changeClass").onclick=()=>location.assign("?class=");
+  /* Classes opened on this device, in the order they were joined. */
+  function myClasses(){
+    let list=[];
+    try{list=JSON.parse(localStorage.getItem(prefix+"classes")||"[]")}catch{}
+    if(!Array.isArray(list))list=[];
+    let last="";
+    try{last=localStorage.getItem(prefix+"class")||""}catch{}
+    if(last&&!list.includes(last))list.push(last); // joined before the list existed
+    return list.filter(value=>typeof value==="string"&&valid(value));
+  }
+  function saveClasses(list){localStorage.setItem(prefix+"classes",JSON.stringify(list))}
+  // A class that has been switched off leaves the list.
+  M.forgetClass=function(){
+    try{
+      const list=myClasses().filter(value=>value!==code);
+      if(localStorage.getItem(prefix+"class")===code)localStorage.removeItem(prefix+"class");
+      saveClasses(list);
+    }catch{}
+  };
+  const openClass=value=>location.assign("?class="+encodeURIComponent(value));
+  M.showClasses=function(){
+    const list=myClasses();
+    let hidden=0;
+    M.$("classList").replaceChildren(...list.map(value=>{
+      const button=document.createElement("button");
+      button.type="button";
+      button.textContent=short.test(value)?value:"Private class"+(++hidden>1?" "+hidden:"");
+      button.onclick=()=>openClass(value);
+      return button;
+    }));
+    M.$("myClasses").classList.toggle("hidden",!list.length);
+    M.$("joinTitle").textContent=list.length?"Join another class":"Join your class";
+    M.$("joinClass").classList.toggle("has-classes",!!list.length);
+    M.$("joinClass").classList.remove("hidden");
+  };
+  M.$("changeClass").onclick=M.$("className").onclick=()=>openClass("");
   M.$("joinClass").onsubmit=event=>{
     event.preventDefault();
     let value=M.$("classInput").value.trim();
@@ -177,6 +215,7 @@
         (bytes>0&&bytes<100000?"<0.1":(bytes/1000000).toFixed(1))+" of 100 MB";
     }catch{status.textContent="Download storage unavailable. You can still stream lessons."}
   }
+  dialog.onclick=event=>{if(event.target===dialog)dialog.close()}; // outside the box
   M.openDownloads=function(){
     dialog.showModal();display();
   };

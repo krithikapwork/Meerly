@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v89)
+## One practice screen (R2 student app, v90)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -220,6 +220,10 @@ mode settings in the R2 student app. The teacher link is unchanged.
   questions to the class WhatsApp group. No contact details are published.
 - The class name shows under Meerly on home and in Settings. Private link
   codes are never shown.
+- **My Classes** opens from the class name on home or from Settings. It lists
+  every class joined on the device, and a box to join another. The class used
+  last opens next time. A class that has been switched off leaves the list.
+  Audio is kept for one class at a time.
 - **Current Lessons** on home lists the practice cards; the whole row opens
   one with only its set lines. **All Lessons** below opens every line.
 - More than three current lessons show as the first three and **Show more**.

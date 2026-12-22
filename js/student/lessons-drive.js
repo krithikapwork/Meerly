@@ -691,7 +691,7 @@ M.renderLessons=function renderLessons(){
     M.renderLessons();
     try{
       if(!/^[A-Za-z0-9_-]{16,128}$/.test(M.classCode)){
-        join.classList.remove("hidden");
+        M.showClasses();
         msg.textContent=M.classCode?"Check your class code and try again.":"";
         return;
       }
@@ -714,7 +714,7 @@ M.renderLessons=function renderLessons(){
     }catch(e){
       if(e.denied){
         M.lessons=[];M.renderLessons();
-        join.classList.remove("hidden");
+        M.forgetClass();M.showClasses();
         msg.textContent="Class unavailable. Check the code or ask your instructor for a new link.";
         return;
       }else msg.textContent=M.lessons.length?"Couldn’t load assignments.":"Couldn’t load lessons.";
