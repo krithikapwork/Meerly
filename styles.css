@@ -629,11 +629,11 @@ body{overflow-x:hidden}
 .student #practiceScreen .select-row,
 .student .loading-lesson #practiceSetup{display:none}
 #practiceSetup{flex:none;margin-top:8px}
-#practiceSetup .mode-list{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-#practiceSetup .mode{display:grid;place-items:center;min-height:52px;padding:6px 4px;border:1px solid #d9b98a;border-radius:14px;background:none;box-shadow:none;color:#721933}
-#practiceSetup .mode[aria-checked=true]{background:#721933;border-color:#721933;color:white}
+#practiceSetup .mode-list{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+#practiceSetup .mode{display:grid;place-items:center;min-height:36px;padding:0 2px;border:0;border-radius:18px;background:none;box-shadow:none;color:#815848}
+#practiceSetup .mode[aria-checked=true]{background:#f6e7c3;color:#721933}
 #practiceSetup .mode .radio{display:none}
-#practiceSetup .mode-name{font:600 14px/1.25 system-ui;color:inherit;text-align:center}
+#practiceSetup .mode-name{font:600 13px/1.25 system-ui;color:inherit;text-align:center}
 .student #practiceScreen #lines{gap:0;border-top:1px solid #dcccb7}
 .student #practiceScreen #lines .line.caption-line{display:grid;grid-template-columns:44px 18px minmax(0,1fr);column-gap:4px;align-items:baseline;padding:6px 8px 6px 0;border:0;border-bottom:1px solid #eadfcd;border-radius:0;color:#442524;background:none;box-shadow:none;transition:none}
 .student #practiceScreen #lines .caption-num{grid-column:2;grid-row:1;margin:0;min-width:0;text-align:left}

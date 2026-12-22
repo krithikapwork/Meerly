@@ -12,8 +12,8 @@
     $(id).setAttribute("aria-label",name);
   }
   // Approximate a halving in perceived loudness per 10 dB drop.
-  // 5% on this scale is about -43 dB relative to the original.
-  const repeatPercent=5;
+  // 15% on this scale is about -27 dB: soft, but audible on a phone speaker.
+  const repeatPercent=15;
   const guideGain=10**(Math.log2(repeatPercent/100)/2);
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||
     (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
@@ -39,7 +39,7 @@
   const fixedVolume=ios||Math.abs(probe.volume-guideGain)>.001;
   // Embedded YouTube has its own integer volume scale and no PCM access.
   $("yourTurnVolume").step="1";
-  $("yourTurnVolume").value=ios||fixedVolume?0:repeatPercent;
+  $("yourTurnVolume").value=ios||fixedVolume?0:5; // already about -26 dB
   const guide=new Audio();
   guide.setAttribute("playsinline","");
   // Quiet copies by source, for the last few clips.

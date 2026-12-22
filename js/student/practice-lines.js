@@ -249,7 +249,7 @@
 
   // The three choices sit on the practice screen instead of in settings.
   const modes=$("modeList");
-  for(const [mode,text] of [["twice","Repeat twice after teacher"],["repeat","Repeat once after teacher"],["along","Recite along"]]){
+  for(const [mode,text] of [["twice","Repeat twice"],["repeat","Repeat once"],["along","Recite along"]]){
     const button=modes.querySelector('[data-mode="'+mode+'"]');
     button.lastElementChild.textContent=text;
     modes.append(button);

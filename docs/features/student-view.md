@@ -194,15 +194,15 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v65)
+## One practice screen (R2 student app, v66)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
 
 - **Practice** on a home card shows only the assigned lines. A lesson from
   the full library shows every line.
-- Three choices on the screen: **Repeat twice after teacher** (default),
-  **Repeat once after teacher**, **Recite along**. Remembered on the device.
+- Three choices on the screen: **Repeat twice** after the teacher (default),
+  **Repeat once**, **Recite along**. Remembered on the device.
 - **Play** goes through every line shown, then starts again.
 - **Tap any line** to hear it. It is checked and loops until another line is
   tapped. A tap always means "play this line"; only check boxes add lines.

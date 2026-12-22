@@ -180,7 +180,7 @@ with sync_playwright() as pw:
         if w==390:
             assert t.evaluate('MeerlyStudent.curMedia.playbackRate===2')
             t.wait_for_function("phase.innerText==='Your turn · 1 of 2'")
-            assert t.evaluate('MeerlyStudent.curMedia.volume > .006 && MeerlyStudent.curMedia.volume < .008')
+            assert t.evaluate('MeerlyStudent.curMedia.volume > .04 && MeerlyStudent.curMedia.volume < .046')
         assert t.is_visible('#lines') and t.is_visible('#stopBtn')
         for _ in range(6 if w==390 else 2): tap('#slower')
         assert t.is_disabled('#slower') and t.inner_text('#rateLabel')=='0.5×'
