@@ -13,16 +13,38 @@ T.diff=function(a,b){
   }
   return out;
 };
-/* The lines of two versions, side by side. Lines with the same words belong
-   together; what is left between them is paired in order, so an edited line
-   is one change and not a removed and a new one. */
-T.pairLines=function(a,b){
-  const key=l=>l.w.join("\n"),out=[];let old=[],now=[];
-  const flush=()=>{for(let k=0;k<Math.max(old.length,now.length);k++)out.push([old[k]??-1,now[k]??-1]);old=[];now=[]};
-  for(const [mark,i,j] of T.diff(a.map(key),b.map(key))){
-    if(mark==="same"){flush();out.push([i,j])}else if(mark==="gone")old.push(i);else now.push(j);
+/* How alike two lines are, 0 to 1, by the pairs of letters they share. */
+const pairs=t=>{const s=t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,""),m=new Map();for(let i=0;i<s.length-1;i++){const k=s.slice(i,i+2);m.set(k,(m.get(k)||0)+1)}return{m,n:Math.max(0,s.length-1)}};
+function alike(a,b){let both=0;for(const [k,n] of a.m)both+=Math.min(n,b.m.get(k)||0);return a.n+b.n?2*both/(a.n+b.n):0}
+/* Which line became which: the order that keeps the most words together. A
+   line rewritten between two known ones still belongs to its old one. */
+T.align=function(a,b){
+  const n=a.length,m=b.length,A=a.map(pairs),B=b.map(pairs),t=Array.from({length:n+1},()=>new Float32Array(m+1)),out=[];
+  const fit=(i,j)=>{if(a[i]===b[j])return 1.01;const s=alike(A[i],B[j]);return s>=.4?s:-1};
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)t[i][j]=Math.max(t[i+1][j+1]+fit(i,j),t[i+1][j],t[i][j+1]);
+  let i=0,j=0,old=[],now=[];
+  const flush=()=>{if(old.length===now.length)old.forEach((x,k)=>out.push([x,now[k]]));else out.push(...old.map(x=>[x,-1]),...now.map(x=>[-1,x]));old=[];now=[]};
+  while(i<n||j<m){
+    if(i<n&&j<m&&t[i][j]>t[i+1][j]&&t[i][j]>t[i][j+1]){flush();out.push([i++,j++])}
+    else if(i<n&&(j>=m||t[i+1][j]>=t[i][j+1]))old.push(i++);else now.push(j++);
   }
   flush();return out;
+};
+/* Two texts side by side: a row for each line, {i, j, a, b, same}. a and b are
+   its words as [text, mark]: "" the same, "gone", "new", or "moved" when they
+   only went to a line close by. */
+T.sideBySide=function(a,b){
+  const cut=t=>(t.match(/\S+/g)||[]).map(w=>[w,""]),rows=T.align(a,b).map(([i,j])=>({i,j,a:i<0?null:cut(a[i]),b:j<0?null:cut(b[j]),same:i>=0&&j>=0&&a[i]===b[j]}));
+  const left=[],right=[];
+  rows.forEach((r,n)=>{
+    if(r.same)return;
+    const x=r.a||[],y=r.b||[];
+    for(const [m,i,j] of T.diff(x.map(w=>w[0]),y.map(w=>w[0]))){
+      if(m==="gone"){x[i][1]=m;left.push([x[i],n])}else if(m==="new"){y[j][1]=m;right.push([y[j],n])}}
+  });
+  for(const [m,i,j] of T.diff(left.map(x=>x[0][0]),right.map(x=>x[0][0])))
+    if(m==="same"&&Math.abs(left[i][1]-right[j][1])<=2)left[i][0][1]=right[j][0][1]="moved";
+  return rows;
 };
 /* Two recordings of a line are the same when they are as long and sound alike:
    saving again changes the samples a little, never by this much. */
@@ -48,21 +70,24 @@ async function version(preview,code,name){
     w:w.map(x=>(x[i]||"").trim()),time:times.length===clips.length?times[i]:null,source,
     bytes:()=>bytes||(bytes=get(base+f.id+q,"arrayBuffer").catch(e=>{bytes=null;throw e}))}});
 }
-/* Every line that differs: {old, now, from, to, words, sound}. */
+/* {texts: [side by side, for English and Devanagari where they differ],
+    sounds: [lines whose sound changed, came or went]}. */
 T.compare=async function(name,classes,isNew,decode,tell){
   const a=isNew?null:classes.find(c=>c.lessons.includes(name)),b=classes.find(c=>c.next.lessons.includes(name));
   if(!b||!a&&!isNew)return null;
   const [old,now]=await Promise.all([a?version(false,a.code,name):[],version(true,b.code,name)]);
-  const all=T.pairLines(old,now).map(([i,j])=>({old:old[i],now:now[j],from:i+1,to:j+1,words:i<0||j<0||old[i].w.join("\n")!==now[j].w.join("\n"),sound:false}));
+  const texts=isNew?[]:[0,1].map(k=>T.sideBySide(old.map(l=>l.w[k]),now.map(l=>l.w[k]))).filter(rows=>rows.some(r=>!r.same));
+  const all=T.align(old.map(l=>l.w.join(" ")),now.map(l=>l.w.join(" "))).map(([i,j])=>({old:old[i],now:now[j],from:i+1,to:j+1,sound:i<0||j<0}));
   const queue=all.filter(x=>x.old&&x.now),of=queue.length;let done=0;
+  if(tell(0,of,texts)===false)return;
   await Promise.all([0,1,2,3].map(async()=>{
     while(queue.length){
       const x=queue.shift(),s=x.old.time,t=x.now.time;
       if(s&&t&&x.old.source===x.now.source)x.sound=Math.abs(s.start-t.start)>.02||Math.abs(s.end-t.end)>.02;
       else{const [p,q]=await Promise.all([x.old,x.now].map(async v=>decode(await v.bytes())));x.sound=!T.sameSound(p,q)}
-      if(tell(++done,of)===false)return;
+      if(tell(++done,of,texts)===false)return;
     }
   }));
-  return all.filter(x=>x.words||x.sound);
+  return{texts,sounds:all.filter(x=>x.sound)};
 };
 })(window.MeerlyTeach);

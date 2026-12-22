@@ -63,13 +63,21 @@ test("lesson names that would break a folder or a practice list are refused",()=
   assert.equal(T.nameProblem("Bhishma Stuti"),"");
 });
 
-test("changes: an edited line is one change, added and removed lines don't shift the rest",()=>{
-  const v=(...w)=>w.map(x=>({w:[x,""]})),pair=(a,b)=>plain(T.pairLines(v(...a),v(...b)));
-  assert.deepEqual(pair(["a","b","c"],["a","x","c"]),[[0,0],[1,1],[2,2]]);
-  assert.deepEqual(pair(["a","b","c"],["a","n","b","c"]),[[0,0],[-1,1],[1,2],[2,3]]);
-  assert.deepEqual(pair(["a","b","c"],["b","c"]),[[0,-1],[1,0],[2,1]]);
-  assert.deepEqual(pair([],["a"]),[[-1,0]]);
-  assert.deepEqual(plain(T.diff(["a","b"],["b","a"])).map(x=>x[0]).sort(),["gone","new","same"]);
+test("changes: lines are matched by their words, not their place",()=>{
+  const al=(a,b)=>plain(T.align(a,b));
+  // a removed title above an edited line, as in a real lesson
+  assert.deepEqual(al(["shrimad bhagavata dhyana shlokam","shuklambara dharam vishnum","shashi varnam"],["shuklam baradharam vishnum","shashi varnam"]),[[0,-1],[1,0],[2,1]]);
+  assert.deepEqual(al(["aaa bbb","ccc ddd"],["aaa bbb","new one","ccc ddd"]),[[0,0],[-1,1],[1,2]]);
+  assert.deepEqual(al(["aaa","bbb","ccc"],["aaa","xyz","ccc"]),[[0,0],[1,1],[2,2]]);
+  assert.deepEqual(al([],["a"]),[[-1,0]]);assert.deepEqual(al(["",""],["",""]),[[0,0],[1,1]]);
+});
+test("changes: words that went to the next line are moved, not removed and added",()=>{
+  const r=plain(T.sideBySide(["guruh sakshat param","brahma tasmai","shri"],["guruh sakshat","param brahma tasmai","shree"]));
+  assert.deepEqual(r.map(x=>x.same),[false,false,false]);
+  assert.deepEqual(r[0].a,[["guruh",""],["sakshat",""],["param","moved"]]);assert.deepEqual(r[1].b,[["param","moved"],["brahma",""],["tasmai",""]]);
+  assert.deepEqual([r[2].a,r[2].b],[[["shri","gone"]],[["shree","new"]]]);
+  const split=plain(T.sideBySide(["one two three four","end"],["one two","three four","end"]));
+  assert.ok(split.every(x=>[...(x.a||[]),...(x.b||[])].every(w=>w[1]!=="gone"&&w[1]!=="new")));
 });
 test("changes: saving a clip again sounds the same, a moved cut does not",()=>{
   const rate=24000,pcm=Float32Array.from({length:rate*2},(_,i)=>Math.sin(i*.05)*Math.sin(i*.0007)*.4),cut=(a,b)=>({pcm:pcm.slice(a,b),rate});

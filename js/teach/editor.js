@@ -257,7 +257,8 @@ function play(a,b,single){
   stopAt=b;playing=true;pos=from0=a;icons();tick(me);
 }
 function stop(){run++;au.pause();playing=false;clearTimeout(gap);loop=-1;icons()}
-/* Play all goes on from a point. Loop 1 repeats the line that is there. */
+/* Play all goes on from a point. Loop line repeats the line that is there,
+   and starts at once. */
 function from(t){
   if(!one)return play(t>=P.b-.1?P.a:t,P.b);
   let i=at(t);if(i<0)i=L().findIndex(l=>l.s>=t);if(i<0)i=L().length-1;
@@ -265,7 +266,8 @@ function from(t){
 }
 function mode(v){
   one=v;try{localStorage.meerlyTeachLoop=v?"1":""}catch(e){}
-  modes();if(!playing&&loop<0||only&&loop<0)return;
+  modes();if(!playing&&loop<0){if(v)from(pos);return}
+  if(only&&loop<0)return;
   if(v){const i=at(pos);if(i<0)return from(pos);loop=S.cur=i;only=true;stopAt=L()[i].e}
   else if(playing){loop=-1;only=false;stopAt=P.b;from0=pos}
   else play(pos,P.b);
@@ -421,9 +423,11 @@ $("over").onclick=()=>{
   const words=[0,1].map(k=>P.src[k]||L().flatMap(l=>T.chunks(l.w[k])));fresh();
   both(k=>{P.src[k]=words[k].length>1?words[k]:null;T.fill(L(),words[k],k)});whole();render();say("Cuts cleared. Undo brings them back.")};
 $("text").oninput=typed;$("text").onclick=$("text").onkeyup=caret;
-$("copy").onclick=async()=>{
-  const t=$("text");try{await navigator.clipboard.writeText(t.value)}catch(e){t.focus();t.select();document.execCommand("copy")}
-  $("copy").textContent="Copied";setTimeout(()=>{$("copy").textContent="Copy all"},1500)};
+/* The words can be typed in at any time; Edit says so, and starts at the line being heard. */
+$("text").onfocus=$("text").onblur=()=>{const on=document.activeElement===$("text");$("page").classList.toggle("typing",on);$("pen").textContent=on?"Done":"Edit"};
+$("pen").onpointerdown=$("pen").onmousedown=e=>e.preventDefault();
+$("pen").onclick=()=>{const t=$("text");if(document.activeElement===t)return t.blur();
+  const rows=t.value.split("\n"),j=T.scan(t.value).findIndex(x=>x.row===S.cur+1),at=rows.slice(0,j<0?rows.length:j+1).join("\n").length;t.focus();t.setSelectionRange(at,at)};
 $("k0").onclick=()=>{S.k=0;render();say("")};$("k1").onclick=()=>{S.k=1;render();say("")};
 document.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>tab(+b.dataset.step));
 $("go").onclick=()=>{stop();save();T.save()};

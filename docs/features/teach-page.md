@@ -15,10 +15,11 @@ Nothing saved here reaches students until the owner publishes it.
 - **Changes** (in Preview) lists what is waiting. With the owner's passcode each
   has Publish, one at a time. A practice waits for its new lesson.
   Above Publish it shows what is different from live (`js/teach/compare.js`):
-  the practice, note and list row by row, and for a lesson only the lines whose
-  words or sound changed, with Play old and Play new. Sound is compared by the
-  line's times when both versions come from the same recording, else by
-  reading both clips.
+  the practice, note and list row by row; for a lesson, the words side by side
+  (lines matched by their words, red removed, green new, yellow moved to a line
+  close by, unchanged lines folded) and then the lines whose sound changed, with
+  Play old and Play new. Sound is compared by the line's times when both
+  versions come from the same recording, otherwise by reading both clips.
 - **Edit** has this week's practice as text, a note for students, the lesson
   list (dots move, pencil edits, trash moves to the backup folder, + adds) and
   unfinished work on this device. Whatever changed has Revert to live.
@@ -26,7 +27,7 @@ Nothing saved here reaches students until the owner publishes it.
   "all lines" is saved as 1 to the last line.
 - The student app does not show the note yet.
 - **The lesson:** three views of the same work, over the same Play, Play all /
-  Loop 1 and speed.
+  Loop line and speed.
   - **Wave** is the picture, with scissors, glue and both split buttons. Drag to
     move the blue cursor. The gold outline marks the red line glue will use. X
     leaves a piece out, + puts it back.
@@ -34,7 +35,7 @@ Nothing saved here reaches students until the owner publishes it.
     second), its own scissors and a trash icon. Glue sits between two lines.
     Enter moves the rest down, also in the middle of a word.
   - **Text** is all the words in one box, a row for each line. It never moves a
-    cut. Copy all takes the notes along.
+    cut. Tapping the words or Edit starts typing.
 
 **Write the words** (in Text) makes a first draft for lines without words, in
 both scripts, on the teacher's own device. The model is Vakyansh Sanskrit
@@ -44,7 +45,8 @@ were joined, so every line needs checking. Its files, about 140 MB, come from
 `models/` in the private storage once and stay on the device. Not yet tried on
 a real phone.
 
-Play all goes on from the cursor or line; Loop 1 repeats one line. The choice is
+Play all goes on from the cursor or line; Loop line repeats one line, and
+starts it at once. The choice is
 remembered. Changing one line does not stop another from playing. Work is saved
 on the device after every change; Save sends the lesson to the
 preview.

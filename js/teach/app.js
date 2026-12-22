@@ -198,10 +198,16 @@ const SIGN={gone:"−",new:"+",moved:"↕",same:""},SAY={gone:"Removed",new:"Add
 function diffRow([m,text,why]){
   const d=mk("div","d "+m),s=mk("span","sign",SIGN[m]);if(SAY[m])s.setAttribute("aria-label",SAY[m]);
   const t=mk("span","");t.append(...[].concat(text));d.append(s,t);if(why)d.append(mk("small","",why));return d}
-/* One side of an edited line, with the words that differ marked. */
-function marked(a,b,side){
-  const cut=t=>t.match(/\S+\s*/g)||[],x=cut(a),y=cut(b);
-  return T.diff(x.map(t=>t.trim()),y.map(t=>t.trim())).filter(([m])=>m==="same"||m===side).map(([m,i,j])=>{const t=side==="gone"?x[i]:y[j];return m==="same"?document.createTextNode(t):mk("mark","",t)});
+/* Live on the left, new on the right. Lines that are the same are folded away,
+   apart from one on each side of a change. */
+function sideTable(rows){
+  const d=mk("div","side"),near=rows.map((r,n)=>[n-1,n,n+1].some(k=>rows[k]&&!rows[k].same));let folded=0;
+  const head=t=>d.append(mk("b","",t));head("Live");head("New");
+  const cell=(n,words,cls)=>{const c=mk("div",words?cls:"none"),t=mk("span","");
+    if(words)words.forEach(([w,m],k)=>{if(k)t.append(" ");t.append(m?mk("mark",m,w):w)});c.append(mk("i","",words?n+1:""),t);return c};
+  const fold=()=>{if(folded)d.append(mk("div","fold",folded+(folded===1?" same line":" same lines")));folded=0};
+  rows.forEach((r,n)=>{if(!near[n]){folded++;return}fold();d.append(cell(r.i,r.a,r.same?"":"was"),cell(r.j,r.b,r.same?"":"now"))});
+  fold();return d;
 }
 const HUSH=URL.createObjectURL(new Blob([T.wav(new Float32Array(240),24000,0,.01)],{type:"audio/wav"})),player=new Audio();let hearing=null;
 function hear(b,label,v){
@@ -213,29 +219,29 @@ function hear(b,label,v){
   v.bytes().then(async bytes=>{if(hearing!==b)return;const url=URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));
     player.onended=()=>{URL.revokeObjectURL(url);if(hearing===b)stop()};player.src=url;await player.play()}).catch(e=>{if(hearing===b){stop();b.textContent="Couldn’t play"}});
 }
-/* The lines of a lesson that changed. Kept, so opening Changes again is quick. */
+/* The words side by side at once, then the sounds when they are compared.
+   Kept, so opening Changes again is quick. */
 const compared=new Map();
 async function lessonDiff(l,box){
-  const id=l.name+"\n"+l.change.at,status=mk("p","empty","Comparing…");box.replaceChildren(status);
+  const id=l.name+"\n"+l.change.at,status=mk("p","empty","Comparing…"),here=()=>box.isConnected&&$("changeBox").open;box.replaceChildren(status);let drawn=false;
+  const draw=texts=>{if(!drawn)box.replaceChildren(...texts.map(sideTable),status);drawn=true};
   try{
-    if(!compared.has(id))compared.set(id,await T.compare(l.name,home.classes,!l.live,decode,(n,of)=>{status.textContent="Comparing "+n+" of "+of;return box.isConnected&&$("changeBox").open}));
-    if(!box.isConnected||!$("changeBox").open){compared.delete(id);return}
-    const all=compared.get(id);
-    if(!all)return status.textContent="This lesson isn’t in a class, so it can’t be compared";
-    if(!all.length)return status.textContent="Every line is the same as live";
-    box.replaceChildren(...all.map(x=>{
-      const d=mk("div","line"),k=[0,1],moved=x.old&&x.now&&x.from!==x.to?" (was "+x.from+")":"";
-      d.append(mk("b","","Line "+(x.now?x.to+moved:x.from)+(!l.live?"":!x.old?", added":!x.now?", removed":x.sound?x.words?", words and sound":", sound":", words")));
-      for(const i of k){
-        const a=x.old?x.old.w[i]:"",b=x.now?x.now.w[i]:"";
-        if(a===b){if(a&&!x.words)d.append(diffRow(["same",a]));continue}
-        if(a)d.append(diffRow(["gone",x.now?marked(a,b,"gone"):a]));
-        if(b)d.append(diffRow([l.live?"new":"same",x.old?marked(a,b,"new"):b]));
-      }
-      const r=mk("div","row"),button=(label,v)=>{const b=mk("button","",label,label+" sound, line "+(x.now?x.to:x.from),()=>hear(b,label,v));r.append(b)};
-      if(x.sound||!x.now)button("Play old",x.old);if(x.sound||!x.old)button(l.live?"Play new":"Play",x.now);
-      if(r.children.length)d.append(r);return d}));
-  }catch(e){compared.delete(id);status.textContent=e.message;status.className="bad"}
+    if(!compared.has(id)){
+      const r=await T.compare(l.name,home.classes,!l.live,decode,(n,of,texts)=>{if(!here())return false;draw(texts);status.textContent="Comparing the sound, "+n+" of "+of});
+      if(!here())return;
+      compared.set(id,r);
+    }
+    const r=compared.get(id);
+    if(!r)return status.textContent="This lesson isn’t in a class, so it can’t be compared";
+    draw(r.texts);
+    if(!r.sounds.length)return status.textContent=r.texts.length?"The sound is the same":"Every line is the same as live";
+    status.remove();if(l.live)box.append(mk("h4","","Sound"));
+    box.append(...r.sounds.map(x=>{
+      const d=mk("div","heard"),v=x.now||x.old,n=x.now?x.to:x.from,t=mk("span","");
+      t.append(mk("b","",n+(!l.live||x.old&&x.now?"":x.now?" added":" removed")+" "),v.w[0]||v.w[1]);d.append(t);
+      const button=(label,v)=>{const b=mk("button","",label,label+", line "+n,()=>hear(b,label,v));d.append(b)};
+      if(x.old)button("Play old",x.old);if(x.now)button(l.live?"Play new":"Play",x.now);return d}));
+  }catch(e){status.textContent=e.message;status.className="bad";box.append(status)}
 }
 function waiting(){
   const many=home.classes.length>1,out=[],of=c=>many?className(c.code)+": ":"";
@@ -391,7 +397,10 @@ T.save=async function(){
       done=!!(source||x.joined)&&r.parts===r.of;
     });
     take(await T.cloud.home());x.name=x.from=name;const now=find(name);x.at=now&&now.change?now.change.at:"";
-    if(!same&&group&&!group.next.lessons.includes(name))took(await T.cloud.list({code:group.code,base:group.base.list,lessons:[...group.next.lessons,name]}));
+    /* Someone else may change the class list at this moment: add to theirs. */
+    for(let n=0;!same&&group&&!group.next.lessons.includes(name);n++)
+      try{took(await T.cloud.list({code:group.code,base:group.base.list,lessons:[...group.next.lessons,name]}))}
+      catch(e){if(n>4||e.code!=="changed")throw e;take(await T.cloud.home())}
   }catch(e){$("busy").close();return T.editor.say(e.message)}
   $("busy").close();
   T.editor.close();lesson=null;
