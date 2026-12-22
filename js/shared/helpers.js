@@ -380,7 +380,7 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
   function done(r){if(gen===(M._openGen||0))paint(r)}
   function bad(e){if(gen===(M._openGen||0))fail(e)}
   if(!line.id||!/^https?:/.test(line.src||"")){
-    line.ready=true;line._loadPromise=Promise.resolve(true);
+    line.url=line.src;line.ready=true;line._loadPromise=Promise.resolve(true);
     M.peaks(line.src).then(done,function(){done(null)});
     return;
   }
@@ -435,12 +435,17 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
       if(!M.audioStore||!M.captionMode)try{peaks=await M.peaks(await blob.arrayBuffer())}catch(e){}
       return{url:url,peaks:peaks};
     };
-    M._loadChain=(M._loadChain||Promise.resolve()).then(task,task);
-    M._srcLoads[line.src]=M._loadChain;
+    if(M.queueLoad)M._srcLoads[line.src]=M.queueLoad(line,task);
+    else{
+      M._loadChain=(M._loadChain||Promise.resolve()).then(task,task);
+      M._srcLoads[line.src]=M._loadChain;
+    }
   }
   line._loadPromise=M._srcLoads[line.src].then(function(r){
     if(gen!==(M._openGen||0))return false;
-    if(media){media.src=r.url;media.preload="auto"}
+    line.url=r.url;
+    var player=line.mediaEl||media; // may have been lent one meanwhile
+    if(player){player.src=r.url;player.preload="auto"}
     line.ready=true;done(r.peaks);return true;
   },function(e){bad(e);return false});
 };

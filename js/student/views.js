@@ -110,7 +110,7 @@
     screen.addEventListener("click",()=>{
       refused=false;
       if(!guide._primed&&M.current?.type!=="youtube"&&!M.playing){
-        const src=M.current?.lines[M.playStartIndex()]?.mediaEl?.src;
+        const src=M.current?.lines[M.playStartIndex()]?.url;
         if(src){guide.src=src;M.primeEl(guide)}
       }
     },true);

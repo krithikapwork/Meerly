@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v81)
+## One practice screen (R2 student app, v82)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -238,6 +238,9 @@ mode settings in the R2 student app. The teacher link is unchanged.
   ("Playing 2 of 4"). A lesson opened by its name starts with it on.
   The arrows leave it as it is. Chosen lines always repeat on their
   own, so the icon is then fixed on.
+- **Long lessons** (more than 12 lines) share 12 audio players that move
+  along with the chanting. Three clips load at a time, starting with the
+  line that was tapped, which plays by itself once it is ready.
 - **Play all** beside Current Lessons and All Lessons on home starts at the
   first lesson with the loop icon off. Videos are passed over, since they
   cannot start by themselves. For iOS, the tap prepares players for every

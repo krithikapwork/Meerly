@@ -24,7 +24,73 @@
     pos=i;
     M.current.lines.forEach((l,n)=>l.el?.classList.toggle("active",n===i));
   }
-  M.beginStep=function(i){setActive(i);turnNow=0;return i};
+  /* A phone cannot run a player for each line of a long lesson, so there
+     a few are shared: each step hands the players of lines already heard
+     to the lines coming up. iOS lets a player that was once started in a
+     tap go on to other clips. */
+  const MOST=12;
+  let sharing=false;
+  M.sharePlayers=count=>sharing=M.current.type!=="youtube"&&count>MOST;
+  function comingUp(i){
+    const list=[i],lines=M.current.lines;
+    const add=next=>{
+      for(let n=next(i);list.length<MOST&&n>=0&&!list.includes(n);n=next(n))list.push(n);
+    };
+    if(loop)add(loopNext);
+    add(M.nextSelected); // in case more lines are chosen while playing
+    return list.filter(n=>!/video/.test(lines[n].mimeType||""));
+  }
+  function lendPlayers(i){
+    if(i<0||!sharing)return [];
+    const lines=M.current.lines,soon=comingUp(i);
+    const free=lines.filter((l,n)=>l.mediaEl?.tagName==="AUDIO"&&!soon.includes(n));
+    let count=free.length+soon.filter(n=>lines[n].mediaEl).length;
+    for(const n of soon){
+      const line=lines[n];
+      if(line.mediaEl)continue;
+      let m;
+      if(count<MOST){m=M.takeAudio();count++}
+      else{
+        const from=free.shift();
+        if(!from)break;
+        m=from.mediaEl;from.mediaEl=null;
+        m.onended=m.onerror=null;m.pause();
+      }
+      m.setAttribute("playsinline","");
+      m.preload="auto";
+      if(line.url)m.src=line.url;
+      else if(m.hasAttribute("src")){m.removeAttribute("src");m.load()}
+      line.mediaEl=m;
+    }
+    return soon;
+  }
+  /* Inside a tap: get the shared players allowed to start later. */
+  function readyPlayers(i){
+    for(const n of lendPlayers(i))
+      if(n!==i&&!(M.playing&&n===M.cur))M.primeEl(M.current.lines[n].mediaEl,M.current.lines[n]);
+  }
+  /* Three clips load at a time, beginning with the line being waited for
+     or played, then those after it. */
+  let loads={};
+  M.queueLoad=function(line,task){
+    if(loads.lesson!==M._srcLoads)loads={lesson:M._srcLoads,list:[],busy:0};
+    const mine=loads;
+    return new Promise((resolve,reject)=>{
+      mine.list.push({line,run:()=>task().then(resolve,reject)});
+      loadNext(mine);
+    });
+  };
+  function loadNext(queue){
+    while(queue.busy<3&&queue.list.length){
+      const lines=M.current.lines,from=Math.max(0,wanted??pos);
+      const wait=x=>(lines.indexOf(x.line)-from+lines.length)%lines.length;
+      const next=queue.list.reduce((a,b)=>wait(b)<wait(a)?b:a);
+      queue.list.splice(queue.list.indexOf(next),1);
+      queue.busy++;
+      next.run().finally(()=>{queue.busy--;loadNext(queue)});
+    }
+  }
+  M.beginStep=function(i){setActive(i);lendPlayers(i);turnNow=0;return i};
   /* turn: 0 = guide voice, then the learner's one or two turns. */
   M.nextStep=function(turn){
     if(turn<repeats())turnNow=turn+1;
@@ -35,6 +101,7 @@
       const card=(!loop||allChosen())&&after<=pos&&nextCard();
       if(card){moveOn(card);return null}
       setActive(loop?loopNext(inLoop(pos)?pos:-1):M.nextSelected(pos));
+      lendPlayers(pos);
     }
     return pos<0?null:{idx:pos,turn:turnNow};
   };
@@ -46,9 +113,22 @@
     readySpare(i);
     const line=M.current.lines[i];
     if(M.playing)M.stop();
-    // iOS only allows sound straight from a tap, so wait for the clip.
     wanted=line.ready===false?i:null;
-    if(wanted!==null){M.refreshButtons();return}
+    readyPlayers(i);
+    if(wanted!==null){
+      // Get every player ready in this tap, then start once the clip is here.
+      setActive(i);
+      M.current.lines.forEach(l=>{if(l.sel&&!l.error)M.primeEl(l.mediaEl,l)});
+      const lesson=M.current,load=line._loadPromise;
+      load.then(ok=>{
+        if(wanted!==i||M.current!==lesson||line._loadPromise!==load)return;
+        wanted=null;
+        if(ok&&!M.playing&&!$("practiceScreen").classList.contains("hidden"))M.startFromLine(i,true);
+        else M.refreshButtons();
+      });
+      M.refreshButtons();
+      return;
+    }
     // Inside this tap, allow every later line to start on its own.
     M.current.lines.forEach((l,n)=>{if(n!==i&&l.sel&&!l.error)M.primeEl(l.mediaEl,l)});
     M.startFromLine(i,false);
@@ -138,7 +218,7 @@
     const wave=line.wave;
     if(!wave||line.segment)return;
     try{
-      if(!line.waveBars)line.waveBars=M.wavBars(await (await fetch(line.mediaEl.src)).arrayBuffer());
+      if(!line.waveBars)line.waveBars=M.wavBars(await (await fetch(line.url)).arrayBuffer());
       if(!line.waveBars||line.wave!==wave)return;
       wave.querySelector(".bars").replaceChildren(...line.waveBars.map(n=>{
         const bar=document.createElement("i");
@@ -316,6 +396,7 @@
   /* Inside a tap, get enough players ready for the longest card.
      `starting` is the line this tap plays, which needs no help. */
   function readySpare(starting,going){
+    readyPlayers(starting<0?Math.max(0,pos):starting);
     if(stay?!going:!nextCard())return;
     let ready=spare.length;
     M.current.lines.forEach((line,i)=>{
@@ -328,7 +409,7 @@
   }
   function fillSpare(ready,cards){
     // A lesson not read yet has an unknown length, so allow for a long one.
-    const most=Math.max(...cards.map(c=>c.start?c.end-c.start+1:c.lesson.loaded?c.lesson.lines.length:100));
+    const most=Math.min(MOST,Math.max(...cards.map(c=>c.start?c.end-c.start+1:c.lesson.loaded?c.lesson.lines.length:MOST)));
     for(;ready<most;ready++){
       const m=document.createElement("audio");
       M.primeEl(m);
