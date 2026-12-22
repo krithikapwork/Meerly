@@ -154,7 +154,8 @@ with sync_playwright() as pw:
         checked=lambda: t.evaluate("[...document.querySelectorAll('#lines .check')].flatMap((b,i)=>b.getAttribute('aria-checked')==='true'?[i+4]:[])")
         box=lambda n: line(n).locator('.check').tap()
         box(6); box(8)
-        assert state()==5 and checked()==[6,7,8] # sound is not interrupted
+        assert state()==5 and checked()==[5,6,7,8] # sound is not interrupted
+        box(5); assert state()==5 and checked()==[6,7,8]
         tap('#stopBtn'); assert t.inner_text('#playLabel')=='Loop lines 6–8'
         tap('#playBtn'); assert state()==6
         line(7).locator('.caption-text').tap(); assert state()==7 and checked()==[6,7,8]

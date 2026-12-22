@@ -203,8 +203,9 @@ mode settings in the R2 student app. The teacher link is unchanged.
   the full library shows every line.
 - Three choices on the screen: **Repeat twice after teacher** (default),
   **Repeat once after teacher**, **Recite along**. Remembered on the device.
-- **Tap any line** to play from there. After its turns, the next line
-  plays, then the first again after the last, until Stop.
+- **Play** goes through every line shown, then starts again.
+- **Tap any line** to hear it. It is checked and loops until another line is
+  tapped. A tap always means "play this line"; only check boxes add lines.
 - **Check boxes** choose one line, or a few in a row, to loop. Checked
   lines are framed as one block and the button reads "Loop lines 1–3".
   Nothing checked plays every line. Checking a line stretches the block to

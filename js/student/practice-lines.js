@@ -222,7 +222,7 @@
       "Your turn"+(repeats()>1?" · "+turnNow+" of 2":"");
     if(wanted!==null&&M.current.lines[wanted]?.ready===false)
       return "Line "+(wanted+1)+" is still loading";
-    return loop?"Press Loop to repeat this block":"Tap a line to loop it, or play them all";
+    return loop?"Check more lines to add them":"Tap a line to hear it over and over";
   };
   M.paintSetup=function(){
     if(!M.playing&&loop&&$("playLabel").textContent!=="Loading…")
