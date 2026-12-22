@@ -347,7 +347,7 @@ $("write").hidden=!T.cloud.model;
 T.writeWords=async function(){
   const bare=T.editor.bare(),{pcm,rate,quiet}=T.editor.sound(),found=[];
   if(!bare.length)return T.editor.say("Every line has words already");
-  if(!await ask({title:"Write the words",button:"Write",
+  if(!await ask({title:"Auto generate the words",button:"Auto generate",
     text:"This makes a first draft for "+(bare.length===1?"1 line":bare.length+" lines")+" without words. Check every line. The first time, it downloads about 140 MB."}))return;
   const tell=t=>{$("busyText").textContent=t};let go=true;
   $("busyStop").onclick=()=>{go=false;tell("Stopping…")};

@@ -37,7 +37,7 @@ Nothing saved here reaches students until the owner publishes it.
   - **Text** is all the words in one box, a row for each line. It never moves a
     cut. Tapping the words or Edit starts typing.
 
-**Write the words** (in Text) makes a first draft for lines without words, in
+**Auto generate** (in Text) makes a first draft for lines without words, in
 both scripts, on the teacher's own device. The model is Vakyansh Sanskrit
 (sam_60, MIT licence); `js/teach/writer.js` turns its Devanagari into the plain
 English spelling. On Dhyana Slokam about 1 letter in 10 was wrong and many words

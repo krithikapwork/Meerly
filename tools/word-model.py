@@ -1,4 +1,4 @@
-"""Makes the three files behind "Write the words" in OUT:
+"""Makes the three files behind "Auto generate" in OUT:
 sanskrit-1.onnx, sanskrit-1.json and ort-1.31.1.wasm.
 
   pip install torch transformers onnx onnxruntime

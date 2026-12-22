@@ -1,4 +1,4 @@
-/* Write the words: a first draft of what is sung, made on this device.
+/* Auto generate: a first draft of what is sung, made on this device.
    The model (Vakyansh Sanskrit, MIT licence) writes Devanagari; the plain
    English spelling follows from it. Its files are fetched once and kept. */
 (function(T){
