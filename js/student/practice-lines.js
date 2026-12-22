@@ -233,16 +233,16 @@
   };
   M.paintSetup=function(){
     const every=allChosen();
-    if(!M.playing&&loop&&!every&&$("playLabel").textContent!=="Loading…")
+    if(!M.playing&&loop&&$("playLabel").textContent!=="Loading…")
       $("playLabel").textContent=loop.from===loop.to?"Loop line "+(loop.from+1):
         "Loop lines "+(loop.from+1)+"–"+(loop.to+1);
     all.setAttribute("aria-checked",every?"true":loop?"mixed":"false");
     all.textContent=every?"Clear all":"Select all";
     M.current.lines.forEach((l,i)=>{
       l.check?.setAttribute("aria-checked",String(inLoop(i)));
-      l.el?.classList.toggle("in-loop",!every&&inLoop(i));
-      l.el?.classList.toggle("loop-first",!every&&loop?.from===i);
-      l.el?.classList.toggle("loop-last",!every&&loop?.to===i);
+      l.el?.classList.toggle("in-loop",inLoop(i));
+      l.el?.classList.toggle("loop-first",loop?.from===i);
+      l.el?.classList.toggle("loop-last",loop?.to===i);
       if(l.wave&&(!M.playing||pos!==i))l.wave.style.setProperty("--read",l.start*100+"%");
     });
   };

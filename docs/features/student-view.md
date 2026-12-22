@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v67)
+## One practice screen (R2 student app, v68)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -214,8 +214,8 @@ mode settings in the R2 student app. The teacher link is unchanged.
   interrupts sound: a playing line finishes its turns, then the block plays.
   Tapping the words of a line in the block starts there; tapping a line
   outside it checks and loops that line instead.
-- **A lesson opens with every line shown already checked**, so Play covers
-  the whole assignment. Tapping a line then narrows the choice to that line.
+- **A lesson opens with every line shown already checked**, framed, and the
+  button reads "Loop lines 1–7", so it covers the whole assignment. Tapping a line then narrows the choice to that line.
 - **Box above line 1**: "Select all" goes back to every line; when all are
   checked it reads "Clear all". With nothing checked, Play still plays all.
 - **Short waveform** under the active line (playing or last tapped, the
