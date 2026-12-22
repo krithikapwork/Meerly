@@ -7,7 +7,7 @@ import worker from "../worker/index.mjs";
 /* ---- page rules ---- */
 const el={textContent:"",src:""};
 const window={};
-vm.runInNewContext(["shared/helpers","teach/core","teach/writer"].map(f=>readFileSync(new URL("../js/"+f+".js",import.meta.url),"utf8")).join("\n"),
+vm.runInNewContext(["shared/helpers","teach/core","teach/writer","teach/compare"].map(f=>readFileSync(new URL("../js/"+f+".js",import.meta.url),"utf8")).join("\n"),
   {window,location:{hash:""},navigator:{},document:{querySelectorAll:()=>[el],querySelector:()=>null},Float32Array,DataView,ArrayBuffer});
 const T=window.MeerlyTeach,plain=x=>JSON.parse(JSON.stringify(x));
 /* tones with silences: [seconds of sound, seconds of silence] */
@@ -63,6 +63,20 @@ test("lesson names that would break a folder or a practice list are refused",()=
   assert.equal(T.nameProblem("Bhishma Stuti"),"");
 });
 
+test("changes: an edited line is one change, added and removed lines don't shift the rest",()=>{
+  const v=(...w)=>w.map(x=>({w:[x,""]})),pair=(a,b)=>plain(T.pairLines(v(...a),v(...b)));
+  assert.deepEqual(pair(["a","b","c"],["a","x","c"]),[[0,0],[1,1],[2,2]]);
+  assert.deepEqual(pair(["a","b","c"],["a","n","b","c"]),[[0,0],[-1,1],[1,2],[2,3]]);
+  assert.deepEqual(pair(["a","b","c"],["b","c"]),[[0,-1],[1,0],[2,1]]);
+  assert.deepEqual(pair([],["a"]),[[-1,0]]);
+  assert.deepEqual(plain(T.diff(["a","b"],["b","a"])).map(x=>x[0]).sort(),["gone","new","same"]);
+});
+test("changes: saving a clip again sounds the same, a moved cut does not",()=>{
+  const rate=24000,pcm=Float32Array.from({length:rate*2},(_,i)=>Math.sin(i*.05)*Math.sin(i*.0007)*.4),cut=(a,b)=>({pcm:pcm.slice(a,b),rate});
+  const again={rate,pcm:Float32Array.from(cut(0,rate).pcm,x=>Math.round(x*32767)/32768)};
+  assert.equal(T.sameSound(cut(0,rate),again),true);
+  assert.equal(T.sameSound(cut(0,rate),cut(0,rate+2400)),false);assert.equal(T.sameSound(cut(0,rate),cut(2400,rate+2400)),false);
+});
 /* ---- the online service ---- */
 const PASS="a long test passcode",TEACH="a teachers passcode",CLASS="meerly-class-test-one",id="01234567-89ab-cdef-0123-456789abcdef";
 function setup(){

@@ -14,6 +14,11 @@ Nothing saved here reaches students until the owner publishes it.
   changes the student app on the same device. Leaving a view stops its sound.
 - **Changes** (in Preview) lists what is waiting. With the owner's passcode each
   has Publish, one at a time. A practice waits for its new lesson.
+  Above Publish it shows what is different from live (`js/teach/compare.js`):
+  the practice, note and list row by row, and for a lesson only the lines whose
+  words or sound changed, with Play old and Play new. Sound is compared by the
+  line's times when both versions come from the same recording, else by
+  reading both clips.
 - **Edit** has this week's practice as text, a note for students, the lesson
   list (dots move, pencil edits, trash moves to the backup folder, + adds) and
   unfinished work on this device. Whatever changed has Revert to live.

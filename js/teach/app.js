@@ -191,32 +191,82 @@ function listChange(c){
   const moved=c.lessons.filter(n=>next.includes(n)).join("\n")!==next.filter(n=>c.lessons.includes(n)).join("\n");
   return gone.length||came.length||moved?{gone,came,moved,next}:null;
 }
+/* The practice and its note as rows, to set live and new side by side. */
+const said=(r,message)=>[...r.items.map(x=>x.lessonName+", "+(x.start===x.end?"line "+x.start:"lines "+x.start+"-"+x.end)),...(message?["Note: "+message]:[])];
+const rowsOf=(a,b)=>T.diff(a,b).map(([m,i,j])=>[m,m==="gone"?a[i]:b[j]]);
+const SIGN={gone:"−",new:"+",moved:"↕",same:""},SAY={gone:"Removed",new:"Added",moved:"Moved",same:""};
+function diffRow([m,text,why]){
+  const d=mk("div","d "+m),s=mk("span","sign",SIGN[m]);if(SAY[m])s.setAttribute("aria-label",SAY[m]);
+  const t=mk("span","");t.append(...[].concat(text));d.append(s,t);if(why)d.append(mk("small","",why));return d}
+/* One side of an edited line, with the words that differ marked. */
+function marked(a,b,side){
+  const cut=t=>t.match(/\S+\s*/g)||[],x=cut(a),y=cut(b);
+  return T.diff(x.map(t=>t.trim()),y.map(t=>t.trim())).filter(([m])=>m==="same"||m===side).map(([m,i,j])=>{const t=side==="gone"?x[i]:y[j];return m==="same"?document.createTextNode(t):mk("mark","",t)});
+}
+const HUSH=URL.createObjectURL(new Blob([T.wav(new Float32Array(240),24000,0,.01)],{type:"audio/wav"})),player=new Audio();let hearing=null;
+function hear(b,label,v){
+  const stop=()=>{if(hearing){hearing.textContent=hearing.dataset.label;hearing=null}player.pause()};
+  const same=hearing===b;stop();if(same)return;
+  hearing=b;b.dataset.label=label;b.textContent="Stop";
+  /* Phones only allow sound that starts with the tap, before the clip is here. */
+  player.src=HUSH;player.play().catch(()=>{});
+  v.bytes().then(async bytes=>{if(hearing!==b)return;const url=URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));
+    player.onended=()=>{URL.revokeObjectURL(url);if(hearing===b)stop()};player.src=url;await player.play()}).catch(e=>{if(hearing===b){stop();b.textContent="Couldn’t play"}});
+}
+/* The lines of a lesson that changed. Kept, so opening Changes again is quick. */
+const compared=new Map();
+async function lessonDiff(l,box){
+  const id=l.name+"\n"+l.change.at,status=mk("p","empty","Comparing…");box.replaceChildren(status);
+  try{
+    if(!compared.has(id))compared.set(id,await T.compare(l.name,home.classes,!l.live,decode,(n,of)=>{status.textContent="Comparing "+n+" of "+of;return box.isConnected&&$("changeBox").open}));
+    if(!box.isConnected||!$("changeBox").open){compared.delete(id);return}
+    const all=compared.get(id);
+    if(!all)return status.textContent="This lesson isn’t in a class, so it can’t be compared";
+    if(!all.length)return status.textContent="Every line is the same as live";
+    box.replaceChildren(...all.map(x=>{
+      const d=mk("div","line"),k=[0,1],moved=x.old&&x.now&&x.from!==x.to?" (was "+x.from+")":"";
+      d.append(mk("b","","Line "+(x.now?x.to+moved:x.from)+(!l.live?"":!x.old?", added":!x.now?", removed":x.sound?x.words?", words and sound":", sound":", words")));
+      for(const i of k){
+        const a=x.old?x.old.w[i]:"",b=x.now?x.now.w[i]:"";
+        if(a===b){if(a&&!x.words)d.append(diffRow(["same",a]));continue}
+        if(a)d.append(diffRow(["gone",x.now?marked(a,b,"gone"):a]));
+        if(b)d.append(diffRow([l.live?"new":"same",x.old?marked(a,b,"new"):b]));
+      }
+      const r=mk("div","row"),button=(label,v)=>{const b=mk("button","",label,label+" sound, line "+(x.now?x.to:x.from),()=>hear(b,label,v));r.append(b)};
+      if(x.sound||!x.now)button("Play old",x.old);if(x.sound||!x.old)button(l.live?"Play new":"Play",x.now);
+      if(r.children.length)d.append(r);return d}));
+  }catch(e){compared.delete(id);status.textContent=e.message;status.className="bad"}
+}
 function waiting(){
   const many=home.classes.length>1,out=[],of=c=>many?className(c.code)+": ":"";
-  for(const l of home.lessons)if(l.change)out.push({title:l.name,tag:l.live?"Changed":"New",text:[lines(l.count)],x:{what:"lesson",name:l.name,at:l.change.at}});
+  for(const l of home.lessons)if(l.change)out.push({title:l.name,tag:l.live?"Changed":"New",text:[lines(l.count)],lesson:l,x:{what:"lesson",name:l.name,at:l.change.at}});
   for(const c of home.classes){
     if(c.practice){
       const r=T.checkPractice(c.next.assignment,home.lessons),first=r.items.map(x=>x.lessonName).filter((n,i,a)=>!isLive(n)&&a.indexOf(n)===i);
-      out.push({title:of(c)+"This week’s practice",text:[...(r.items.length?r.items.map(x=>x.lessonName+", "+(x.start===x.end?"line "+x.start:"lines "+x.start+"-"+x.end)):["No practice"]),...(c.next.note?["Note: "+c.next.note]:c.note?["Note removed"]:[])],
+      out.push({title:of(c)+"This week’s practice",text:[],rows:rowsOf(said(T.checkPractice(c.assignment,home.lessons),c.note),said(r,c.next.note)),
         warn:[...r.errors,...r.warnings],wait:first.length?"Publish "+first.join(" and ")+" first":"",x:{what:"practice",code:c.code,at:c.practice.at}});
     }
     const d=listChange(c);
-    if(d)out.push({title:of(c)+"Lesson list",text:[...d.gone.map(n=>"To backup: "+n),...d.came.map(n=>"Brought back: "+n),...(d.moved?["New order: "+d.next.join(", ")]:[])],
+    if(d)out.push({title:of(c)+"Lesson list",text:[],rows:rowsOf(c.lessons,d.next).filter(([m,n])=>m!=="gone"||d.gone.includes(n)).map(([m,n])=>m==="gone"?[m,n,"To backup"]:m==="new"?d.came.includes(n)?[m,n,"Brought back"]:["moved",n,"Moved"]:[m,n]),
       wait:T.checkPractice(c.assignment,home.lessons).items.some(x=>d.gone.includes(x.lessonName))?"Publish this week’s practice first":"",x:{what:"list",code:c.code,at:c.list.at}});
   }
   return out;
 }
-function paintChanges(){
-  const all=waiting();
+async function paintChanges(){
+  const all=waiting(),queue=[];
   $("changeList").replaceChildren(...(all.length?all.map(w=>{
     const d=mk("section","change"),top=mk("div","top");top.append(mk("h3","",w.title));if(w.tag)top.append(tag(w.tag));
-    d.append(top,...w.text.map(t=>mk("p","",t)));if(w.warn&&w.warn.length){const b=mk("div","warn");b.append(...w.warn.map(t=>mk("p","",t)));d.append(b)}
+    d.append(top,...w.text.map(t=>mk("p","",t)));
+    if(w.rows)d.append(...(w.rows.length?w.rows.map(diffRow):[mk("p","empty","No practice")]));
+    if(w.lesson){const b=mk("div","lines");d.append(b);queue.push([w.lesson,b])}if(w.warn&&w.warn.length){const b=mk("div","warn");b.append(...w.warn.map(t=>mk("p","",t)));d.append(b)}
     if(w.wait)d.append(mk("p","wait",w.wait));
     else if(T.cloud.owner())d.append(mk("button","main","Publish","Publish "+w.title,()=>publish(w)));
     return d}):[empty("No changes")]));
+  for(const [l,b] of queue)if(b.isConnected)await lessonDiff(l,b);
 }
-$("changes").onclick=()=>{$("changeNote").textContent="";paintChanges();$("changeBox").showModal()};
+$("changes").onclick=()=>{$("changeNote").textContent="";$("changeBox").showModal();paintChanges()};
 $("changeNo").onclick=()=>$("changeBox").close();
+$("changeBox").onclose=()=>{player.pause();hearing=null};
 async function publish(w){
   const say=(t,bad)=>{$("changeNote").textContent=t;$("changeNote").className=bad?"bad":""};
   $("changeList").querySelectorAll("button").forEach(b=>b.disabled=true);$("changeNo").disabled=true;say("Publishing "+w.title+"…");
