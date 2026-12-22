@@ -183,7 +183,10 @@ with sync_playwright() as pw:
         box(9); box(5); assert state()==7 and checked()==[5,7,9]
         assert t.locator('.in-loop').count()==3 and looped()=='false'
         tap('#stopBtn'); assert t.is_enabled('#playBtn')
-        tap('#playBtn'); assert state()==5
+        tap('#playBtn'); assert state()==7 # carries on where it stopped
+        tap('#stopBtn'); box(7); tap('#playBtn'); assert state()==9
+        tap('#stopBtn'); box(9); box(7); tap('#playBtn'); assert state()==5
+        box(9)
         tap('#repeatLesson'); assert looped()=='true' and state()==5
         tap('#stopBtn'); tap('#repeatLesson'); assert looped()=='false'
         snap('range')

@@ -74,7 +74,13 @@
   };
   M.playStartIndex=()=>{
     const lines=playable();
-    return lines.includes(M.resumeIdx)?M.resumeIdx:lines[0]??-1;
+    // After Stop, carry on from that line, or the next one still checked.
+    return lines.find(i=>i>=(M.resumeIdx??0))??lines[0]??-1;
+  };
+  M.stopHere=()=>{
+    const at=pos;
+    M.stop();
+    if(at>=0)M.resumeIdx=at;
   };
 
   function play(i){

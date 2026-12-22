@@ -17,7 +17,7 @@
     else if (M.useR2) M.ytPlayFrom(M.playStartIndex());
     else M.ytPlayFrom(-1);
   };
-  M.$("stopBtn").onclick = function () { M.stop() };
+  M.$("stopBtn").onclick = function () { M.stopHere ? M.stopHere() : M.stop() };
   M.startFromLine = function (idx, fromTimer) {
     if (M.ytIsActive()) { M.ytPlayFrom(idx); return }
     origStart(idx, fromTimer);

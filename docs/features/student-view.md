@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v85)
+## One practice screen (R2 student app, v86)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -211,6 +211,8 @@ mode settings in the R2 student app. The teacher link is unchanged.
   nothing checked Play is disabled until a line is tapped or checked.
 - **The playing line** is larger and stays in the middle of the list, and the
   others fade back.
+- **Stop** remembers the line: Play carries on from there. After playing to
+  the end, or reopening the lesson, it starts from the first checked line.
 - Checking never interrupts sound; clearing the last checked line stops it.
 - **New releases** load by themselves: Meerly checks when it opens, comes back
   into view or returns to home, and reloads only on a quiet home page.
