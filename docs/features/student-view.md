@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v88)
+## One practice screen (R2 student app, v89)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -261,7 +261,8 @@ mode settings in the R2 student app. The teacher link is unchanged.
   still open, with the audio that finished downloading. Home says "No
   internet" with **Retry**, and reloads itself when the connection returns.
   Lists and captions are always read fresh when online.
-- **Voice during "Your turn"** is set behind the home gear: Off, Soft
+- **Playback settings** behind the home gear has "When it's my turn, play
+  the voice": Off, Soft
   (default), Medium or Loud. Saved on the device. YouTube lessons on iPhone
   are always silent in these turns, because iOS does not allow the change.
 - Code: `practice-lines.js`, `views.js`, `downloads.js`, `lessons-drive.js`.
