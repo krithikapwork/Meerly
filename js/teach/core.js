@@ -111,6 +111,27 @@ T.wordsDown=function(L,i,k){
   const flow=over.length>1?[...w.slice(0,-1),[over[0],w[w.length-1][1]],[over.slice(1).join("\n"),0]]:[...w.slice(0,i),["",0],...w.slice(i)];
   L.forEach((l,x)=>{[l.w[k],l.j[k]]=flow[x]});
 };
+/* A stretch without its silences: every quiet spell of .3 s or more goes,
+   apart from a moment at each side so the voice isn't clipped. */
+T.silences=quiet=>quiet.filter(q=>q[1]-q[0]>=.3).map(q=>[q[0]+PAD,q[1]-PAD]);
+T.pieces=function(quiet,s,e){
+  const out=[];let from=s;
+  for(const [a,b] of T.silences(quiet)){
+    if(b<=s||a>=e||Math.min(b,e)-Math.max(a,s)<.1)continue;
+    if(a-from>.02)out.push([from,a]);
+    from=Math.max(from,b);
+  }
+  if(e-from>.02)out.push([from,e]);
+  return out.length?out:[[s,e]];
+};
+/* One line's clip, with or without its silences. */
+T.clip=function(pcm,rate,l,quiet){
+  if(!quiet)return T.wav(pcm,rate,l.s,l.e);
+  const parts=T.pieces(quiet,l.s,l.e).map(([a,b])=>pcm.subarray(Math.round(a*rate),Math.round(b*rate)));
+  const all=new Float32Array(parts.reduce((n,p)=>n+p.length,0));let at=0;
+  for(const p of parts){all.set(p,at);at+=p.length}
+  return T.wav(all,rate,0,all.length/rate);
+};
 /* 16-bit mono WAV of one stretch. */
 T.wav=function(pcm,rate,s,e){
   const a=Math.max(0,Math.round(s*rate)),n=Math.max(0,Math.min(pcm.length,Math.round(e*rate))-a);
@@ -122,10 +143,11 @@ T.wav=function(pcm,rate,s,e){
   return d.buffer;
 };
 /* The text files of a lesson, in the format the student app reads. */
-T.texts=function(L,source){
+T.TIGHT="Silences removed";
+T.texts=function(L,source,tight){
   const C=window.MeerlyCaptions,file=k=>C.serialize(L.map(l=>l.w[k])),out={"captions.txt":file(0)};
   if(L.some(l=>l.w[1].trim()))out["captions-devanagari.txt"]=file(1);
-  if(source)out["lines.txt"]=["Meerly full-song lesson",source].concat(L.map(l=>window.MeerlyTime.fmt(l.s)+"-"+window.MeerlyTime.fmt(l.e))).join("\n")+"\n";
+  if(source)out["lines.txt"]=["Meerly full-song lesson",source].concat(L.map(l=>window.MeerlyTime.fmt(l.s)+"-"+window.MeerlyTime.fmt(l.e)),tight?[T.TIGHT]:[]).join("\n")+"\n";
   return out;
 };
 const RANGE=/^(?:lines?\s*)?(\d+)\s*(?:[-–—]\s*(\d+))?$/i;

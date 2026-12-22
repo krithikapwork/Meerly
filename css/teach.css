@@ -30,18 +30,20 @@ h2{font:500 23px/1.15 Newsreader,Georgia,serif;margin:0 0 8px}
 #editor{height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:#fffaf0}
 nav{display:flex;background:var(--maroon);padding:0 var(--side)}
 nav button{flex:1;border:0;border-radius:12px 12px 0 0;background:transparent;color:#f3ddba}nav button[aria-current]{background:var(--soft);color:var(--maroon)}
-#top{padding:10px var(--side);border-bottom:1px solid var(--line);background:var(--soft);display:grid;gap:8px}
-.st1 #top{flex:1;align-content:start;overflow-y:auto}.st1 .s2,.st2 .s1{display:none!important}
-.g{display:grid;gap:8px}
+.st1 .s2,.st2 .s1{display:none!important}
+#parts{padding:8px var(--side) 0;background:var(--soft)}
+#picture{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:10px var(--side);background:var(--soft)}
+#dock{padding:8px var(--side);border-top:1px solid var(--line);background:var(--soft);display:grid;gap:8px;flex:none}
+#info{font-size:15px;min-height:21px}#from{color:var(--dim);font-variant-numeric:tabular-nums}
 canvas{display:block;width:100%;border-radius:10px;background:var(--card);touch-action:pan-y}
-#wave{height:clamp(170px,36dvh,440px);cursor:ew-resize}
-#map{height:26px;border-radius:6px;cursor:grab;touch-action:none}
-.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tools button{min-height:60px;font-size:19px;gap:8px}
+#wave{flex:1;min-height:120px;height:0;cursor:ew-resize}
+#map{height:26px;flex:none;border-radius:6px;cursor:grab;touch-action:none}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tools button{min-height:52px;font-size:19px;gap:8px}
 #cut{border:2px solid #c8201a;color:#a3120d}#glue{border:2px solid var(--gold)}
 .ev,.nud{display:flex;align-items:center;gap:6px}
 .ev input{width:58px;height:44px;font:600 16px Figtree,sans-serif;text-align:center;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
 .sw{display:flex}.sw button{border-radius:0;font-size:14px;padding:0 12px}.sw button+button{border-left:0}.sw button:first-child{border-radius:12px 0 0 12px}.sw button:last-child{border-radius:0 12px 12px 0}
-:is(.sw,#parts) button[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}
+:is(.sw button,#parts button,#tight)[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}
 #say{color:var(--dim);font-size:15px}#say.bad{color:#a3231f}
 #clock{font-variant-numeric:tabular-nums;color:var(--dim)}
 #list{flex:1;overflow-y:auto;padding:12px var(--side)}
@@ -51,18 +53,22 @@ canvas{display:block;width:100%;border-radius:10px;background:var(--card);touch-
 .tx{flex:1}
 .tx textarea{display:block;width:100%;font:19px/1.35 Newsreader,Georgia,serif;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:8px;padding:8px;resize:none;overflow:hidden}
 .tx textarea:focus,.on .tx textarea,.tx textarea:placeholder-shown{background:var(--card);border-color:var(--line)}
-.ends{display:none;flex-basis:100%;gap:8px;justify-content:space-between;align-items:center}.on .ends{display:flex}.ends time{min-width:50px;text-align:center;font-variant-numeric:tabular-nums}
-.c.on{flex-wrap:wrap}.c.on .tx{flex:1 1 200px}
-#from{color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums;margin-bottom:-4px}
+.c{position:relative}.c .bin{color:var(--maroon)}
+.ends{display:flex;gap:16px;align-items:center;flex:none}.ends .nud{gap:2px}.ends time{min-width:50px;text-align:center;font-variant-numeric:tabular-nums}
+/* where the sound is in this line, and the join that glue would make */
+.c.on::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--at,0);background:#1d5fbf;border-radius:3px}
+.c.glue{box-shadow:0 -6px 0 -2px var(--gold)}
 footer{border-top:1px solid var(--line);background:var(--card);padding:8px var(--side) calc(8px + env(safe-area-inset-bottom));flex:none}
 
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:20px;width:min(420px,calc(100vw - 32px))}
 dialog::backdrop{background:#3d0a1399}
 dialog p{margin:0 0 12px}dialog input{width:100%;height:48px;font:17px Figtree,sans-serif;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);margin-bottom:12px}
 #askError:empty{display:none}#offerList button,#offerNo{width:100%;margin-bottom:8px;min-height:48px}#busyText{margin:0;text-align:center;font-size:18px}
+@media(min-width:761px){#dock{grid-template-columns:auto 1fr}#info,.tools{grid-column:1/-1}}
+@media(max-width:760px){
+ .c{flex-wrap:wrap;row-gap:4px}.c .tx{flex:1 1 150px}.c .bin{order:1}.c .ends{order:2;flex-basis:100%;justify-content:space-between;padding-left:34px}
+}
 @media(max-width:640px){
- h1{font-size:21px}#top{padding-block:8px;gap:6px}.row{gap:6px}#editor button{padding:0 10px;font-size:14px}#editor button.sq{padding:0;font-size:22px}
- #editor .tools button{font-size:18px}
- .ends{gap:4px!important}.ends .nud{gap:0}#editor .ends .sq{width:40px}.ends time{min-width:48px!important;font-size:14px}
- #wave{height:clamp(170px,34dvh,360px)}
+ h1{font-size:21px}.row{gap:6px}#editor button{padding:0 10px;font-size:14px}#editor button.sq{padding:0;font-size:22px}
+ #editor .tools button{font-size:18px}#dock{padding-block:6px;gap:6px}#picture{padding-block:8px}
 }

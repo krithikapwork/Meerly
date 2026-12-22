@@ -186,3 +186,13 @@ test("leaving out a piece keeps every word, and putting it back undoes that",()=
   T.wordsUp(L,3,0);L.pop();assert.deepEqual(L.map(l=>l.w[0]),["a","b","c\nd"]);
   L.push(T.line(3,4));T.wordsDown(L,3,0);assert.deepEqual(L.map(l=>l.w[0]),["a","b","c","d"]);
 });
+test("silences can be taken out of a line, and the lesson remembers it",()=>{
+  const p=T.pieces(quiet,3.44,5.96);               // the line with the breath
+  assert.equal(p.length,2);assert.ok(Math.abs(p[0][1]-4.56)<.05&&Math.abs(p[1][0]-4.84)<.05,JSON.stringify(p));
+  const l=T.line(3.44,8.4),whole=T.clip(song[0],8000,l,null).byteLength,tight=T.clip(song[0],8000,l,quiet).byteLength;
+  assert.ok(Math.abs((whole-tight)/16000-1.16)<.1,String((whole-tight)/16000));
+  const t=T.texts([T.line(0,1)],"x.m4a",true)["lines.txt"];
+  assert.match(t,/Silences removed\n$/);
+  const FSw={};vm.runInNewContext(readFileSync(new URL("../js/shared/full-song.js",import.meta.url),"utf8"),{window:FSw});
+  assert.equal(FSw.MeerlyFullSong.parseManifest(t).lines.length,1);
+});

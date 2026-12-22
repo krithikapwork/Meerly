@@ -1,10 +1,11 @@
-/* Sound and Words tabs for one lesson. T.editor.open(lesson, pcm, rate)
-   edits lesson.state = {parts:[{a,b,L,src,moved}],p,cur,k}: a part is a
+/* Wave and Lines: two views of one lesson over the same controls. T.editor.open(lesson, pcm, rate)
+   edits lesson.state = {parts:[{a,b,L,src,moved}],p,cur,k,tight}: a part is a
    stretch of the recording, src holds pasted rows until every row has a line,
-   and skip lists the pieces that are left out of the lesson. */
+   and skip lists the pieces that are left out of the lesson. tight means
+   silences are left out of every line. */
 (function(T){
 const $=i=>document.getElementById(i),MIN=T.MIN;
-let S,P,lesson,pcm,rate,dur,peaks,quiet,pos=0,v0=0,vd=1,hist=[],step=1,one=true,speed=.75;
+let S,P,lesson,pcm,rate,dur,peaks,quiet,pos=0,v0=0,vd=1,hist=[],step=1,speed=1,hush=[];
 const au=new Audio();let url=null,playing=false,only=false,loop=-1,held=null,gap,stopAt=0,from0=0,run=0;
 const L=()=>P.L,both=f=>[0,1].forEach(f),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const first=()=>S.parts.slice(0,S.p).reduce((n,p)=>n+p.L.length,0);
@@ -37,7 +38,8 @@ function rematch(was){both(k=>{if(was[k])T.fill(L(),P.src[k],k);else P.src[k]=nu
 /* Lines and left out pieces together, in the order they are heard. */
 const seq=()=>L().map((l,i)=>({s:l.s,e:l.e,i,o:l})).concat(P.skip.map(x=>({s:x.s,e:x.e,i:-1,o:x}))).sort((a,b)=>a.s-b.s);
 const red=(q,j)=>(q[j-1].e+q[j].s)/2;
-function near(q){let b=-1,d=1e9;for(let j=1;j<q.length;j++){const x=Math.abs(red(q,j)-pos);if(x<d){d=x;b=j}}return b}
+/* Lines shows no left out pieces, so there only two lines can be glued. */
+function near(q){let b=-1,d=1e9;for(let j=1;j<q.length;j++){if(step===2&&(q[j-1].i<0||q[j].i<0))continue;const x=Math.abs(red(q,j)-pos);if(x<d){d=x;b=j}}return b}
 function cut(){
   const late=playing?.15*speed:0,c=T.cutPoint(quiet,pos,late),q=seq(),holds=t=>q.find(x=>t>=x.s&&t<x.e);
   const it=holds(c.at)||holds(pos);
@@ -51,7 +53,7 @@ function cut(){
 const here=i=>{const x=at(pos);S.cur=x<0?i:x};
 /* Glue takes away the red line with the gold outline. Glued to a line, a left out piece is back in. */
 function glue(){
-  const q=seq(),j=near(q);if(j<0)return;
+  const q=seq(),j=near(q);if(j<0)return say("Nothing to glue here");
   const a=q[j-1],b=q[j],was=off();keep();P.moved=true;
   if(a.i>=0&&b.i>=0){both(k=>T.joinWords(a.o,b.o,k));a.o.e=b.e;L().splice(b.i,1);rematch(was)}
   else{
@@ -80,12 +82,15 @@ function putBack(x){
   both(k=>{if(P.src[k])T.fill(L(),P.src[k],k);else if(x.w){l.w[k]=x.w[k];l.j[k]=x.j[k]}else T.wordsDown(L(),i,k)});
   S.cur=i;render();say("");
 }
-/* Delete on the Words tab: the line goes together with its words. */
+/* Trash in Lines: the line goes together with its words. Other lines play on. */
 function remove(i){
   if(L().length<2)return;
-  const was=off(),l=L()[i];stop();keep();P.moved=true;L().splice(i,1);
+  const was=off(),l=L()[i],now=playing&&pos>=l.s&&pos<l.e;keep();
+  if(loop===i||now&&only)stop();else if(now)play(l.e,P.b);P.moved=true;L().splice(i,1);
   P.skip.push({s:l.s,e:l.e,w:l.w,j:l.j});rematch(was);
-  S.cur=Math.min(i,L().length-1);pos=L()[S.cur].s;render();say("");
+  if(loop>i)loop--;
+  if(playing){if(S.cur>i)S.cur--}else{S.cur=Math.min(i,L().length-1);pos=L()[S.cur].s}
+  render(null,true);say("");
 }
 /* Move one end of a line. What touches it moves too; nothing overlaps. */
 function edge(i,end,t){
@@ -100,7 +105,9 @@ function edge(i,end,t){
   l[end]=t;
 }
 function nudge(i,end,d){
-  const on=loop===i;keep();P.moved=true;edge(i,end,L()[i][end]+d);S.cur=i;render();
+  const on=loop===i,other=loop>=0&&!on||playing&&!only;keep();P.moved=true;edge(i,end,L()[i][end]+d);
+  if(other){if(loop>=0)stopAt=L()[loop].e;render(null,true);return} // heard later: something else is playing
+  S.cur=i;render(null,true);
   const l=L()[i],from=end==="s"?l.s:Math.max(l.s,l.e-1.2);
   if(on)again(i,from);else play(from,end==="s"?Math.min(l.e,l.s+1.2):l.e,true);
 }
@@ -152,7 +159,7 @@ function parts(){
   $("parts").replaceChildren(...(many?S.parts.map((p,i)=>{const b=mk("button","","Part "+(i+1),"",()=>part(i));b.setAttribute("aria-pressed",i===S.p);return b}):[]),
     ...(many?[mk("span","sp"),mk("button","","Join parts","",joinParts)]:[]));
   $("parts").hidden=!many;
-  $("rest").textContent="Move the rest to part "+(S.p+2);$("rest").disabled=L().length<2;
+  $("rest").hidden=P.b-P.a<600;$("rest").disabled=L().length<2;
 }
 
 /* ---- words ---- */
@@ -176,7 +183,7 @@ function enter(i,a,b){
   const rest=v.slice(b).trim(),middle=a>0&&a===b&&/\S/.test(v[a-1]||" ")&&/\S/.test(v[a]||" ");
   l.w[k]=v.slice(0,a).trim();
   if(rest){n.w[k]=(rest+(n.w[k]?n.j[k]?"":/\n/.test(rest)?"\n":" ":"")+n.w[k]).trim();n.j[k]=middle?1:0}
-  const go=loop>=0&&one;if(go){stop();S.cur=i+1}
+  const go=loop>=0;if(go){stop();S.cur=i+1}
   render([i+1,0]);say("");if(go){again(i+1);mark()}
 }
 
@@ -195,7 +202,7 @@ function toggle(i){
   const l=L()[i],h=held;held=null;S.cur=i;again(i,h&&h[0]===i&&h[1]>l.s&&h[1]<l.e-.15?h[1]:l.s);mark();
 }
 function icons(){
-  $("play").textContent=playing&&!only?"Stop":"Play";
+  $("play").textContent=playing||loop>=0?"Stop":"Play";
   document.querySelectorAll(".pl").forEach(b=>{const i=+b.dataset.i,on=i===loop;b.innerHTML=on?PAUSE:PLAY;b.setAttribute("aria-label",(on?"Pause line ":"Play line ")+(first()+i+1))});
 }
 function tick(me){
@@ -203,13 +210,14 @@ function tick(me){
   if(!au.seeking)pos=clamp(au.currentTime,from0,stopAt);
   if(au.ended)pos=stopAt;
   /* playing on from a line passes over what is left out */
+  if(S.tight&&!au.seeking){const x=hush.find(x=>pos>=x[0]&&pos<x[1]-.03);if(x){pos=Math.min(stopAt,x[1]);if(x[1]<stopAt)au.currentTime=x[1]}}
   if(!only&&!au.seeking){const x=P.skip.find(x=>pos>=x.s&&pos<x.e-.05&&from0<x.s);if(x){if(x.e>=P.b-.1)pos=stopAt;else{pos=x.e;au.currentTime=x.e}}}
   if(!only){const i=at(pos);if(i>=0&&i!==S.cur){S.cur=i;mark()}}
   if(pos>v0+vd*.97||pos<v0)v0=view(pos-vd*.1);
   if(pos>=stopAt){
     if(loop<0)stop();
     else{const i=loop;playing=false;au.pause();
-      gap=setTimeout(()=>{if(loop!==i)return;if(one)again(i);else if(L()[i+1]){S.cur=i+1;again(i+1);mark()}else{stop();draw()}},one?350:200)}
+      gap=setTimeout(()=>{if(loop===i)again(i)},350)}
   }
   draw();requestAnimationFrame(()=>tick(me));
 }
@@ -218,7 +226,7 @@ function zoom(f,c){if(c==null)c=pos;if(c<v0||c>v0+vd)c=v0+vd/2;const r=(c-v0)/vd
 function seek(t){t=clamp(t,P.a,P.b-.05);const on=playing&&!only;pos=t;const i=at(t);if(i>=0)S.cur=i;if(on)play(t,P.b);else stop();mark()}
 
 /* ---- drawing ---- */
-const icon=d=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="'+d+'"/></svg>',PLAY=icon("M7 4v16l13-8z"),PAUSE=icon("M6 4h4v16H6zM14 4h4v16h-4z");
+const icon=d=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="'+d+'"/></svg>',PLAY=icon("M7 4v16l13-8z"),PAUSE=icon("M6 4h4v16H6zM14 4h4v16h-4z"),TRASH=icon("M9 3h6l1 2h5v2H3V5h5zM5 9h14l-1 12H6zM9 11v8h2v-8zM13 11v8h2v-8z");
 const fmt=t=>{const c=Math.round(Math.max(0,t)*10);return Math.floor(c/600)+":"+String(Math.floor(c%600/10)).padStart(2,"0")+"."+c%10};
 function fit(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}
   const g=c.getContext("2d");g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return[g,w,h]}
@@ -236,12 +244,21 @@ function bars(g,w,h,a,d,gapx){
 const TOP=32;
 let buttons=[];
 function draw(){
-  if(!P||step!==1)return;
+  if(!P)return;
+  $("clock").textContent=fmt(pos-P.a)+" / "+fmt(P.b-P.a);
+  const f=start();$("from").textContent=!f&&pos<=L()[0].s+.05?"":"Split from "+fmt(pos-P.a);
+  if(step===2){
+    const l=L()[S.cur],c=$("list").children[S.cur],q=seq(),j=near(q),under=j<0?-1:q[j].i;
+    if(c)c.style.setProperty("--at",clamp((pos-l.s)/(l.e-l.s),0,1)*100+"%");
+    [...$("list").children].forEach((x,i)=>x.classList.toggle("glue",i===under));
+    return;
+  }
   let [g,w,h]=fit($("wave"));if(!w)return;
   g.fillStyle="#ead7ac";g.fillRect(0,0,w,TOP);g.translate(0,TOP);h-=TOP;
   const X=t=>(t-v0)/vd*w,q=seq(),target=near(q),n0=first(),thick=clamp(w*(P.b-P.a)/vd/q.length*.15,1,5);
   q.forEach(l=>{const a=X(l.s),b=X(l.e);if(b<0||a>w)return;g.fillStyle=l.i<0?"#e3dcd2":l.i===S.cur?"#f3d48c":"#f8edd3";g.fillRect(a,0,b-a,h)});
   bars(g,w,h,v0,vd,3);
+  if(S.tight){g.fillStyle="#fffdf6e8";hush.forEach(([a,b])=>{if(X(b)>0&&X(a)<w)g.fillRect(X(a),0,X(b)-X(a),h)})}
   buttons=[];
   q.forEach((l,i)=>{
     const a=i?X(red(q,i)):Math.max(0,X(l.s)),b=i<q.length-1?X(red(q,i+1)):w,x0=Math.max(0,a),x1=Math.min(w,b);
@@ -265,20 +282,18 @@ function draw(){
   const len=P.b-P.a;[g,w,h]=fit($("map"));bars(g,w,h,P.a,len,2);
   g.fillStyle="#d31f17";if(w/q.length>5)for(let i=1;i<q.length;i++)g.fillRect((red(q,i)-P.a)/len*w-1,0,2,h);
   g.strokeStyle="#6d1220";g.lineWidth=2;g.strokeRect(1+(v0-P.a)/len*(w-2),1,Math.max(6,vd/len*(w-2)),h-2);
-  $("clock").textContent=fmt(pos-P.a)+" / "+fmt(len);
-  const i=start();$("from").textContent=!i&&pos<=L()[0].s+.05?"From the start":"From "+fmt(pos-P.a);
 }
 function mk(tag,c,text,label,f){const b=document.createElement(tag);if(c)b.className=c;if(text!=null)b.textContent=text;if(label)b.setAttribute("aria-label",label);if(f)b.onclick=e=>{e.stopPropagation();f()};return b}
 T.mk=mk;
-function mark(){
+function mark(stay){
   if(step===2){const box=$("list");[...box.children].forEach((e,i)=>e.classList.toggle("on",i===S.cur));
-    const on=document.activeElement.closest&&document.activeElement.closest(".c")||box.querySelector(".on");if(on)on.scrollIntoView({block:"nearest"})}
+    const on=document.activeElement.closest&&document.activeElement.closest(".c")||box.querySelector(".on");if(on&&!stay)on.scrollIntoView({block:"nearest"})}
   draw();
 }
 function size(t){t.style.height="auto";t.style.height=t.scrollHeight+2+"px"}
-function render(focus){
+function render(focus,stay){
   S.cur=clamp(S.cur,0,L().length-1);parts();
-  $("glue").disabled=L().length+P.skip.length<2;$("undo").disabled=!hist.length;$("k0").setAttribute("aria-pressed",S.k===0);$("k1").setAttribute("aria-pressed",S.k===1);
+  $("glue").disabled=L().length+P.skip.length<2;$("undo").disabled=!hist.length;$("k0").setAttribute("aria-pressed",S.k===0);$("k1").setAttribute("aria-pressed",S.k===1);$("tight").setAttribute("aria-pressed",!!S.tight);
   if(step===1){draw();return}
   const box=$("list"),top=box.scrollTop,k=S.k,n0=first();
   box.replaceChildren(...L().map((l,i)=>{
@@ -296,29 +311,29 @@ function render(focus){
     t.onkeydown=e=>{
       if(e.key==="Backspace"&&!t.selectionStart&&!t.selectionEnd&&i){e.preventDefault();keep();P.src[k]=null;const p=L()[i-1].w[k].length;T.joinWords(L()[i-1],l,k);l.w[k]="";l.j[k]=0;render([i-1,p]);say("")}
       else if((e.key==="ArrowUp"||e.key==="ArrowDown")&&!e.shiftKey){const n=$("w"+(i+(e.key==="ArrowUp"?-1:1)));if(n&&t.scrollHeight<60){e.preventDefault();n.focus()}}};
-    x.append(t);const d=mk("button","","Delete","Delete line "+(n0+i+1),()=>remove(i));d.disabled=L().length<2;
+    x.append(t);const d=mk("button","sq bin","","Delete line "+(n0+i+1),()=>remove(i));d.innerHTML=TRASH;d.disabled=L().length<2;
     /* The line's own times: start on the left, end on the right. */
     const time=end=>{const v=mk("span","nud"),name=(end==="s"?"Start":"End")+" of line "+(n0+i+1);
       v.append(mk("button","sq","−",name+" earlier",()=>nudge(i,end,-.1)),mk("time","",fmt(l[end]-P.a)),mk("button","sq","+",name+" later",()=>nudge(i,end,.1)));return v};
-    const e=mk("div","ends");e.append(time("s"),d,time("e"));
-    c.append(mk("b","",n0+i+1),b,x,e);return c}));
+    const e=mk("div","ends");e.append(time("s"),time("e"));
+    c.append(mk("b","",n0+i+1),b,x,e,d);return c}));
   box.querySelectorAll("textarea").forEach(size);box.scrollTop=top;
   if(focus&&$("w"+focus[0])){const t=$("w"+focus[0]);t.focus();t.setSelectionRange(focus[1],focus[1])}
-  icons();mark();
+  icons();mark(stay);
 }
 function tab(n){stop();step=n;$("editor").className=n===1?"st1":"st2";
   document.querySelectorAll("[data-step]").forEach(b=>+b.dataset.step===n?b.setAttribute("aria-current","step"):b.removeAttribute("aria-current"));
   say("");render()}
 
 /* ---- buttons ---- */
-$("play").onclick=()=>{if(playing&&!only){stop();draw()}else play(pos>=P.b-.1?P.a:pos,P.b)};
+/* Play goes on from the cursor; the button on a line repeats that line. */
+$("play").onclick=()=>{if(playing||loop>=0){stop();draw()}else play(pos>=P.b-.1?P.a:pos,P.b)};
 $("cut").onclick=cut;$("glue").onclick=glue;$("auto").onclick=()=>split();$("rest").onclick=moveRest;
 $("every").onclick=()=>{const n=clamp(parseFloat($("sec").value)||5,1,600);$("sec").value=n;split(n)};
 $("speed").replaceChildren(...[.5,.75,1].map(v=>{const b=mk("button","",v+"×","Speed "+v,()=>{speed=v;au.defaultPlaybackRate=au.playbackRate=v;[...$("speed").children].forEach(x=>x.setAttribute("aria-pressed",x===b))});b.setAttribute("aria-pressed",v===speed);return b}));
-const way=o=>{one=o;$("mone").setAttribute("aria-pressed",o);$("mall").setAttribute("aria-pressed",!o)};
-$("mone").onclick=()=>way(true);$("mall").onclick=()=>way(false);way(true);
+$("tight").onclick=()=>{keep();S.tight=!S.tight;render(null,true);say("")};
 $("zi").onclick=()=>zoom(.6);$("zo").onclick=()=>zoom(1/.6);
-$("undo").onclick=()=>{const on=step===2&&loop>=0&&one;stop();undo();if(on){again(S.cur);mark()}};
+$("undo").onclick=()=>{const on=step===2&&loop>=0;stop();undo();if(on){again(S.cur);mark()}};
 $("over").onclick=()=>{
   stop();if(L().length<2)return;keep();
   const words=[0,1].map(k=>P.src[k]||L().flatMap(l=>T.rows(l.w[k])));fresh();
@@ -332,8 +347,7 @@ document.addEventListener("keydown",e=>{
   if($("editor").hidden||e.target.matches("textarea,input")||document.querySelector("dialog[open]"))return;
   if((e.ctrlKey||e.metaKey)&&e.key==="z"){e.preventDefault();$("undo").click();return}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
-  if(e.key===" "){e.preventDefault();if(loop>=0)toggle(loop);else if(step===1)$("play").click()}
-  else if(step!==1)return;
+  if(e.key===" "){e.preventDefault();if(loop>=0)toggle(loop);else $("play").click()}
   else if((e.key==="Enter"&&!e.target.matches("button")||e.key==="c")&&!e.repeat){e.preventDefault();cut()}
   else if(e.key==="g")glue();
   else if(e.key==="x"&&at(pos)>=0)leaveOut(at(pos));
@@ -367,17 +381,17 @@ new ResizeObserver(()=>{if(P&&!$("editor").hidden){draw();document.querySelector
 
 T.editor={
   open(x,samples,hz){
-    lesson=x;pcm=samples;rate=hz;dur=pcm.length/hz;({peaks,quiet}=T.listen(pcm,hz));
+    lesson=x;pcm=samples;rate=hz;dur=pcm.length/hz;({peaks,quiet}=T.listen(pcm,hz));hush=T.silences(quiet);
     if(url){URL.revokeObjectURL(url);url=null}
     hist=[];held=null;
     if(x.state)S=JSON.parse(JSON.stringify(x.state));
-    else{S={parts:[{a:0,b:dur,L:[],src:[null,null],moved:false}],p:0,cur:0,k:0};P=S.parts[0];fresh()}
+    else{S={parts:[{a:0,b:dur,L:[],src:[null,null],moved:false}],p:0,cur:0,k:0,tight:false};P=S.parts[0];fresh()}
     S.parts.forEach(p=>{p.skip=p.skip||[]});P=S.parts[S.p];$("name").textContent=x.name;whole();tab(1);if(!x.state)save();
   },
   close(){stop();save();lesson=null;pcm=null;P=null;if(url){URL.revokeObjectURL(url);url=null;au.removeAttribute("src")}},
   save(){if(saveT)save()},
   say,
-  sound:()=>({pcm,rate}),
+  sound:()=>({pcm,rate,quiet:S.tight?quiet:null}),
   /* Parts that are ready, from the first one on: every line has words and nothing is left over. */
   ready(){
     const ok=p=>{const k=[0,1].filter(k=>p.L.some(l=>l.w[k].trim()));
