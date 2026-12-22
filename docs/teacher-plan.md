@@ -150,10 +150,22 @@ This replaces anything above that differs. Planned only, not built yet.
 - "+ Add lesson" opens its own page: name, upload the recording, cuts and words, Save.
 - No separate link for each teacher for now.
 
-Features to agree next, one at a time:
+First version (MVP), as the owner asked:
 
-1. Weekly practice: choose a lesson from the list, then its lines. Typing and
-   pasting still work, and Save checks names and line numbers.
-2. A teacher's note with the week's practice.
-3. The lesson page: sound, cuts and words, without tabs.
-4. Words from a PDF or screenshot. Needs a real sample to test first.
+- Start with only the owner's link, which has both Edit and Publish.
+- **Weekly practice** is one editable text box with a "Note for students" box
+  under it and one Save. No pickers or shortcuts. Save points out a wrong lesson
+  name or line number. Text not saved yet is kept while looking at a lesson.
+- **Opening a lesson in Edit** shows its numbered lines, "Edit audio and lines"
+  and "Edit captions" as separate pages, and "Move to backup".
+- **Lesson list:** change the order, or move a lesson to a backup folder and bring
+  it back. Nothing is deleted for good. The list is published as one change.
+- Showing the note needs a small addition to the student app. It does not show
+  notes today, so ask the owner before changing it.
+
+Still to agree:
+
+1. The audio and lines page, and the captions page.
+2. Words from a PDF or screenshot. Needs a real sample to test first.
+
+Later, not in the first version: tapping lines to choose them, "Next lines".
