@@ -76,14 +76,15 @@ T.compare=async function(name,classes,isNew,decode,tell){
   const a=isNew?null:classes.find(c=>c.lessons.includes(name)),b=classes.find(c=>c.next.lessons.includes(name));
   if(!b||!a&&!isNew)return null;
   const [old,now]=await Promise.all([a?version(false,a.code,name):[],version(true,b.code,name)]);
+  const again=T.readModified((await T.cloud.lesson(name)).modified,now.length);
   const texts=isNew?[]:[0,1].map(k=>T.sideBySide(old.map(l=>l.w[k]),now.map(l=>l.w[k]))).filter(rows=>rows.some(r=>!r.same));
-  const all=T.align(old.map(l=>l.w.join(" ")),now.map(l=>l.w.join(" "))).map(([i,j])=>({old:old[i],now:now[j],from:i+1,to:j+1,sound:i<0||j<0}));
+  const all=T.align(old.map(l=>l.w.join(" ")),now.map(l=>l.w.join(" "))).map(([i,j])=>({old:old[i],now:now[j],from:i+1,to:j+1,sound:i<0||j<0,again:again.has(j)}));
   const queue=all.filter(x=>x.old&&x.now),of=queue.length;let done=0;
   if(tell(0,of,texts)===false)return;
   await Promise.all([0,1,2,3].map(async()=>{
     while(queue.length){
       const x=queue.shift(),s=x.old.time,t=x.now.time;
-      if(s&&t&&x.old.source===x.now.source)x.sound=Math.abs(s.start-t.start)>.02||Math.abs(s.end-t.end)>.02;
+      if(s&&t&&!x.again&&x.old.source===x.now.source)x.sound=Math.abs(s.start-t.start)>.02||Math.abs(s.end-t.end)>.02;
       else{const [p,q]=await Promise.all([x.old,x.now].map(async v=>decode(await v.bytes())));x.sound=!T.sameSound(p,q)}
       if(tell(++done,of,texts)===false)return;
     }

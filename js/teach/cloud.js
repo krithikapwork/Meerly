@@ -10,7 +10,7 @@ function keep(x){me=x;try{x.pass?localStorage.meerlyTeach=JSON.stringify(x):dele
 const WORDS={passcode:"That passcode isn’t right",wait:"Too many tries. Wait a minute, then try again",
   setup:"Publishing isn’t set up yet",changed:"Someone else changed this just now. Copy your text, refresh, and add it again",
   newer:"This was changed just now. Look at it again before you publish",lesson:"One of these lessons no longer exists. Refresh the page",
-  first:"Publish the new lesson first",practice:"Publish this week’s practice first",used:"This lesson is in this week’s practice. Take it out there first",owner:"Only the owner can publish",
+  first:"Publish the lesson first",practice:"Publish this week’s practice first",used:"This lesson is in this week’s practice. Take it out there first",owner:"Only the owner can publish",
   exists:"There is already a lesson with this name",size:"That file is too big"};
 async function call(method,path,body,raw){
   /* A service that never answers must not leave the page waiting. */

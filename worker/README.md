@@ -76,7 +76,9 @@ by two rules on the bucket, set once. They touch no other folder:
     npx wrangler r2 bucket lifecycle add meerly-lessons uploads-30-days uploads/ --expire-days 30
 
 Full recordings are kept in
-`originals/<lesson>/` and never replaced. Unfinished `uploads/` are safe to
+`originals/<lesson>/` and never replaced. Next to them, once published, are
+`notes.json`, `modified.json` (lines recorded again) and the sounds it names,
+`take-<id>.wav` and `original-<id>.wav`. Takes no longer used go to `backup/`. Unfinished `uploads/` are safe to
 delete.
 
 ## Download controls

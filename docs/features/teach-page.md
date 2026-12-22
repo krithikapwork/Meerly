@@ -13,7 +13,10 @@ Nothing saved here reaches students until the owner publishes it.
   in place. The frame keeps its own settings and downloads, so looking never
   changes the student app on the same device. Leaving a view stops its sound.
 - **Changes** (in Preview) lists what is waiting. With the owner's passcode each
-  has Publish, one at a time. A practice waits for its new lesson.
+  has Publish, one at a time. A practice waits for
+  a lesson, or lines, that are not live yet. A lesson that loses lines students
+  practise now waits for the practice. Each change also has Revert to live. A lesson's
+  name or a changed line opens it in the editor, and Back returns to Changes.
   Above Publish it shows what is different from live (`js/teach/compare.js`):
   the practice, note and list row by row; for a lesson, the words side by side
   (lines matched by their words, red removed, green new, yellow moved to a line
@@ -40,6 +43,13 @@ Nothing saved here reaches students until the owner publishes it.
     cut. The sparkle in its corner asks which
     lines: empty ones (both scripts), or this one, some or all (the script on the
     screen, after a warning when words would be replaced).
+
+**Recording** (`js/teach/recorder.js`): + offers Upload or Record. A new lesson is
+stored on the device every 3 seconds while it is recorded, so a closed page loses
+little, and is then split at its pauses. The microphone on a line records only that
+line, evens out its loudness and plays it before Keep. It then turns gold and says
+New, with Back to original. The browser's own noise clean-up is off because it is
+made for calls. Not yet tried on a real iPhone.
 
 **Auto generate** makes a first draft for lines without words, in
 both scripts, on the teacher's own device. The model is Vakyansh Sanskrit
@@ -81,11 +91,17 @@ preview.
 - Save uploads only clips that differ from what was opened (`x.base` in app.js).
   The Worker copies the rest from the version that is there, by its etag; if one
   changed meanwhile, everything is sent. A save without changes does nothing.
+- A line recorded again keeps its place in the original (`s`, `e`) and gets `t`, the
+  part of `take-<id>.wav` it uses; see `T.modified` in core.js. The full recording
+  never changes. `modified.json` lists these lines. A lesson without a full recording
+  keeps the old clip as `original-<id>.wav`. `lines.txt` has the length of the new
+  take, because the student app shows it. Such a line can be trimmed and deleted, but
+  not cut or glued until it is back to the original.
 - Clips are cut from the recording at publishing time: 24 kHz mono WAV.
 - A lesson without its full recording online opens from its clips instead.
 - Video lessons cannot be changed here yet.
 
 ## Left for later
 
-Recording on the page, the aligner's ZIP, a link for each teacher, new classes,
+Words from a photo or PDF, pictures for lessons, the aligner's ZIP, a link for each teacher, new classes,
 taking a lesson out of a class.

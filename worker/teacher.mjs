@@ -13,12 +13,22 @@ const RANGE = /^(?:lines?\s*)?\d+\s*(?:[-–—]\s*\d+)?$/i;
 const goodCode = s => /^[A-Za-z0-9_-]{16,128}$/.test(s || "");
 const goodId = s => /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(s || "");
 const CLIP = /^(?:wavs\/)?\d{3,}\.wav$/i;
-const STAGED = /^(?:\d{3}\.wav|(?:lines|captions(?:-devanagari)?)\.txt|notes\.json)$/;
+// A line recorded again, and the sound it had when no full recording was kept.
+const TAKE = /^(?:take|original)-[0-9a-f]{8}\.wav$/;
+const STAGED = /^(?:\d{3}\.wav|(?:lines|captions(?:-devanagari)?)\.txt|(?:notes|modified)\.json|(?:take|original)-[0-9a-f]{8}\.wav)$/;
+// Never in the folder that students read: these go to originals/<lesson>/.
+const OURS = f => f === "notes.json" || f === "modified.json" || TAKE.test(f);
 const SOURCE = /^[0-9a-f]{8}-recording\.(?:wav|mp3|m4a|aac|ogg|flac|mp4|webm)$/;
 const type = f => /\.wav$/.test(f) ? "audio/wav" : /\.txt$/.test(f) ? "text/plain; charset=utf-8" : "application/octet-stream";
 const rows = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
 const text = async o => o ? await o.text() : "";
 const namesIn = assignment => [...new Set(rows(assignment).filter(r => !RANGE.test(r)))];
+// The last line of each lesson that an assignment asks for.
+function reach(assignment) {
+  const out = new Map(); let name = "";
+  for (const r of rows(assignment)) if (RANGE.test(r)) out.set(name, Math.max(out.get(name) || 0, ...r.match(/\d+/g).map(Number))); else name = r;
+  return out;
+}
 const sheet = list => list.join("\n") + (list.length ? "\n" : "");
 class Refused extends Error { constructor(status, message) { super(message); this.status = status; } }
 
@@ -114,7 +124,7 @@ async function lessons(bucket) {
     l.count = rows(t).filter(r => /^[\d:.]+\s*[-–]\s*[\d:.]+/.test(r)).length;
   });
   return [...found.values()].filter(l => l.live || l.change)
-    .map(({ name, count, video, live, change }) => ({ name, count: change ? change.count : count, video: change ? false : video, live, change }))
+    .map(({ name, count, video, live, change }) => ({ name, count: change ? change.count : count, liveCount: live ? count : 0, video: change ? false : video, live, change }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 const bump = (bucket, code, stamp) => bucket.put("classes/" + code + "/version.txt", stamp);
@@ -128,8 +138,8 @@ async function openLesson(bucket, name) {
   const clips = keys.filter(k => CLIP.test(k)).sort(), tags = clips.map(k => found.find(o => o.key === prefix + k).etag);
   const source = rows(lines)[1] || "";
   const kept = SOURCE.test(source) && await bucket.head("originals/" + name + "/" + source);
-  const notes = await text(await bucket.get(waiting ? prefix + "notes.json" : "originals/" + name + "/notes.json"));
-  return { captions, devanagari, lines, clips, tags, notes, source: kept ? source : "" };
+  const [notes, modified] = await Promise.all(["notes.json", "modified.json"].map(async f => text(await bucket.get((waiting ? prefix : "originals/" + name + "/") + f))));
+  return { captions, devanagari, lines, clips, tags, notes, modified, source: kept ? source : "" };
 }
 // Uploads wait in uploads/<id>/ and only a complete set becomes a preview.
 // Publishing copies a preview to the live folder in the same way.
@@ -163,37 +173,41 @@ async function run(bucket, box, what, plan, last) {
   return { more: false };
 }
 /* Copies that put a set of files in a folder, after a backup of what is there. */
-async function replacing(bucket, id, name, from, files, to, extraOld = []) {
+async function replacing(bucket, id, name, from, files, to) {
   const old = (await all(bucket, to)).map(o => o.key), live = to === "lessons/" + name + "/";
   const extra = old.filter(k => !files.includes(k.slice(to.length)));
   // Only what students have is backed up. An older preview is simply replaced.
   if (!live) return { backups: 0, extra, copies: files.map(f => [from + f, to + f]) };
   const backup = old30(new Date().toISOString(), id) + "lessons/" + name + "/";
-  const saved = [...old.map(k => [k, backup + k.slice(to.length)]), ...extraOld.map(k => [k, backup + k.split("/").pop()])];
-  // Teachers' notes stay out of the folder that students read.
-  const notes = "originals/" + name + "/notes.json";
-  return { backups: saved.length, extra, copies: [...saved, ...files.map(f => [from + f, f === "notes.json" ? notes : to + f])] };
+  // Takes that are no longer used go to the backup with the old notes and list.
+  const own = "originals/" + name + "/", kept = (await all(bucket, own)).map(o => o.key.slice(own.length)).filter(OURS);
+  const gone = kept.filter(f => !files.includes(f) && f !== "notes.json");
+  const saved = [...old.map(k => [k, backup + k.slice(to.length)]), ...kept.filter(f => !TAKE.test(f) || gone.includes(f)).map(f => [own + f, backup + f])];
+  return { backups: saved.length, extra: [...extra, ...gone.map(f => own + f)],
+    copies: [...saved, ...files.map(f => [from + f, (OURS(f) ? own : to) + f])] };
 }
 /* keep: {"002.wav": ["003.wav", tag]}: line 2 is line 3 of the version that is
    there now, and was not uploaded again. Kept clips join the upload first, so
-   lines can change places. */
+   lines can change places. Takes keep their name for good and need no tag. */
 async function finish(bucket, { id, name, count, replace, keep = {} }) {
   if (!goodId(id) || !goodName(name) || !Number.isInteger(count) || count < 1 || count > MAX_LINES ||
-      Object.entries(keep).some(([f, k]) => !/^\d{3}\.wav$/.test(f) || !Array.isArray(k) || !CLIP.test(k[0]) || !k[1] || typeof k[1] !== "string"))
+      Object.entries(keep).some(([f, k]) => !(/^\d{3}\.wav$/.test(f) || TAKE.test(f)) || !Array.isArray(k) ||
+        !(TAKE.test(k[0]) || CLIP.test(k[0]) && k[1] && typeof k[1] === "string")))
     throw new Refused(400, "request");
   const from = "uploads/" + id + "/", to = PRE + "lessons/" + name + "/";
   return run(bucket, from, name, async () => {
     const sent = (await all(bucket, from)).map(o => o.key.slice(from.length)).filter(f => STAGED.test(f));
     const kept = Object.keys(keep).filter(f => !sent.includes(f)), staged = sent.concat(kept);
-    const now = (kept.length && await lessonAbout(bucket, name) ? PRE : "") + "lessons/" + name + "/";
-    const clips = staged.filter(f => f.endsWith(".wav")).sort();
+    const waiting = kept.length && await lessonAbout(bucket, name), now = (waiting ? PRE : "") + "lessons/" + name + "/";
+    const place = f => TAKE.test(f) && !waiting ? "originals/" + name + "/" : now;
+    const clips = staged.filter(f => CLIP.test(f)).sort();
     if (!staged.includes("captions.txt") || clips.length !== count ||
         clips.some((f, i) => f !== String(i + 1).padStart(3, "0") + ".wav")) throw new Refused(409, "incomplete");
     if (!replace && ((await all(bucket, to)).length || (await all(bucket, "lessons/" + name + "/")).length)) throw new Refused(409, "exists");
     const { copies, extra } = await replacing(bucket, id, name, from, staged, to);
     // Until the new one is complete there is nothing here to publish: "clear".
     return { staged, extra, backups: kept.length, clear: to + "about.json",
-      copies: [...kept.map(f => [now + keep[f][0], from + f, keep[f][1]]), ...copies] };
+      copies: [...kept.map(f => [place(keep[f][0]) + keep[f][0], from + f, TAKE.test(keep[f][0]) ? undefined : keep[f][1]]), ...copies] };
   }, async job => {
     // Written last: only now is this a change that can be seen or published.
     await put(bucket, to + "about.json", JSON.stringify({ at: job.stamp, id, count }));
@@ -291,6 +305,9 @@ async function publish(bucket, x) {
   if (x.what === "practice") {
     const names = namesIn(c.next.assignment);
     if (!names.every(n => live.includes(n))) throw new Refused(409, "first");
+    // Lines that only a waiting change of the lesson has.
+    const need = reach(c.next.assignment);
+    if ((await lessons(bucket)).some(l => l.change && need.get(l.name) > l.liveCount && need.get(l.name) <= l.count)) throw new Refused(409, "first");
     await change(bucket, c, stamp, { "assignment.txt": c.next.assignment, "note.txt": c.next.note,
       "lessons.txt": sheet(names.reduce((l, n) => join(l, c.next.lessons, n), c.lessons)) });
     await drop(bucket, c.code, "practice");
@@ -322,10 +339,13 @@ async function publishLesson(bucket, { id, name, at }) {
   if (!goodId(id) || !goodName(name)) throw new Refused(400, "request");
   const from = PRE + "lessons/" + name + "/", to = "lessons/" + name + "/";
   return run(bucket, "uploads/" + id + "/", "live " + name, async () => {
-    if ((await lessonAbout(bucket, name))?.at !== at || !at) throw new Refused(409, "newer");
+    const about = await lessonAbout(bucket, name);
+    if (about?.at !== at || !at) throw new Refused(409, "newer");
+    // Students would be asked for lines that this change takes away.
+    const asked = Math.max(0, ...(await classes(bucket)).map(c => reach(c.assignment).get(name) || 0));
+    if (asked > about.count && asked <= (await lessons(bucket)).find(l => l.name === name).liveCount) throw new Refused(409, "practice");
     const files = (await all(bucket, from)).map(o => o.key.slice(from.length)).filter(f => STAGED.test(f));
-    const notes = "originals/" + name + "/notes.json";
-    return replacing(bucket, id, name, from, files, to, await bucket.head(notes) ? [notes] : []);
+    return replacing(bucket, id, name, from, files, to);
   }, async job => {
     const stamp = job.stamp + " " + id;
     for (const c of await classes(bucket)) {
@@ -411,7 +431,7 @@ export async function teacher(request, env) {
     if (route === "GET file") {
       const name = q.get("name"), file = q.get("file") || "";
       if (!goodName(name)) throw new Refused(404, "name");
-      const root = SOURCE.test(file) ? "originals/" : /^(?:wavs\/)?\d{3,}\.wav$/i.test(file) ? (await lessonAbout(bucket, name) ? PRE : "") + "lessons/" : "";
+      const root = TAKE.test(file) ? await lessonAbout(bucket, name) ? PRE + "lessons/" : "originals/" : SOURCE.test(file) ? "originals/" : /^(?:wavs\/)?\d{3,}\.wav$/i.test(file) ? (await lessonAbout(bucket, name) ? PRE : "") + "lessons/" : "";
       const o = root && await bucket.get(root + name + "/" + file);
       if (!o) throw new Refused(404, "file");
       return new Response(o.body, { headers: { ...headers, "Content-Type": "application/octet-stream" } });

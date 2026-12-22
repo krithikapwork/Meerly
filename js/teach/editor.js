@@ -2,7 +2,8 @@
    edits lesson.state = {parts:[{a,b,L,src,txt,moved}],p,cur,k}: a part is a
    stretch of the recording, src holds the rows of words until every row has a line,
    txt the text as it was typed (blank rows and all),
-   and skip lists the pieces that are left out of the lesson. */
+   and skip lists the pieces that are left out of the lesson. A line recorded
+   again keeps its place and has t, see T.modified in core.js. */
 (function(T){
 const $=i=>document.getElementById(i),MIN=T.MIN;
 let S,P,lesson,pcm,rate,dur,peaks,quiet,pos=0,v0=0,vd=1,hist=[],step=1,speed=1;
@@ -10,10 +11,32 @@ const au=new Audio();let url=null,playing=false,only=false,loop=-1,held=null,one
 const L=()=>P.L,both=f=>[0,1].forEach(f),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const first=()=>S.parts.slice(0,S.p).reduce((n,p)=>n+p.L.length,0);
 
+/* ---- lines recorded again ---- */
+/* The new takes lie behind the recording in pcm, each from its own whole second,
+   so one player and one set of samples serve both. takes: id -> [from, length]. */
+let takes=new Map();
+function addTakes(list){
+  if(!list.length)return;
+  let end=Math.ceil(pcm.length/rate+.5);
+  const at=list.map(([id,x])=>{const a=end;takes.set(id,[a,x.length/rate]);end=Math.ceil(a+x.length/rate+1);return a});
+  const all=new Float32Array(end*rate),tops=new Float32Array(end*100);all.set(pcm);tops.set(peaks);
+  list.forEach(([,x],i)=>{all.set(x,at[i]*rate);const h=T.listen(x,rate);tops.set(h.peaks,at[i]*100);quiet=quiet.concat(h.quiet.map(q=>q.map(t=>t+at[i])))});
+  pcm=all;peaks=tops;if(url){au.pause();URL.revokeObjectURL(url);url=null}
+}
+/* Where the sound of a line is. */
+const snd=l=>{const a=l.t&&takes.get(l.t.id);return a?{s:a[0]+l.t.s,e:a[0]+l.t.e}:{s:l.s,e:l.e}};
+/* The place in the sound for a time in the recording. seg: the take being heard. */
+let seg=null;
+function place(t){
+  const l=L()[at(t)];seg=l&&l.t?l:null;if(!seg)return t;
+  const x=snd(l);return x.s+(t-l.s)/(l.e-l.s)*(x.e-x.s);
+}
+const fixed=l=>say("Line "+(first()+L().indexOf(l)+1)+" was recorded again. Go back to the original first");
+
 /* ---- opening, saving, undo ---- */
 function fresh(){const w=T.trim(quiet,P.a,P.b);P.L=[T.line(w.s,w.e)];P.skip=[];P.moved=false;S.cur=0}
 const snap=()=>JSON.stringify(S);
-function keep(was){was=was||snap();if(hist[hist.length-1]!==was)hist.push(was);if(hist.length>200)hist.shift();changed()}
+function keep(was){was=was||snap();if(hist[hist.length-1]!==was)hist.push(was);if(hist.length>200)hist.shift();if(lesson)delete lesson.clean;changed()}
 let saveT;
 function changed(){clearTimeout(saveT);saveT=setTimeout(save,300)}
 function save(){clearTimeout(saveT);saveT=0;if(!lesson)return;lesson.state=JSON.parse(snap());lesson.updated=Date.now();T.onSave(lesson)}
@@ -51,10 +74,11 @@ function cut(line){
   if(line&&(c.e-line.s<MIN||line.e-c.s<MIN)){const t=clamp(pos-late,line.s+MIN,line.e-MIN);if(line.e-line.s<MIN*2)return say("This line is too short to cut");c={e:t,s:t,at:t}}
   const holds=t=>q.find(x=>t>=x.s&&t<x.e);
   const it=holds(c.at)||holds(pos);
+  if(it&&it.i>=0&&it.o.t)return fixed(it.o);
   if(!it||c.e-it.s<MIN)return say("Already cut here");
   const was=off(),i=it.i;keep();
   if(it.e-c.s<MIN)it.o.e=Math.min(it.e,c.e);
-  else if(i<0){P.skip.push({s:c.s,e:it.e});it.o.e=c.e;P.moved=true}
+  else if(i<0){P.skip.push({s:c.s,e:it.e});it.o.e=c.e;delete it.o.t;P.moved=true}
   else{
     L().splice(i+1,0,T.line(c.s,it.e));it.o.e=c.e;P.moved=true;
     both(k=>{const w=T.chunks(it.o.w[k]);if(!was[k]&&i===L().length-2&&w.length>1)T.fill(L().slice(i),w,k)});
@@ -64,7 +88,7 @@ function cut(line){
 }
 /* Scissors on a line cut that line, at the point being heard. */
 function cutLine(i){
-  const l=L()[i];
+  const l=L()[i];if(l.t)return fixed(l);
   if(pos<l.s+MIN||pos>l.e+.2)return say("Play line "+(first()+i+1)+", then cut where you hear the end");
   pos=Math.min(pos,l.e-.01);cut(l);
 }
@@ -74,7 +98,8 @@ const here=i=>{const x=at(pos);S.cur=x<0?i:x};
 /* Glue takes away the red line with the gold outline. Glued to a line, a left out piece is back in. */
 function glue(j){
   const q=seq();if(j==null)j=near(q);if(j<0)return say("Nothing to glue here");
-  const a=q[j-1],b=q[j],was=off();keep();P.moved=true;
+  const a=q[j-1],b=q[j],was=off(),t=[a,b].find(x=>x.i>=0&&x.o.t);if(t)return fixed(t.o);
+  keep();P.moved=true;
   if(a.i>=0&&b.i>=0){
     both(k=>T.joinWords(a.o,b.o,k));a.o.e=b.e;L().splice(b.i,1);rematch(was);
     if(loop>=b.i)loop--;if(!playing&&S.cur>=b.i)S.cur--;
@@ -90,7 +115,7 @@ function leaveOut(i){
   keep();P.moved=true;
   const x=L()[i];
   both(k=>{if(!P.src[k])T.wordsUp(L(),i,k)});
-  L().splice(i,1);P.skip.push({s:x.s,e:x.e});
+  L().splice(i,1);P.skip.push({s:x.s,e:x.e,t:x.t});
   both(k=>{if(P.src[k])T.fill(L(),P.src[k],k)});
   if(S.cur>=i&&S.cur)S.cur--;
   if(pos>=x.s&&pos<x.e){if(all())from(x.e);else{pos=x.e;const n=L()[i];if(n)S.cur=i}}
@@ -100,7 +125,7 @@ function putBack(x){
   keep();P.moved=true;
   P.skip.splice(P.skip.indexOf(x),1);
   let i=L().findIndex(l=>l.s>x.s);if(i<0)i=L().length;
-  const l=T.line(x.s,x.e);L().splice(i,0,l);
+  const l=T.line(x.s,x.e);if(x.t)l.t=x.t;L().splice(i,0,l);
   both(k=>{if(P.src[k]){if(x.w&&x.w[k])P.src[k].splice(i,0,...T.chunks(x.w[k]));T.fill(L(),P.src[k],k)}else if(x.w){l.w[k]=x.w[k];l.j[k]=x.j[k]}else T.wordsDown(L(),i,k)});
   S.cur=i;render();say("");
 }
@@ -110,7 +135,7 @@ function remove(i){
   const was=off(),l=L()[i],now=playing&&pos>=l.s&&pos<l.e;keep();
   both(k=>{if(was[k])P.src[k].splice(i,1)}); // rows still waiting for a line are kept
   if(loop===i||now&&only)stop();P.moved=true;L().splice(i,1);
-  P.skip.push({s:l.s,e:l.e,w:[0,1].map(k=>was[k]?T.chunks(l.w[k])[0]||"":l.w[k]),j:l.j});rematch(was);
+  P.skip.push({s:l.s,e:l.e,t:l.t,w:[0,1].map(k=>was[k]?T.chunks(l.w[k])[0]||"":l.w[k]),j:l.j});rematch(was);
   if(loop>i)loop--;
   if(now&&playing)from(l.e);
   if(playing){if(S.cur>i)S.cur--}else{S.cur=Math.min(i,L().length-1);pos=L()[S.cur].s}
@@ -129,18 +154,19 @@ function edge(i,end,t){
   l[end]=t;
 }
 function nudge(i,end,d){
-  const on=loop===i,other=loop>=0&&!on||all();keep();P.moved=true;edge(i,end,L()[i][end]+d);
+  const on=loop===i,other=loop>=0&&!on||all(),t=L()[i].t;keep();P.moved=true;
+  if(t)t[end]=end==="s"?clamp(t.s+d,0,t.e-MIN):clamp(t.e+d,t.s+MIN,takes.get(t.id)[1]);else edge(i,end,L()[i][end]+d);
   if(other){if(loop>=0)stopAt=L()[loop].e;render(null,true);return} // heard later: something else is playing
   S.cur=i;render(null,true);
-  const l=L()[i],from=end==="s"?l.s:Math.max(l.s,l.e-1.2);
-  if(on)again(i,from);else play(from,end==="s"?Math.min(l.e,l.s+1.2):l.e,true);
+  const l=L()[i],bit=t?1.2*(l.e-l.s)/(t.e-t.s):1.2,from=end==="s"?l.s:Math.max(l.s,l.e-bit);
+  if(on)again(i,from);else play(from,end==="s"?Math.min(l.e,l.s+bit):l.e,true);
 }
 /* Every line starts and ends at its sound. Pauses inside a line stay. */
 function trimAll(){
   const was=snap();let n=0;
   S.parts.forEach(p=>p.L.forEach(l=>{
-    const w=T.trim(quiet,l.s,l.e);if(w.s-l.s<.02&&l.e-w.e<.02)return;
-    l.s=w.s;l.e=w.e;p.moved=true;n++}));
+    const x=snd(l),w=T.trim(quiet,x.s,x.e);if(w.s-x.s<.02&&x.e-w.e<.02)return;
+    if(l.t){l.t.s+=w.s-x.s;l.t.e-=x.e-w.e}else{l.s=w.s;l.e=w.e}p.moved=true;n++}));
   if(!n)return say("No pauses to trim");
   keep(was);if(!playing)pos=L()[S.cur].s;follow();render(null,true);say("Pauses trimmed on "+n+(n===1?" line":" lines"));
 }
@@ -153,12 +179,14 @@ function split(seconds){
   const l=L()[i],first=!i&&!P.skip.some(x=>x.s<l.s),a=first?P.a:l.s,all=!i&&pos<=l.s+.05;
   const words=[0,1].map(k=>P.src[k]?P.src[k].slice(i):L().slice(i).flatMap(x=>T.chunks(x.w[k])));
   const n=Math.max(words[0].length,words[1].length);
-  let more;
+  /* Lines recorded again stay as they are. */
+  const own=L().slice(i).filter(x=>x.t),out=P.skip.concat(own);let more;
   if(seconds){
-    const c=T.cutPoint(quiet,pos,0),head=!all&&c.e-l.s>=1;
-    more=T.everySeconds(quiet,head?c.s:a,P.b,seconds,P.skip);
+    const c=T.cutPoint(quiet,pos,0),head=!all&&!l.t&&c.e-l.s>=1;
+    more=T.everySeconds(quiet,head?c.s:a,P.b,seconds,out);
     if(head)more.unshift(T.line(l.s,c.e));
-  }else more=T.atPauses(quiet,a,P.b,n,all?0:pos,P.skip);
+  }else more=T.atPauses(quiet,a,P.b,Math.max(n-own.length,n?2:0),all?0:pos,out);
+  more=more.concat(own.map(x=>({...T.line(x.s,x.e),t:x.t}))).sort((x,y)=>x.s-y.s);
   const before=L().slice(0,i),found=more.length>L().length-i;
   P.L=before.concat(more);
   both(k=>{
@@ -166,7 +194,7 @@ function split(seconds){
     const rows=before.flatMap(x=>T.chunks(x.w[k])).concat(words[k]);
     P.src[k]=words[k].length>1&&before.every(x=>T.chunks(x.w[k]).length===1)?rows:null;
   });
-  P.moved=!!seconds||!all||P.skip.length>0;
+  P.moved=!!seconds||!all||out.length>0;
   if(all)pos=L()[0].s;
   here(i);roomy(all?0:S.cur);render();say(found||more.length>1?"":"No clear pauses found");
 }
@@ -260,8 +288,8 @@ function toNote(i){
 /* ---- playing: an audio element keeps the pitch at slow speed ---- */
 function play(a,b,single){
   clearTimeout(gap);loop=-1;round=false;
-  if(!url){url=URL.createObjectURL(new Blob([T.wav(pcm,rate,0,dur)],{type:"audio/wav"}));au.src=url;au.preservesPitch=au.webkitPreservesPitch=true}
-  only=!!single;au.defaultPlaybackRate=au.playbackRate=speed;au.currentTime=a;
+  if(!url){url=URL.createObjectURL(new Blob([T.wav(pcm,rate,0,pcm.length/rate)],{type:"audio/wav"}));au.src=url;au.preservesPitch=au.webkitPreservesPitch=true}
+  only=!!single;au.defaultPlaybackRate=au.playbackRate=speed;au.currentTime=place(a);
   const me=++run;au.play().catch(()=>{if(me===run){stop();draw()}});
   stopAt=b;playing=true;pos=from0=a;icons();tick(me);
 }
@@ -300,12 +328,16 @@ function icons(){
 }
 function tick(me){
   if(!playing||me!==run)return;
-  if(!au.seeking)pos=clamp(au.currentTime,from0,stopAt);
-  if(au.ended)pos=stopAt;
+  if(!au.seeking){
+    const c=au.currentTime;
+    if(seg){const x=snd(seg);pos=c>=x.e-.01||au.ended?seg.e:clamp(seg.s+(c-x.s)/(x.e-x.s)*(seg.e-seg.s),Math.max(from0,seg.s),seg.e)}
+    else pos=clamp(c,from0,stopAt);
+  }
+  if(au.ended&&!seg)pos=stopAt;
   /* Play all passes over whatever is between the lines. */
-  if(!only&&!au.seeking&&pos<stopAt&&at(pos)<0){
-    const n=L().find(l=>l.s>=pos);
-    if(!n)pos=stopAt;else if(n.s-pos>.06){pos=n.s;au.currentTime=n.s}
+  if(!only&&!au.seeking&&pos<stopAt){
+    const i=at(pos),n=i<0?L().find(l=>l.s>=pos):L()[i],go=t=>{pos=t;au.currentTime=place(t)};
+    if(!n)pos=stopAt;else if(i<0){if(seg||n.s-pos>.06)go(n.s)}else if(n!==seg&&(seg||n.t))go(seg?pos:n.s);
   }
   if(!only){const i=at(pos);if(i>=0&&i!==S.cur){S.cur=i;icons();mark()}}
   if(pos>v0+vd*.97||pos<v0)v0=view(pos-vd*.1);
@@ -323,15 +355,18 @@ function seek(t){t=clamp(t,P.a,P.b-.05);const on=all()||loop>=0;held=null;pos=t;
 
 /* ---- drawing ---- */
 const icon=d=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="'+d+'"/></svg>',PLAY=icon("M7 4v16l13-8z"),PAUSE=icon("M6 4h4v16H6zM14 4h4v16h-4z"),TRASH=icon("M9 3h6l1 2h5v2H3V5h5zM5 9h14l-1 12H6zM9 11v8h2v-8zM13 11v8h2v-8z");
+const MICP="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11v1a6.500 6.500 0 0 0 13 0v-1M12 18.500V22";
+const MIC='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+MICP+'"/></svg>';
 const fmt=t=>{const c=Math.round(Math.max(0,t)*10);return Math.floor(c/600)+":"+String(Math.floor(c%600/10)).padStart(2,"0")+"."+c%10};
 function fit(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}
   const g=c.getContext("2d");g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return[g,w,h]}
 function bars(g,w,h,a,d,gapx){
   let line=0;const all=L();
   for(let x=0;x<w;x+=gapx){
-    const t=a+x/w*d,i=Math.floor(t*100),j=Math.max(i+1,Math.floor((a+(x+gapx)/w*d)*100));let p=0;
-    for(let n=i;n<j&&n<peaks.length;n++)p=Math.max(p,peaks[n]);
+    const t=a+x/w*d;let i=Math.floor(t*100),j=Math.max(i+1,Math.floor((a+(x+gapx)/w*d)*100)),p=0;
     while(line<all.length&&all[line].e<=t)line++;
+    const o=all[line];if(o&&o.t&&t>=o.s){const y=snd(o),f=(y.e-y.s)/(o.e-o.s),n=(j-i)*f;i=Math.floor((y.s+(t-o.s)*f)*100);j=Math.max(i+1,Math.floor(i+n))}
+    for(let n=i;n<j&&n<peaks.length;n++)p=Math.max(p,peaks[n]);
     const on=line<all.length&&t>=all[line].s,y=Math.max(1,p*h*.8);
     g.fillStyle=!on?"#c4b9a8":line===S.cur?"#6d1220":"#b0705f";g.fillRect(x,(h-y)/2,Math.max(1,gapx-1),y);
   }
@@ -365,7 +400,8 @@ function draw(){
       const d=out?6.5:4.5;if(out){g.moveTo(x-d,y);g.lineTo(x+d,y);g.moveTo(x,y-d);g.lineTo(x,y+d)}else{g.moveTo(x-d,y-d);g.lineTo(x+d,y+d);g.moveTo(x+d,y-d);g.lineTo(x-d,y+d)}g.stroke();
     }
     if(q.length>1&&l.i>=0&&b>0&&a<w){g.font="700 "+(b-a>40?20:14)+"px Figtree,sans-serif";const c=Math.max(0,a)+(i?7:4),t=String(n0+l.i+1),z=g.measureText(t).width;
-      if(b-c>z+4){g.fillStyle="#fffdf6d9";g.fillRect(c,3,z+6,24);g.fillStyle="#a3120d";g.fillText(t,c+3,22)}}
+      if(b-c>z+4){g.fillStyle="#fffdf6d9";g.fillRect(c,3,z+6,24);g.fillStyle="#a3120d";g.fillText(t,c+3,22);
+        if(l.o.t&&b-c>z+30){g.fillStyle="#d9a441";g.fillRect(c+z+6,3,24,24);g.save();g.translate(c+z+8,5);g.scale(20/24,20/24);g.strokeStyle="#3d1a12";g.lineWidth=2.2;g.stroke(new Path2D(MICP));g.restore()}}}
   });
   const x=X(pos);
   if(x>=-1&&x<=w+1){
@@ -414,7 +450,9 @@ function render(focus,stay){
     const ends=end=>{const v=mk("span","nud"),word=end==="s"?"Start":"End",name=word+" of line "+(n0+i+1);
       v.append(mk("button","sq","−",name+" earlier",()=>nudge(i,end,-.1)),mk("small","",word),mk("button","sq","+",name+" later",()=>nudge(i,end,.1)));return v};
     const e=mk("div","ends"),cutter=mk("button","sq cut","","Cut line "+(n0+i+1),()=>cutLine(i));cutter.innerHTML=$("cut").querySelector("svg").outerHTML;
-    e.append(ends("s"),cutter,ends("e"));const again=mk("button","sq gen","","Auto generate line "+(n0+i+1),()=>{stop();save();T.writeWords([i])}),field=mk("span","field2");again.innerHTML=$("write").innerHTML;again.title="Auto generate";
+    const mic=mk("button","sq mic"+(l.t?" new":""),"",l.t?"Line "+(n0+i+1)+" was recorded again":"Record line "+(n0+i+1)+" again",()=>{stop();save();T.recordLine(i,n0+i+1,!!l.t)});
+    mic.innerHTML=MIC+(l.t?"<i>New</i>":"");mic.title=l.t?"Recorded again":"Record again";
+    e.append(ends("s"),cutter,mic,ends("e"));const again=mk("button","sq gen","","Auto generate line "+(n0+i+1),()=>{stop();save();T.writeWords([i])}),field=mk("span","field2");again.innerHTML=$("write").innerHTML;again.title="Auto generate";
     c.append(mk("b","",n0+i+1),b,x,e,d);field.append(t,again);x.prepend(field);
     /* Between two lines that follow each other: glue. */
     const j=q.findIndex(y=>y.i===i);
@@ -491,10 +529,11 @@ mp.onpointerdown=e=>{mp.setPointerCapture(e.pointerId);slide(e)};mp.onpointermov
 new ResizeObserver(()=>{if(P&&!$("editor").hidden){draw();document.querySelectorAll(".tx textarea").forEach(size)}}).observe($("editor"));
 
 T.editor={
-  open(x,samples,hz){
-    lesson=x;pcm=samples;rate=hz;dur=pcm.length/hz;({peaks,quiet}=T.listen(pcm,hz));
+  /* again: [[id, samples]] for the lines recorded again. */
+  open(x,samples,hz,again){
+    takes=new Map();seg=null;lesson=x;pcm=samples;rate=hz;dur=pcm.length/hz;({peaks,quiet}=T.listen(pcm,hz));
     if(url){URL.revokeObjectURL(url);url=null}
-    hist=[];held=null;
+    hist=[];held=null;addTakes(again||[]);
     if(x.state)S=JSON.parse(JSON.stringify(x.state));
     else{S={parts:[{a:0,b:dur,L:[],src:[null,null],txt:["",""],moved:false}],p:0,cur:0,k:0};P=S.parts[0];fresh()}
     S.parts.forEach(p=>{p.skip=p.skip||[];p.txt=p.txt||["",""]});P=S.parts[S.p];$("name").textContent=x.name;whole();tab(1);if(!x.state)save();
@@ -504,8 +543,25 @@ T.editor={
   say,
   sound:()=>({pcm,rate,quiet}),
   /* Lines with no words in either script, and a way to fill them in one step. */
-  bare:()=>L().map((l,i)=>({i,s:l.s,e:l.e})).filter(({i})=>L()[i].w.every(w=>!T.plain(w).length)),
-  line:i=>({i,s:L()[i].s,e:L()[i].e}),
+  bare:()=>L().map((l,i)=>({i,...snd(l)})).filter(({i})=>L()[i].w.every(w=>!T.plain(w).length)),
+  line:i=>({i,...snd(L()[i])}),
+  snd,
+  take:id=>{const [a,n]=takes.get(id);return{s:a,e:a+n}},
+  words:i=>T.plain(L()[i].w[S.k]).join(" ")||T.plain(L()[i].w[1-S.k]).join(" "),
+  loud:i=>T.loud(pcm,rate,L()[i].s,L()[i].e),
+  /* A new take for line i, or none: back to the original. One Undo. */
+  retake(i,id,x,date){
+    const l=L()[i];if(id)addTakes([[id,x]]);keep();P.moved=true;
+    if(id){const [a,n]=takes.get(id),w=T.trim(quiet,a,a+n);l.t={id,s:w.s-a,e:w.e-a,at:date}}else delete l.t;
+    S.cur=i;pos=l.s;held=null;render(null,true);say("");save();
+  },
+  /* Line n of the whole lesson, in Lines. */
+  visit(n){
+    if(!lesson)return;
+    let i=0;while(i<S.parts.length-1&&n>=S.parts[i].L.length)n-=S.parts[i++].L.length;
+    if(i!==S.p){S.p=i;P=S.parts[i];whole()}S.cur=clamp(n,0,L().length-1);pos=L()[S.cur].s;tab(2);
+  },
+  auto(){split();if(L().length>1)tab(2)},
   where:()=>({n0:first(),count:L().length,cur:S.cur}),
   worded:list=>list.filter(i=>T.plain(L()[i].w[S.k]).length).length,
   /* New words for some lines, in the script on the screen. One Undo. */

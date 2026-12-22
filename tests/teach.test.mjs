@@ -179,6 +179,7 @@ test("the owner publishes one change at a time, the lesson before the practice t
 });
 test("publishing over a lesson keeps the old copy, also after a lost connection",async()=>{
   const s=await seed();await stage(s,1);
+  await s.env.LESSONS.put("classes/"+CLASS+"/assignment.txt","Old\n1\n");
   assert.equal((await finish(s,{id,name:"Old",count:1})).body.error,"exists");
   assert.equal((await finish(s,{id,name:"Old",count:1,replace:true})).status,200);
   assert.equal(s.text("lessons/Old/wavs/001.wav"),"o1");
@@ -282,6 +283,52 @@ test("only changed clips are uploaded, and kept ones may change places",async()=
   // no reading outside the lesson, and a missing line is still noticed
   for(const k of [["../x/001.wav","e1"],["001.wav"],["captions.txt","e1"]])assert.equal((await finish({id:ids[3],count:1,keep:{"001.wav":k}})).status,400);
   await up(ids[3],"captions.txt","a\n");assert.equal((await finish({id:ids[3],count:2,keep:{"001.wav":["001.wav","e1"]}})).body.error,"incomplete");
+});
+test("changes that need each other are published in the right order",async()=>{
+  const s=await seed(),ids=["1","2","3","4"].map(n=>id.slice(0,-1)+n),home=async()=>(await s.call("GET","home")).body;
+  const save=async(i,n)=>{for(let k=1;k<=n;k++)await s.call("PUT","upload?id="+ids[i]+"&file=00"+k+".wav","c"+k);await s.call("PUT","upload?id="+ids[i]+"&file=captions.txt","a");let r;do r=await s.call("POST","finish",{id:ids[i],name:"Old",count:n,replace:true});while(r.body.more)};
+  const lesson=async i=>{const x={what:"lesson",id:ids[i],name:"Old",at:(await home()).lessons.find(l=>l.name==="Old").change.at};let r;do r=await s.call("POST","publish",x);while(r.body.more);return r};
+  const practice=async t=>{const c=(await home()).classes[0];assert.equal((await s.call("POST","practice",{code:c.code,assignment:t,note:"",base:c.base.practice})).status,200)};
+  const push=async()=>{const c=(await home()).classes[0];return s.call("POST","publish",{what:"practice",code:c.code,at:c.practice.at})};
+  // line 3 is only in the waiting lesson
+  await save(0,3);assert.equal((await home()).lessons.find(l=>l.name==="Old").liveCount,2);await practice("Old\n3\n");
+  assert.equal((await push()).body.error,"first");assert.equal((await lesson(1)).status,200);assert.equal((await push()).status,200);
+  // students practise line 3, and the new version has one line
+  await save(2,1);assert.equal((await lesson(3)).body.error,"practice");await practice("Old\n1\n");assert.equal((await push()).status,200);assert.equal((await lesson(3)).status,200);
+});
+test("a line recorded again: teachers' files stay apart, and unused takes go to backup",async()=>{
+  const s=await seed(),up=(id,f,v)=>s.call("PUT","upload?id="+id+"&file="+f,v),ids=["1","2","3","4","5"].map(n=>id.slice(0,-1)+n);
+  const run=async(path,x)=>{let r;do r=await s.call("POST",path,{name:"Old",...x});while(r.body.more);return r};
+  const open=async()=>(await s.call("GET","lesson?name=Old")).body,publish=async id=>run("publish",{what:"lesson",id,at:(await open(),(await s.call("GET","home")).body.lessons.find(l=>l.name==="Old").change.at)});
+  let l=await open();assert.equal(l.modified,"");
+  // the live clip becomes the kept original, unopened
+  for(const [f,v] of [["002.wav","new2"],["take-0000000a.wav","whole take"],["captions.txt","x\ny\n"],["modified.json","[1]"]])assert.equal((await up(ids[0],f,v)).status,200);
+  assert.equal((await run("finish",{id:ids[0],count:2,replace:true,keep:{"001.wav":[l.clips[0],l.tags[0]],"original-0000000a.wav":[l.clips[1],l.tags[1]]}})).status,200);
+  assert.equal(s.text("preview/lessons/Old/original-0000000a.wav"),"o2");assert.equal((await open()).modified,"[1]");assert.equal((await open()).clips.length,2);
+  assert.equal((await publish(ids[1])).status,200);
+  assert.deepEqual([...s.m.keys()].filter(k=>k.startsWith("lessons/Old/")).sort(),["lessons/Old/001.wav","lessons/Old/002.wav","lessons/Old/captions.txt"]);
+  assert.equal(s.text("originals/Old/take-0000000a.wav"),"whole take");assert.equal((await open()).modified,"[1]");
+  // words only: the take is taken along from originals/
+  l=await open();await up(ids[2],"captions.txt","x\nz\n");await up(ids[2],"modified.json","[1]");
+  const tk=["take-0000000a.wav","original-0000000a.wav"];
+  await run("finish",{id:ids[2],count:2,replace:true,keep:{"001.wav":[l.clips[0],l.tags[0]],"002.wav":[l.clips[1],l.tags[1]],...Object.fromEntries(tk.map(f=>[f,[f]]))}});
+  assert.equal(s.text("preview/lessons/Old/take-0000000a.wav"),"whole take");
+  // back to the original: the line is that clip again, and publishing puts the take in backup
+  l=await open();await up(ids[3],"captions.txt","x\ny\n");
+  await run("finish",{id:ids[3],count:2,replace:true,keep:{"001.wav":[l.clips[0],l.tags[0]],"002.wav":["original-0000000a.wav"]}});
+  assert.equal(s.text("preview/lessons/Old/002.wav"),"o2");await publish(ids[4]);
+  assert.equal(s.text("lessons/Old/002.wav"),"o2");assert.deepEqual([...s.m.keys()].filter(k=>k.startsWith("originals/Old/")),[]);
+  for(const f of [...tk,"modified.json"])assert.ok([...s.m.keys()].some(k=>k.startsWith("backup/")&&k.endsWith("lessons/Old/"+f)),f);
+});
+test("a line recorded again keeps its place, and students get its new length",()=>{
+  const L=[T.line(1,3),T.line(3.5,5)];L[1].t={id:"0000000a",s:.5,e:4.25,at:"2026-12-23"};
+  assert.equal(T.texts(L,"a.m4a")["lines.txt"].trim().split("\n")[3],"0:03.50-0:07.25");
+  const m=plain(T.modified(L,"a.m4a"));assert.deepEqual(m,[{line:2,change:"recorded again",take:"take-0000000a.wav",start:.5,end:4.25,original:{start:3.5,end:5},date:"2026-12-23"}]);
+  assert.deepEqual(plain([...T.readModified(JSON.stringify(m),2)]),[[1,{t:{id:"0000000a",s:.5,e:4.25,at:"2026-12-23"},take:"take-0000000a.wav",clip:"",s:3.5,e:5}]]);
+  assert.equal(plain(T.modified(L,""))[0].original.clip,"original-0000000a.wav");
+  for(const bad of ["","{}","null","[null]",JSON.stringify(m.map(x=>({...x,take:"../x"}))),JSON.stringify(m.map(x=>({...x,line:3})))])assert.equal(T.readModified(bad,2).size,0);
+  const p=Float32Array.from({length:24000},(_,i)=>Math.sin(i*.1)*.1),q=T.level(p,24000,T.loud(p,24000,0,1)*3);assert.ok(Math.abs(q[100]/p[100]-3)<.01);
+  assert.ok(Math.max(...T.level(p,24000,5))<.98);
 });
 test("a long lesson is copied in steps, all backups before any replacement",async()=>{
   const s=await seed(),n=60;

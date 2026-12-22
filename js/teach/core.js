@@ -182,11 +182,39 @@ T.wav=function(pcm,rate,s,e){
   for(let i=0;i<n;i++)d.setInt16(44+i*2,Math.max(-1,Math.min(1,pcm[a+i]))*32767,true);
   return d.buffer;
 };
-/* The text files of a lesson, in the format the student app reads. */
+/* How loud the sung part of a stretch is, so a new take can match the line it replaces. */
+T.loud=function(pcm,rate,s,e){
+  const n=Math.max(1,Math.round(rate*.05)),all=[];
+  for(let i=Math.round(s*rate),end=Math.min(pcm.length,Math.round(e*rate));i+n<=end;i+=n){let q=0;for(let j=i;j<i+n;j++)q+=pcm[j]*pcm[j];all.push(q/n)}
+  all.sort((a,b)=>b-a);const top=all.slice(0,Math.ceil(all.length/2));
+  return top.length?Math.sqrt(top.reduce((a,b)=>a+b,0)/top.length):0;
+};
+T.level=function(pcm,rate,like){
+  const own=T.loud(pcm,rate,0,pcm.length/rate);if(!(own>1e-4&&like>1e-4))return pcm;
+  let top=0;for(const x of pcm)top=Math.max(top,Math.abs(x));
+  const by=Math.min(8,Math.max(.1,like/own),.97/top);return pcm.map(x=>x*by);
+};
+/* modified.json: which lines were recorded again. A line is then
+   {..., t:{id,s,e,at}}: s and e of the line stay its place in the original, and
+   t.s and t.e are what is used of take-<id>.wav. Without a full recording the
+   original is a clip of its own. */
+const r3=x=>Math.round(x*1000)/1000;
+T.modified=(L,source)=>L.map((l,i)=>l.t&&{line:i+1,change:"recorded again",take:"take-"+l.t.id+".wav",start:r3(l.t.s),end:r3(l.t.e),
+  original:source?{start:r3(l.s),end:r3(l.e)}:{clip:"original-"+l.t.id+".wav"},date:l.t.at}).filter(Boolean);
+T.readModified=function(text,count){
+  let all=[];try{all=JSON.parse(text||"[]")}catch(e){}
+  return new Map((Array.isArray(all)?all:[]).map(x=>{
+    const m=x&&/^take-([0-9a-f]{8})\.wav$/.exec(x.take),o=x&&x.original||{};
+    if(!m||!(x.line>=1&&x.line<=count)||!(x.end>x.start&&x.start>=0))return null;
+    const clip=/^original-[0-9a-f]{8}\.wav$/.test(o.clip)?o.clip:"";
+    return clip||o.end>o.start?[x.line-1,{t:{id:m[1],s:x.start,e:x.end,at:String(x.date||"")},take:x.take,clip,s:o.start,e:o.end}]:null}).filter(Boolean));
+};
+/* The text files of a lesson, in the format the student app reads. A line
+   recorded again has the length of its new take, which students see. */
 T.texts=function(L,source){
   const C=window.MeerlyCaptions,file=k=>C.serialize(L.map(l=>l.w[k])),out={"captions.txt":file(0)};
   if(L.some(l=>l.w[1].trim()))out["captions-devanagari.txt"]=file(1);
-  if(source)out["lines.txt"]=["Meerly full-song lesson",source].concat(L.map(l=>window.MeerlyTime.fmt(l.s)+"-"+window.MeerlyTime.fmt(l.e))).join("\n")+"\n";
+  if(source)out["lines.txt"]=["Meerly full-song lesson",source].concat(L.map(l=>window.MeerlyTime.fmt(l.s)+"-"+window.MeerlyTime.fmt(l.t?l.s+l.t.e-l.t.s:l.e))).join("\n")+"\n";
   return out;
 };
 const RANGE=/^(?:lines?\s*)?(\d+)\s*(?:[-–—]\s*(\d+))?$/i;

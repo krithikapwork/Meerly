@@ -16,6 +16,7 @@ async function run(stores,mode,work){
     t.oncomplete=()=>yes(r&&r.result);t.onerror=t.onabort=()=>no(t.error);
   });
 }
+const under=start=>IDBKeyRange.bound(start,start+"\uffff");
 T.store={
   list:()=>run(["lessons"],"readonly",t=>t.objectStore("lessons").getAll()),
   save:x=>run(["lessons"],"readwrite",t=>{t.objectStore("lessons").put(x)}),
@@ -23,6 +24,9 @@ T.store={
   saveSound:(id,bytes)=>run(["sound"],"readwrite",t=>{t.objectStore("sound").put(bytes,id)}),
   sound:id=>run(["sound"],"readonly",t=>t.objectStore("sound").get(id)),
   has:id=>run(["sound"],"readonly",t=>t.objectStore("sound").count(id)).then(n=>n>0),
-  remove:id=>run(["lessons","sound"],"readwrite",t=>{t.objectStore("lessons").delete(id);t.objectStore("sound").delete(id)})
+  remove:id=>run(["lessons","sound"],"readwrite",t=>{t.objectStore("lessons").delete(id);t.objectStore("sound").delete(id);t.objectStore("sound").delete(under(id+"/"))}),
+  // <id>/<take> is a line recorded again, <id>/c0001 a piece of an unfinished recording.
+  pieces:start=>run(["sound"],"readonly",t=>t.objectStore("sound").getAll(under(start))),
+  drop:start=>run(["sound"],"readwrite",t=>{t.objectStore("sound").delete(under(start))})
 };
 })(window.MeerlyTeach);

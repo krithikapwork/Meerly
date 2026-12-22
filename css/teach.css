@@ -36,7 +36,7 @@ h2{font:500 23px/1.15 Newsreader,Georgia,serif;margin:0 0 8px}
 .nm{flex:1;font:18px/1.25 Newsreader,Georgia,serif;overflow-wrap:anywhere}.lesson small{color:var(--dim);font-size:14px}
 .ic{width:44px;padding:0;border:0;background:transparent;flex:none}.dots{cursor:grab;touch-action:none;color:var(--dim)}.ic[aria-label^=Delete]{color:var(--maroon)}
 .plus{width:100%;min-height:56px;border-style:dashed;position:relative}
-.change{border-top:1px solid var(--line);padding:14px 0}.change h3{font:500 20px/1.2 Newsreader,Georgia,serif}.change p{margin:0 0 6px}.change .main{width:100%;margin-top:6px;min-height:48px}.change .warn{margin-bottom:8px}.wait{color:var(--dim);font-weight:600}
+.change{border-top:1px solid var(--line);padding:14px 0}.change h3{font:500 20px/1.2 Newsreader,Georgia,serif}.change p{margin:0 0 6px}.change .row{flex-wrap:nowrap;margin-top:8px}.change .row button{flex:1;min-height:48px}.change .warn{margin-bottom:8px}.wait{color:var(--dim);font-weight:600}
 #changeBox{padding:16px;max-height:85dvh;width:min(860px,calc(100vw - 16px))}
 .d{display:flex;gap:8px;padding:5px 10px;border-radius:8px;margin-bottom:3px;overflow-wrap:anywhere;white-space:pre-wrap}.d>span:nth-child(2){flex:1}.d small{flex:none;font-size:14px}
 .sign{width:14px;flex:none;font-weight:700;text-align:center}.d.gone{background:#fbe3dc;color:#7c1d14}.d.new{background:#e2efda;color:#234d1c}.d.moved{background:var(--soft)}.d.same{color:var(--dim)}
@@ -44,6 +44,9 @@ h2{font:500 23px/1.15 Newsreader,Georgia,serif;margin:0 0 8px}
 .side{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px;font:17px/1.35 Newsreader,Georgia,serif}.side>b{font:600 15px Figtree,sans-serif}
 .side>div{display:flex;gap:6px;padding:5px 8px;border-radius:6px;overflow-wrap:anywhere}.side i{font:13px/1.75 Figtree,sans-serif;color:var(--dim);min-width:18px;text-align:right;flex:none}
 .side .was{background:#fdf0ec}.side .now{background:#eef6ea}.side .none{background:repeating-linear-gradient(135deg,#f4ead6 0 4px,transparent 4px 9px)}.side .fold{grid-column:1/-1;justify-content:center;font:14px Figtree,sans-serif;color:var(--dim);padding:2px}
+.link{min-height:0;padding:0;border:0;background:none;color:var(--maroon);font:inherit;text-align:left;white-space:normal;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;display:inline}
+.side button.now{display:flex;justify-content:flex-start;align-items:flex-start;text-align:left;gap:6px;min-height:0;padding:5px 8px;border:0;border-radius:6px;font:inherit;white-space:normal;overflow-wrap:anywhere}.side button.now i{color:var(--maroon);text-decoration:underline;font-weight:700}
+.heard .link{flex:1 1 180px}
 mark{border-radius:4px;color:inherit;padding:0 2px}mark.gone{background:#f0ad9f}mark.new{background:#a8d394}mark.moved{background:#f3d48c}
 .heard{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.heard span{flex:1 1 180px}
 
@@ -86,6 +89,7 @@ canvas{display:block;width:100%;border-radius:10px;background:var(--card);touch-
 .c.over .tx textarea{border-color:#c8201a}
 .tx{display:flex;gap:4px;align-items:center}.hash{min-height:44px;width:32px;padding:0;border:0;background:transparent;color:var(--dim);font-size:18px}
 .ends{display:flex;gap:14px;align-items:center;flex:none}.ends .nud{gap:2px}.ends small{min-width:36px;text-align:center;font-size:14px;color:var(--dim)}
+.mic.new{background:var(--gold);border-color:var(--gold);flex-direction:column;gap:0}.mic.new svg{width:18px;height:18px}.mic i{font:700 11px/1 Figtree,sans-serif}
 .cut{color:#a3120d}.cut svg{width:24px;height:24px}
 .join{display:flex;justify-content:center;min-height:8px}
 .join button{min-height:36px;margin:2px 0;padding:0 16px;gap:4px;border:0;background:transparent;color:#7a5410;font-size:14px}.join svg{width:20px;height:20px}
@@ -103,16 +107,22 @@ canvas{display:block;width:100%;border-radius:10px;background:var(--card);touch-
 #paper .now{background:#f3d48c80;border-radius:6px}#paper div.over[data-n]::before{color:#c8201a;font-weight:700}#paper i{font-style:normal;color:var(--dim)}
 footer{border-top:1px solid var(--line);background:var(--card);padding:8px var(--side) calc(8px + env(safe-area-inset-bottom));flex:none}
 
+#add[open],#took[open]{display:grid;gap:10px}#add button,#add .file,#took button{width:100%;min-height:52px;font-size:17px;position:relative}#add h2,#took h2{margin:0}
+#rec{text-align:center}#rec h2{margin:0 0 6px}#recText{font:21px/1.4 Newsreader,Georgia,serif;overflow-wrap:anywhere}#recText:empty,#recError:empty{display:none}#recTime{font:600 44px/1.2 Figtree,sans-serif;font-variant-numeric:tabular-nums;margin:8px 0}
+#recBar{height:10px;border-radius:5px;background:#ead7ac;overflow:hidden;margin:0 0 18px}#recBar i{display:block;height:100%;width:0;background:#c8201a}#rec.still #recBar i{background:var(--dim)}
+#rec .row{flex-wrap:nowrap;gap:6px}#rec .row button{flex:1 1 auto;min-height:52px;padding:0 6px;font-size:16px}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:20px;width:min(420px,calc(100vw - 32px))}
 dialog::backdrop{background:#3d0a1399}
 dialog p{margin:0 0 12px}dialog input{width:100%;height:48px;font:17px Figtree,sans-serif;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);margin-bottom:12px}
 #askError:empty{display:none}#busyStop{width:100%;margin-top:16px}#busyText{margin:0;text-align:center;font-size:18px}
 @media(max-width:760px){
  .c{flex-wrap:wrap;row-gap:4px}.c .tx{flex:1 1 90px}.c .bin{order:1}.c .ends{order:2;flex-basis:100%;justify-content:space-between;gap:4px}
+ .ends .nud{gap:0}#editor .ends .sq{width:40px}.ends small{min-width:36px}
 }
 @media(max-width:640px){
+ .heard .link{flex-basis:100%}
  h1{font-size:21px}.row{gap:6px}#editor button{padding:0 10px;font-size:14px}#editor button.sq{padding:0;font-size:22px}
  #editor .tools>button{font-size:15px;padding:0 8px;gap:4px}.tools>button svg{width:21px;height:21px}#editor #speed :is(#slow,#fast){font-size:22px;padding:0}#editor #rate{font-size:15px;padding:0}.tools{gap:6px}
  #dock{padding-block:6px;gap:6px}#picture{padding-block:8px}
 }
-@media(max-width:380px){#editor .tools>button{padding:0 5px;font-size:14px}.tools>button svg{width:18px;height:18px}#m0,#m1{min-width:78px}#speed button{width:36px}#speed #rate{width:44px}#how{padding:0 7px}}
+@media(max-width:380px){#editor .tools>button{padding:0 5px;font-size:14px}.tools>button svg{width:18px;height:18px}#m0,#m1{min-width:78px}#speed button{width:36px}#speed #rate{width:44px}#how{padding:0 7px}#editor .ends .sq{width:36px}.ends small{min-width:33px}}
