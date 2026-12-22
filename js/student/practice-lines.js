@@ -10,12 +10,12 @@
   let pos=-1,turnNow=0,loop=null,wanted=null,dragging=null;
   const repeats=()=>({along:0,repeat:1,twice:2})[M.mode()];
 
+  const usable=()=>M.current.lines.flatMap((l,i)=>l.sel&&!l.error?[i]:[]);
   const inLoop=i=>!!loop&&i>=loop.from&&i<=loop.to;
   /* The loop's next playable line after this one, wrapping to its first. */
   function loopNext(after){
-    const lines=[];
-    for(let i=loop.from;i<=loop.to;i++)
-      if(M.current.lines[i].sel&&!M.current.lines[i].error)lines.push(i);
+    // The choice may still be from the last lesson while the next one opens.
+    const lines=usable().filter(inLoop);
     return lines.find(i=>i>after)??lines[0]??-1;
   }
   M.liveTrim=true;
@@ -49,8 +49,8 @@
     M.startFromLine(i,false);
   }
   M.tapLine=function(i){
-    // The pressed line becomes the choice, unless it is already in it.
-    if(!inLoop(i))loop={from:i,to:i};
+    // Narrow to the pressed line, unless it is in a block they chose.
+    if(!inLoop(i)||allChosen())loop={from:i,to:i};
     play(i);
   };
   /* Check boxes choose a block of lines in a row; nothing checked means
@@ -66,15 +66,21 @@
     if(loop.to<loop.from)loop=null;
     chosen();
   }
-  const usable=()=>M.current.lines.flatMap((l,i)=>l.sel&&!l.error?[i]:[]);
-  /* The box above the lines: checks every line, or clears any choice. */
+  function chooseAll(){
+    const lines=usable();
+    loop=lines.length?{from:lines[0],to:lines.at(-1)}:null;
+  }
+  function allChosen(){
+    const lines=usable();
+    return !!loop&&loop.from<=lines[0]&&loop.to>=lines.at(-1);
+  }
+  /* The box above the lines: checks every line, or clears them all. */
   const all=document.createElement("button");
   all.type="button";all.id="checkAll";all.className="check";
   all.setAttribute("role","checkbox");
   $("lines").before(all);
   all.onclick=()=>{
-    const lines=usable();
-    loop=loop||!lines.length?null:{from:lines[0],to:lines.at(-1)};
+    if(allChosen())loop=null;else chooseAll();
     chosen();
   };
   function chosen(){
@@ -213,7 +219,8 @@
       paintTrim(line);
       if(line.waveBars)M.showWave(line);
     });
-    setActive(M.nextSelected(-1));
+    chooseAll();
+    setActive(M.playStartIndex());
     M.refreshButtons();
   };
 
@@ -222,21 +229,20 @@
       "Your turn"+(repeats()>1?" · "+turnNow+" of 2":"");
     if(wanted!==null&&M.current.lines[wanted]?.ready===false)
       return "Line "+(wanted+1)+" is still loading";
-    return loop?"Check more lines to add them":"Tap a line to hear it over and over";
+    return loop&&!allChosen()?"Check more lines to add them":"Tap a line to hear it over and over";
   };
   M.paintSetup=function(){
-    if(!M.playing&&loop&&$("playLabel").textContent!=="Loading…")
+    const every=allChosen();
+    if(!M.playing&&loop&&!every&&$("playLabel").textContent!=="Loading…")
       $("playLabel").textContent=loop.from===loop.to?"Loop line "+(loop.from+1):
         "Loop lines "+(loop.from+1)+"–"+(loop.to+1);
-    const lines=usable();
-    const every=!!loop&&loop.from<=lines[0]&&loop.to>=lines.at(-1);
     all.setAttribute("aria-checked",every?"true":loop?"mixed":"false");
-    all.textContent=loop?"Clear selection":"Select all";
+    all.textContent=every?"Clear all":"Select all";
     M.current.lines.forEach((l,i)=>{
       l.check?.setAttribute("aria-checked",String(inLoop(i)));
-      l.el?.classList.toggle("in-loop",inLoop(i));
-      l.el?.classList.toggle("loop-first",loop?.from===i);
-      l.el?.classList.toggle("loop-last",loop?.to===i);
+      l.el?.classList.toggle("in-loop",!every&&inLoop(i));
+      l.el?.classList.toggle("loop-first",!every&&loop?.from===i);
+      l.el?.classList.toggle("loop-last",!every&&loop?.to===i);
       if(l.wave&&(!M.playing||pos!==i))l.wave.style.setProperty("--read",l.start*100+"%");
     });
   };

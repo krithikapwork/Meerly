@@ -163,15 +163,16 @@ with sync_playwright() as pw:
         box(6); assert checked()==[7]
         line(9).locator('.caption-text').tap(); assert state()==9 and checked()==[9]
         tap('#stopBtn'); assert t.inner_text('#playLabel')=='Loop line 9'
-        tap('#checkAll'); assert t.inner_text('#playLabel')=='Play'
         every=lambda: (t.get_attribute('#checkAll','aria-checked'),t.inner_text('#checkAll'))
         shown=t.evaluate("[...document.querySelectorAll('#lines .check')].map((b,i)=>i+4)")
-        assert every()==('false','Select all')
-        tap('#checkAll'); assert checked()==shown and every()==('true','Clear selection')
-        tap('#checkAll'); assert checked()==[] and t.inner_text('#playLabel')=='Play'
-        box(5); box(6); assert every()==('mixed','Clear selection')
+        assert every()==('mixed','Select all')
+        tap('#checkAll'); assert checked()==shown and every()==('true','Clear all')
+        assert t.inner_text('#playLabel')=='Play' and t.locator('.in-loop').count()==0
+        tap('#checkAll'); assert checked()==[] and every()==('false','Select all')
+        assert t.inner_text('#playLabel')=='Play'
+        box(5); box(6); assert every()[0]=='mixed'
         snap('range')
-        tap('#checkAll'); assert checked()==[] and every()[0]=='false'
+        tap('#checkAll'); assert checked()==shown
         if w==390:
             for _ in range(4): tap('#faster')
             assert t.is_disabled('#faster') and t.inner_text('#rateLabel')=='2×'

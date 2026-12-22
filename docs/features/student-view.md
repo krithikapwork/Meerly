@@ -214,8 +214,10 @@ mode settings in the R2 student app. The teacher link is unchanged.
   interrupts sound: a playing line finishes its turns, then the block plays.
   Tapping the words of a line in the block starts there; tapping a line
   outside it checks and loops that line instead.
-- **Box above line 1**: "Select all" checks every line shown. Once anything
-  is checked it reads "Clear selection" and unchecks everything.
+- **A lesson opens with every line shown already checked**, so Play covers
+  the whole assignment. Tapping a line then narrows the choice to that line.
+- **Box above line 1**: "Select all" goes back to every line; when all are
+  checked it reads "Clear all". With nothing checked, Play still plays all.
 - **Short waveform** under the active line (playing or last tapped, the
   first line on opening) and under any line cut short: drag either end to practise part of
   that line. Every turn uses the same part, also when changed while
