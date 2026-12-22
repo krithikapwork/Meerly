@@ -682,7 +682,8 @@ body{overflow-x:hidden}
 #voiceBtn.hidden{display:none}
 #voicePanel{position:absolute;z-index:5;top:calc(100% + 4px);right:0;left:0;padding:14px;border:1px solid #d9b98a;border-radius:18px;background:#fffaf0;box-shadow:0 10px 30px #5b362740}
 #turnVoiceTitle{margin:0;font:600 15px/1.4 system-ui;color:#442524}
-#downloads .hint{margin:4px 0 0;font-size:13px;text-align:center;color:#815848}
+#downloads button:has(small){padding:9px 12px}
+#downloads button small{display:block;margin-top:2px;font-size:13px;font-weight:400;color:#815848}
 .lesson-row{display:grid;grid-template-columns:minmax(0,1fr) 52px;align-items:center;border-bottom:1px solid #eadcc4}
 .student .lesson-row .lesson{border:0}
 .lesson-more{display:grid;place-items:center;width:52px;height:52px;padding:0;border:0;background:none}
