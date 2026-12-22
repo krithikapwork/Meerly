@@ -226,7 +226,7 @@
   again.setAttribute("aria-label","Repeat this lesson");
   again.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.5 20.5 6 17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5 3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg>';
   again.onclick=()=>{stay=!stay;readySpare(-1);M.refreshButtons()};
-  $("lessonPart").after(again);
+  $("stopBtn").after(again);
   function cardsOf(current){
     return current?window.MeerlyAssignment.resolveAll(M.assignments,M.lessons):
       M.lessons.map((lesson,index)=>({lesson,index}));
@@ -269,7 +269,7 @@
   }
   $("prevCard").onclick=()=>go(-1);
   $("nextCard").onclick=()=>go(1);
-  /* "Playing all · 2 of 4" or "Repeating this lesson". A long lesson in
+  /* "Playing 2 of 4" or "Repeating this lesson". A long lesson in
      sections says which part is repeating. */
   function paintPart(){
     const cards=cardsOf(M.openRange),range=M.openRange;
@@ -281,11 +281,12 @@
     }
     // Chosen lines repeat on their own, whatever the icon says.
     const show=at>=0&&cards.length>1&&(!loop||allChosen());
-    $("lessonPart").textContent=!show?"":!stay?"Playing all · "+(at+1)+" of "+cards.length:
+    $("lessonPart").textContent=!show?"":!stay?"Playing "+(at+1)+" of "+cards.length:
       last>first?"Repeating part "+(at-first+1)+" of "+(last-first+1):"Repeating this lesson";
     $("lessonPart").classList.toggle("hidden",!show);
-    again.classList.toggle("hidden",!show);
-    again.setAttribute("aria-pressed",String(stay));
+    // With nothing to go on to, it stays lit and cannot be turned off.
+    again.disabled=!show;
+    again.setAttribute("aria-pressed",String(stay||!show));
   }
   M.paintArrows=function(){
     paintPart();
@@ -392,8 +393,8 @@
     paintWhole();
     paintPart();
     if(!M.playing&&loop&&$("playLabel").textContent!=="Loading…")
-      $("playLabel").textContent=every&&nextCard()?"Play all":loop.from===loop.to?"Loop line "+(loop.from+1):
-        "Loop lines "+(loop.from+1)+"–"+(loop.to+1);
+      $("playLabel").textContent=every?nextCard()?"Play all":"Play":
+        "Play "+(loop.from+1)+(loop.to>loop.from?"–"+(loop.to+1):"");
     all.setAttribute("aria-checked",every?"true":loop?"mixed":"false");
     all.textContent=every?"Clear all":"Select all";
     M.current.lines.forEach((l,i)=>{

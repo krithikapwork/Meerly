@@ -144,7 +144,7 @@ with sync_playwright() as pw:
         fail = ''
         route(held.pop())
         t.wait_for_function('!document.querySelector("#playBtn").disabled')
-        assert t.inner_text('#playLabel').startswith('Loop lines 4–')
+        assert t.inner_text('#playLabel').startswith('Play')
         assert not t.is_visible('#settingsBtn')
         tap('#scriptEnglish')
         line=lambda n: t.locator('#lines .line').nth(n-4)
@@ -170,18 +170,18 @@ with sync_playwright() as pw:
         box(6); box(8)
         assert state()==5 and checked()==[5,6,7,8] # sound is not interrupted
         box(5); assert state()==5 and checked()==[6,7,8]
-        tap('#stopBtn'); assert t.inner_text('#playLabel')=='Loop lines 6–8'
+        tap('#stopBtn'); assert t.inner_text('#playLabel')=='Play 6–8'
         tap('#playBtn'); assert state()==6
         line(7).locator('.caption-text').tap(); assert state()==7 and checked()==[6,7,8]
         box(8); assert checked()==[6,7]
         box(6); assert checked()==[7]
         line(9).locator('.caption-text').tap(); assert state()==9 and checked()==[9]
-        tap('#stopBtn'); assert t.inner_text('#playLabel')=='Loop line 9'
+        tap('#stopBtn'); assert t.inner_text('#playLabel')=='Play 9'
         every=lambda: (t.get_attribute('#checkAll','aria-checked'),t.inner_text('#checkAll'))
         shown=t.evaluate("[...document.querySelectorAll('#lines .check')].map((b,i)=>i+4)")
         assert every()==('mixed','Select all')
         tap('#checkAll'); assert checked()==shown and every()==('true','Clear all')
-        assert t.inner_text('#playLabel')==f'Loop lines {shown[0]}–{shown[-1]}' and t.locator('.in-loop').count()==len(shown)
+        assert t.inner_text('#playLabel')=='Play' and t.locator('.in-loop').count()==len(shown)
         tap('#checkAll'); assert checked()==[] and every()==('false','Select all')
         assert t.inner_text('#playLabel')=='Play'
         box(5); box(6); assert every()[0]=='mixed'

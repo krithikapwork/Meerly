@@ -194,7 +194,7 @@ controls — and none of that code is even shipped on this page.
   resolves it against the preview lessons). The student page
   is read-only here: no assignment controls or writing code.
 
-## One practice screen (R2 student app, v78)
+## One practice screen (R2 student app, v79)
 
 Replaces List / Focus, previous / next, line selection and separate play
 mode settings in the R2 student app. The teacher link is unchanged.
@@ -233,10 +233,11 @@ mode settings in the R2 student app. The teacher link is unchanged.
 - **Home icon** returns to the home page. **Arrows either side of the name**
   open the previous and next sloka in the list it was opened from (Current
   lessons or All Lessons), going round at the ends.
-- **Loop icon** under the lesson name: on, this lesson repeats; off, every
+- **Loop icon** beside Play: on, this lesson repeats; off, every
   lesson in the list it was opened from plays once in turn, round and round
-  ("Playing all · 2 of 4"). A lesson opened by its name starts with it on.
-  The arrows leave it as it is. Chosen lines always repeat on their own.
+  ("Playing 2 of 4"). A lesson opened by its name starts with it on.
+  The arrows leave it as it is. Chosen lines always repeat on their
+  own, so the icon is then fixed on.
 - **Play all** beside Current Lessons and All Lessons on home starts at the
   first lesson with the loop icon off. Videos are passed over, since they
   cannot start by themselves. For iOS, the tap prepares players for every
