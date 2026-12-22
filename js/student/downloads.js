@@ -195,4 +195,24 @@
   }
   M.$("clearDownloads").onclick=()=>clear(false);
   M.$("resetStudent").onclick=()=>clear(true);
+
+  /* Phones resume a page without reloading it, so look for a newer release
+     when Meerly opens, comes back into view or returns to home. It reloads
+     only on a quiet home page, and at most once in two minutes in case the
+     host still serves the old page. */
+  async function checkRelease(){
+    try{
+      const text=await (await fetch("config.js",{cache:"no-store"})).text();
+      const latest=text.match(/MEERLY_BUILD="([^"]+)"/)?.[1];
+      if(!latest||latest===window.MEERLY_BUILD||document.hidden||M.playing)return;
+      if(M.$("lessonsScreen").classList.contains("hidden")||M.$("downloads").open||M.$("classInput").value)return;
+      const key=prefix+"reloaded";
+      if(Date.now()-Number(sessionStorage.getItem(key)||0)<120000)return;
+      sessionStorage.setItem(key,String(Date.now()));
+      location.reload();
+    }catch{} // Offline, or storage is blocked: keep the page as it is.
+  }
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkRelease()});
+  addEventListener("pageshow",checkRelease);
+  M.$("practiceBack").addEventListener("click",()=>setTimeout(checkRelease));
 })(window.MeerlyStudent);
