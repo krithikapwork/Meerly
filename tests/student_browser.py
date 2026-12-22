@@ -129,11 +129,13 @@ with sync_playwright() as pw:
         held = []
         fail = 'slow'
         tap('button.lesson:has-text("Prahlada")')
-        t.wait_for_selector('.lesson-loading')
-        tap('#practiceBack')
+        t.wait_for_selector('.lesson.reading')
+        assert t.is_visible('#lessonsScreen')
         fail = ''
         route(held.pop())
-        t.wait_for_timeout(400)
+        t.wait_for_selector('.line',state='attached')
+        assert t.inner_text('#lessonTitle')=='Prahlada'
+        tap('#practiceBack')
         assert t.is_visible('#lessonsScreen')
         fail = '004.wav'
         tap('.current-practice')
@@ -211,9 +213,13 @@ with sync_playwright() as pw:
         tap('#stopBtn')
         tap('[data-mode=along]')
         tap('#practiceBack')
-        tap('button.lesson')
+        tap('button.lesson') # 52 lines, listed as parts of at most 12
+        t.wait_for_selector('.lesson-part')
+        assert t.locator('.lesson-part').count()==5 and t.locator('.part-lines').last.inner_text().endswith('–52')
+        snap('parts')
+        t.locator('.lesson-part').nth(1).tap()
         t.wait_for_selector('.line',state='attached')
-        assert t.locator('.line').count() == 52
+        assert 'part 2 of 5' in t.inner_text('#lessonPart') and 10<=t.locator('.line').count()<=12
         t.locator('.line').last.scroll_into_view_if_needed()
         tap('#practiceBack')
         for lesson in ['Full', 'Broken', 'Video']:

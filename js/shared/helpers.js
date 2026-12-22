@@ -444,8 +444,7 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
   line._loadPromise=M._srcLoads[line.src].then(function(r){
     if(gen!==(M._openGen||0))return false;
     line.url=r.url;
-    var player=line.mediaEl||media; // may have been lent one meanwhile
-    if(player){player.src=r.url;player.preload="auto"}
+    if(media){media.src=r.url;media.preload="auto"}
     line.ready=true;done(r.peaks);return true;
   },function(e){bad(e);return false});
 };

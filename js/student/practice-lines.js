@@ -24,51 +24,6 @@
     pos=i;
     M.current.lines.forEach((l,n)=>l.el?.classList.toggle("active",n===i));
   }
-  /* A phone cannot run a player for each line of a long lesson, so there
-     a few are shared: each step hands the players of lines already heard
-     to the lines coming up. iOS lets a player that was once started in a
-     tap go on to other clips. */
-  const MOST=12;
-  let sharing=false;
-  M.sharePlayers=count=>sharing=M.current.type!=="youtube"&&count>MOST;
-  function comingUp(i){
-    const list=[i],lines=M.current.lines;
-    const add=next=>{
-      for(let n=next(i);list.length<MOST&&n>=0&&!list.includes(n);n=next(n))list.push(n);
-    };
-    if(loop)add(loopNext);
-    add(M.nextSelected); // in case more lines are chosen while playing
-    return list.filter(n=>!/video/.test(lines[n].mimeType||""));
-  }
-  function lendPlayers(i){
-    if(i<0||!sharing)return [];
-    const lines=M.current.lines,soon=comingUp(i);
-    const free=lines.filter((l,n)=>l.mediaEl?.tagName==="AUDIO"&&!soon.includes(n));
-    let count=free.length+soon.filter(n=>lines[n].mediaEl).length;
-    for(const n of soon){
-      const line=lines[n];
-      if(line.mediaEl)continue;
-      let m;
-      if(count<MOST){m=M.takeAudio();count++}
-      else{
-        const from=free.shift();
-        if(!from)break;
-        m=from.mediaEl;from.mediaEl=null;
-        m.onended=m.onerror=null;m.pause();
-      }
-      m.setAttribute("playsinline","");
-      m.preload="auto";
-      if(line.url)m.src=line.url;
-      else if(m.hasAttribute("src")){m.removeAttribute("src");m.load()}
-      line.mediaEl=m;
-    }
-    return soon;
-  }
-  /* Inside a tap: get the shared players allowed to start later. */
-  function readyPlayers(i){
-    for(const n of lendPlayers(i))
-      if(n!==i&&!(M.playing&&n===M.cur))M.primeEl(M.current.lines[n].mediaEl,M.current.lines[n]);
-  }
   /* Three clips load at a time, beginning with the line being waited for
      or played, then those after it. */
   let loads={};
@@ -90,7 +45,7 @@
       next.run().finally(()=>{queue.busy--;loadNext(queue)});
     }
   }
-  M.beginStep=function(i){setActive(i);lendPlayers(i);turnNow=0;return i};
+  M.beginStep=function(i){setActive(i);turnNow=0;return i};
   /* turn: 0 = guide voice, then the learner's one or two turns. */
   M.nextStep=function(turn){
     if(turn<repeats())turnNow=turn+1;
@@ -101,7 +56,6 @@
       const card=(!loop||allChosen())&&after<=pos&&nextCard();
       if(card){moveOn(card);return null}
       setActive(loop?loopNext(inLoop(pos)?pos:-1):M.nextSelected(pos));
-      lendPlayers(pos);
     }
     return pos<0?null:{idx:pos,turn:turnNow};
   };
@@ -114,7 +68,6 @@
     const line=M.current.lines[i];
     if(M.playing)M.stop();
     wanted=line.ready===false?i:null;
-    readyPlayers(i);
     if(wanted!==null){
       // Get every player ready in this tap, then start once the clip is here.
       setActive(i);
@@ -307,10 +260,42 @@
   again.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.5 20.5 6 17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5 3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg>';
   again.onclick=()=>{stay=!stay;readySpare(-1);M.refreshButtons()};
   $("stopBtn").after(again);
+  /* A card holds at most this many lines: enough to learn at once, and few
+     enough for a phone to keep a player ready for each. */
+  const MOST=12;
+  const endsSloka=line=>/(॥|।।|\|\|)\s*$/.test(line.captionDevanagari||line.caption||"");
+  /* A longer lesson becomes parts, cut where a sloka ends if one is marked
+     within reach, and otherwise into even sizes. */
+  M.lessonParts=function(lesson,start=1,end=lesson.lines.length){
+    const parts=[];
+    for(let from=start;from<=end;){
+      const left=end-from+1;
+      let to=end;
+      if(left>MOST){
+        for(to=from+MOST-1;to>from+2&&!endsSloka(lesson.lines[to-1]);)to--;
+        if(to<=from+2)to=from+Math.ceil(left/Math.ceil(left/MOST))-1;
+      }
+      parts.push({start:from,end:to});
+      from=to+1;
+    }
+    return parts;
+  };
+  M.firstPart=(lesson,range)=>{
+    const parts=M.lessonParts(lesson,range?.start,range?.end);
+    return parts.length>1?{...parts[0],library:!range||range.library}:range;
+  };
+  /* The cards of Current Lessons, or of All Lessons. A lesson not read yet
+     is one card; opening it starts at its first part. */
+  const listed=()=>!!M.openRange&&!M.openRange.library;
   function cardsOf(current){
-    return current?window.MeerlyAssignment.resolveAll(M.assignments,M.lessons):
+    const cards=current?window.MeerlyAssignment.resolveAll(M.assignments,M.lessons):
       M.lessons.map((lesson,index)=>({lesson,index}));
+    return cards.flatMap(card=>{
+      const parts=card.lesson.lines.length?M.lessonParts(card.lesson,card.start,card.end):[];
+      return parts.length>1?parts.map(p=>({...card,...p,library:!current})):[card];
+    });
   }
+  const rangeOf=card=>card.start?{start:card.start,end:card.end,library:card.library}:undefined;
   M.startAll=function(current){
     const cards=cardsOf(current),first=cards[0];
     if(!first)return;
@@ -320,7 +305,7 @@
     fillSpare(spare.length,cards);
     $("lines").scrollTop=0;
     M.picked=first.index;
-    M.openLesson(first.index,current?{start:first.start,end:first.end}:undefined);
+    M.openLesson(first.index,rangeOf(first));
   };
   function nextCard(){
     if(stay)return null;
@@ -334,7 +319,7 @@
   /* The lesson before or after this one, in the list it was opened from. */
   function beside(step){
     const range=M.openRange;
-    const list=cardsOf(range);
+    const list=cardsOf(listed());
     const at=list.findIndex(c=>c.lesson===M.current&&(!range||c.start===range.start&&c.end===range.end));
     if(at<0||list.length<2)return null;
     return list[(at+step+list.length)%list.length];
@@ -352,7 +337,7 @@
   /* "Playing 2 of 4" or "Repeating this lesson". A long lesson in
      sections says which part is repeating. */
   function paintPart(){
-    const cards=cardsOf(M.openRange),range=M.openRange;
+    const cards=cardsOf(listed()),range=M.openRange;
     const at=cards.findIndex(c=>c.lesson===M.current&&(!range||c.start===range.start&&c.end===range.end));
     let first=at,last=at;
     if(range&&at>=0){
@@ -389,14 +374,13 @@
     }
     $("lines").scrollTop=0;
     M.picked=card.index;
-    M.openLesson(card.index,card.start?{start:card.start,end:card.end}:undefined);
+    M.openLesson(card.index,rangeOf(card));
   }
   const spare=[];
   M.takeAudio=()=>spare.pop()||document.createElement("audio");
   /* Inside a tap, get enough players ready for the longest card.
      `starting` is the line this tap plays, which needs no help. */
   function readySpare(starting,going){
-    readyPlayers(starting<0?Math.max(0,pos):starting);
     if(stay?!going:!nextCard())return;
     let ready=spare.length;
     M.current.lines.forEach((line,i)=>{
@@ -405,7 +389,7 @@
       if(i!==starting&&!(M.playing&&i===M.cur))M.primeEl(m,line);
       if(m._primed)ready++;
     });
-    fillSpare(ready,stay?[going]:cardsOf(M.openRange));
+    fillSpare(ready,stay?[going]:cardsOf(listed()));
   }
   function fillSpare(ready,cards){
     // A lesson not read yet has an unknown length, so allow for a long one.

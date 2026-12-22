@@ -43,16 +43,15 @@ M.openLesson=function openLesson(i,range){
   if(range&&target&&target.lines&&target.lines.length){
     if(range.start>target.lines.length)range=null;
     else range={start:range.start,
-      end:Math.min(range.end,target.lines.length)};
+      end:Math.min(range.end,target.lines.length),library:range.library};
   }
+  if(M.firstPart&&target&&target.lines&&target.lines.length)range=M.firstPart(target,range);
   M.openRange=range||null;
   M.stop();M._openGen=(M._openGen||0)+1;M._srcLoads={};M._loadChain=Promise.resolve();window.MeerlyPlayError.clear(M);
   M.$("practiceScreen").classList.remove("loading-lesson");
   M.current=M.lessons[i];M.captionMode=window.MeerlyCaptionMode(M.current.name);
   M.$("lessonTitle").textContent=M.current.name;M.show("practiceScreen");
   var box=M.$("lines");box.innerHTML="";box.classList.remove("has-playing");
-  var shared=M.sharePlayers&&M.sharePlayers(M.current.lines.filter(function(l,i){
-    return window.MeerlyAssignment.inScope(range,i)}).length);
   M.current.lines.forEach(function(line,idx){
     var inScope=window.MeerlyAssignment.inScope(range,idx);
     Object.assign(line,{inScope:inScope,sel:inScope,url:null,start:0,end:1,peaks:[],
@@ -85,7 +84,7 @@ M.openLesson=function openLesson(i,range){
        back to line 1, repeat pauses, long-press starts. */
     var isYt=M.current.type==="youtube";
     var isVid=/video/.test(line.mimeType||"");
-    var mel=isYt||(!isVid&&shared)?null:isVid?document.createElement("video"):
+    var mel=isYt?null:isVid?document.createElement("video"):
       M.takeAudio?M.takeAudio():document.createElement("audio");
     if(mel){
       mel.preload="none";

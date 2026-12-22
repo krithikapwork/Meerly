@@ -530,6 +530,44 @@ M.refreshLessons=function refreshLessons(){
   if(!M.lessons.length)M.lessons=[M.DEFAULT_LESSON];
   M.renderLessons();
   if(link&&M.CFG.DRIVE_API_KEY&&M.folderId(link))M.connect(link,"lessonsScreen")};
+/* All Lessons: a short lesson opens; a long one shows its parts below its
+   row, each a card of its own. */
+M.openFromLibrary=function(i,row){
+  var lesson=M.lessons[i],turn=M._libraryTap=(M._libraryTap||0)+1;
+  if(row.nextElementSibling&&row.nextElementSibling.className==="lesson-parts"){
+    row.nextElementSibling.remove();row.setAttribute("aria-expanded","false");
+    M.partsShown=null;return}
+  function ready(){
+    row.classList.remove("reading");
+    if(turn!==M._libraryTap||!row.isConnected||M.$("lessonsScreen").classList.contains("hidden"))return;
+    if(M.lessonParts(lesson).length<2){M.openLesson(i);return}
+    var old=M.$("lessonList").querySelector(".lesson-parts");
+    if(old){old.previousElementSibling.setAttribute("aria-expanded","false");old.remove()}
+    M.showParts(i,row);
+  }
+  if(!lesson.driveFolderId||lesson.loaded){ready();return}
+  row.classList.add("reading");
+  // The lesson page explains a failure and offers Retry.
+  M.loadLesson(lesson).then(ready,function(){
+    row.classList.remove("reading");
+    if(turn===M._libraryTap&&row.isConnected&&!M.$("lessonsScreen").classList.contains("hidden"))M.openLesson(i)});
+};
+M.showParts=function(i,row){
+  var lesson=M.lessons[i],A=window.MeerlyAssignment;
+  var parts=lesson.lines.length?M.lessonParts(lesson):[];
+  if(parts.length<2)return;
+  var box=document.createElement("div");box.className="lesson-parts";
+  parts.forEach(function(p){
+    var b=document.createElement("button"),words=A.snippet(lesson,p.start);
+    b.type="button";b.className="lesson-part";
+    b.innerHTML='<span class="part-lines">'+esc(A.label(p.start,p.end))+'</span>'+
+      '<span class="part-words">'+esc(words||"")+'</span>';
+    b.setAttribute("aria-label",lesson.name+", "+A.label(p.start,p.end));
+    b.onclick=function(){M.picked=i;M.openLesson(i,{start:p.start,end:p.end,library:true})};
+    box.appendChild(b);
+  });
+  row.after(box);row.setAttribute("aria-expanded","true");M.partsShown=lesson.name;
+};
 M.renderLessons=function renderLessons(){
   M.lessons=M.studentLessons(M.lessons);
   M.stop();if(M.ytClose)M.ytClose();M.show("lessonsScreen");
@@ -547,8 +585,11 @@ M.renderLessons=function renderLessons(){
     var b=document.createElement("button");
     b.className="lesson"+(i===M.picked&&!M.offline?" picked":"");
     b.innerHTML='<span class="name">'+esc(l.name)+'</span>'+(M.offline?'<span class="err-cached">On phone</span>':CHEV);
-    b.onclick=function(){M.picked=i;M.openLesson(i)};
+    b.onclick=function(){
+      M.picked=i;
+      if(M.lessonParts)M.openFromLibrary(i,b);else M.openLesson(i)};
     list.appendChild(b);
+    if(M.lessonParts&&M.partsShown===l.name)M.showParts(i,b);
   });
 }
 })(window.MeerlyStudent);
