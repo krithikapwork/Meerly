@@ -244,6 +244,13 @@ test("checked lines are kept beside the notes, as line numbers",()=>{
   L[0].done=L[2].done=true;assert.equal(JSON.stringify(T.docs(L)),JSON.stringify(["w0\nw1\nw2","",[1,3]]));
   assert.equal(T.texts(L,"")["captions.txt"],"w0\nw1\nw2\n");
 });
+test("lines for later stay with the notes, never in what students read",()=>{
+  const L=[0,1,2,3].map(i=>({...T.line(i,i+1),w:["w"+i,""]})),J=JSON.stringify;L[3].done=true;L[3].t={id:"0123abcd",s:0,e:1.5,at:"d"};L[2].w[0]="x\ny # n";
+  const docs=T.docs(L.slice(0,2),L.slice(2)),back=T.readLater(JSON.parse(J(docs)),2,4);
+  assert.equal(docs[0],"w0\nw1");assert.equal(J(back.map(l=>[l.s,l.e,l.w,!!l.done,l.t||0])),J([[2,3,["x\ny # n",""],false,0],[3,4,["w3",""],true,L[3].t]]));
+  assert.equal(J(T.docs(L.slice(0,2),back)),J(docs));
+  for(const bad of [null,["",""],["","",[],"x"],["","",[],[{s:1,e:3,w:["",""]}]],["","",[],[{s:3,e:9,w:["",""]}]]])assert.equal(T.readLater(bad,2,4).length,0);
+});
 test("a new class: owner only, empty, open to students, never over another one",async()=>{
   const s=await seed(),make=name=>s.call("POST","class",{name}),was=students(s);
   for(const bad of ["","abc","1234","nj gk!","nj--gk","../x","nj-gk/a","abcdefghijklmnop"]){assert.equal((await make(bad)).status,400,bad);assert.ok(T.classProblem(bad),bad)}

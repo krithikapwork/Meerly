@@ -282,7 +282,7 @@ M.currentLessonCard=function currentLessonCard(list){
   card.className="current-lesson";
   card.innerHTML='<div class="current-eyebrow">'+
      (rows.length>1?"Current Lessons":"Current Lesson")+'</div>';
-  if(M.startAll&&resolved.length>1)card.appendChild(M.playAllButton(true));
+  if(M.startAll&&(resolved.length>1||resolved[0].lesson.type!=="youtube"))card.appendChild(M.playAllButton(true));
   /* A long list shows its first three until asked for the rest. */
   var few=!M.allCurrent;
   rows.forEach(function(r,n){

@@ -46,8 +46,16 @@ T.doc=function(L,k){
   return L.slice(0,n).map(l=>T.plain(l.w[k]).length?l.w[k]:(l.w[k]?l.w[k]+"\n":"")+GAP).join("\n");
 };
 
-/* notes.json: the words with their notes in both scripts, and the numbers of the lines checked as done. */
-T.docs=L=>[T.doc(L,0),T.doc(L,1),L.map((l,i)=>l.done?i+1:0).filter(Boolean)];
+/* notes.json: the words with their notes in both scripts, the numbers of the
+   lines checked as done, and the lines at the end that students do not get yet. */
+T.docs=(L,later=[])=>[T.doc(L,0),T.doc(L,1),L.map((l,i)=>l.done?i+1:0).filter(Boolean),
+  ...(later.length?[later.map(l=>({s:r3(l.s),e:r3(l.e),w:l.w,...(l.done?{done:true}:{}),...(l.t?{t:{id:l.t.id,s:r3(l.t.s),e:r3(l.t.e),at:l.t.at}}:{})}))]:[])];
+T.readLater=function(notes,from,end){
+  const all=Array.isArray(notes)&&Array.isArray(notes[3])?notes[3]:[];let at=from-.05;
+  return all.filter(x=>x&&x.s>=at&&x.e>x.s&&x.e<=end+.05&&Array.isArray(x.w)&&(at=x.e-.05,true)).map(x=>{
+    const l={...T.line(x.s,x.e),w:[0,1].map(k=>String(x.w[k]||""))},t=x.t;if(x.done)l.done=true;
+    if(t&&/^[0-9a-f]{8}$/.test(t.id)&&t.e>t.s&&t.s>=0)l.t={id:t.id,s:t.s,e:t.e,at:String(t.at||"")};return l});
+};
 
 /* Loudness every 10 ms, and where the recording is quiet. */
 T.listen=function(pcm,rate){

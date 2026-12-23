@@ -78,8 +78,8 @@
       let next=lines.find(i=>i>pos);
       if(next===undefined){
         const card=nextCard();
-        if(card){moveOn(card);return null}
-        if(repeat)next=lines[0];
+        if(card&&!card.same){moveOn(card);return null}
+        if(repeat||card)next=lines[0];
       }
       if(next===undefined)return null;
       setActive(next);
@@ -425,8 +425,12 @@
   function nextCard(){
     if(!playAll||repeat)return null;
     // A video cannot start by itself, so it is passed over.
-    const cards=queue();
-    return cards.slice(cardAt(cards)+1).find(c=>c.lesson.type!=="youtube")||null;
+    const cards=queue(),at=cardAt(cards),plays=c=>c.lesson.type!=="youtube";
+    const next=cards.slice(at+1).find(plays);
+    if(next||oneLesson||!listed())return next||null;
+    // Current Lessons go round until stopped, also when there is only one card.
+    const first=cards.findIndex(plays);
+    return first<0?null:{...cards[first],same:first===at};
   }
   function cardAt(cards){
     const range=M.openRange;
@@ -549,7 +553,7 @@
     else{
       const card=arriving===M.current&&nextCard(); // past a video
       arriving=null;
-      if(card)moveOn(card);
+      if(card&&!card.same)moveOn(card);
     }
     setActive(M.playStartIndex());
     M.refreshButtons();

@@ -56,6 +56,9 @@ function status(){const n=wordRows(P,S.k),s=L().length,bad=n&&n!==s;$("say").cla
   $("say").textContent=s<2&&!n?"":s+(s===1?" line":" lines")+(bad?" of sound, "+n+" of words":"")}
 
 /* ---- cutting ---- */
+/* Students get the lines up to S.until, a time in the recording. The rest waits here. */
+const later=l=>S.until!=null&&(l.s+l.e)/2>S.until;
+const every=()=>S.parts.flatMap(p=>p.L);
 const at=t=>L().findIndex(l=>t>=l.s&&t<l.e);
 /* While the counts differ, every cut or join matches the pasted rows again. */
 const off=()=>P.src.map(x=>!!x&&x.length!==L().length);
@@ -103,6 +106,7 @@ function glue(j){
   const a=q[j-1],b=q[j],was=off(),t=[a,b].find(x=>x.i>=0&&x.o.t);if(t)return fixed(t.o);
   keep();P.moved=true;
   if(a.i>=0&&b.i>=0){
+    if(!later(a.o)&&later(b.o))S.until=b.e;
     both(k=>T.joinWords(a.o,b.o,k));a.o.e=b.e;delete a.o.done;L().splice(b.i,1);rematch(was);
     if(loop>=b.i)loop--;if(!playing&&S.cur>=b.i)S.cur--;
   }else{
@@ -117,6 +121,7 @@ function glueUp(i){
   if(!mid.length)return glue(seq().findIndex(z=>z.i===i));
   const t=[a,b].find(x=>x.t);if(t)return fixed(t);
   const was=off();keep();P.moved=true;P.skip=P.skip.filter(x=>!mid.includes(x));
+  if(!later(a)&&later(b))S.until=b.e;
   both(k=>T.joinWords(a,b,k));a.e=b.e;delete a.done;L().splice(i,1);rematch(was);
   if(loop>=i)loop--;if(!playing&&S.cur>=i)S.cur--;
   here(S.cur);follow();render(null,true);say("The part you took out between them is back in",true);
@@ -453,6 +458,13 @@ function mark(stay){
   draw();
 }
 function size(t){t.style.height="auto";t.style.height=t.scrollHeight+2+"px"}
+/* How many lines students see. */
+function upTo(){
+  const all=every(),n=all.filter(l=>!later(l)).length,row=mk("label","upto","Students see"),s=mk("select");
+  s.append(...all.map((l,i)=>new Option(i===all.length-1?"all "+all.length+" lines":i?"lines 1 to "+(i+1):"line 1",i+1)));s.value=n||"";
+  s.onchange=()=>{keep();const v=+s.value;if(v===all.length)delete S.until;else S.until=all[v-1].e;render(null,true)};
+  row.append(s);return row;
+}
 function render(focus,stay){
   S.cur=clamp(S.cur,0,L().length-1);parts();
   $("glue").disabled=L().length+P.skip.length<2;$("undo").disabled=!hist.length;$("k0").setAttribute("aria-pressed",S.k===0);$("k1").setAttribute("aria-pressed",S.k===1);
@@ -460,7 +472,7 @@ function render(focus,stay){
   if(step===3){const t=$("text"),v=text(S.k),a=t.selectionStart;if(t.value!==v){t.value=v;if(document.activeElement===t)t.setSelectionRange(a,a)}t.lang=S.k?"sa":"en";paper();icons();mark(stay);return}
   const box=$("list"),top=box.scrollTop,k=S.k,n0=first();
   box.replaceChildren(...L().flatMap((l,i)=>{
-    const c=mk("div","c"+(i===S.cur?" on":"")+(T.plain(l.w[k]).length>1?" over":"")+(made.has(i)?" made":"")),b=mk("button","sq pl","","",()=>toggle(i)),x=mk("div","tx"),t=mk("textarea");
+    const c=mk("div","c"+(i===S.cur?" on":"")+(T.plain(l.w[k]).length>1?" over":"")+(made.has(i)?" made":"")+(later(l)?" later":"")),b=mk("button","sq pl","","",()=>toggle(i)),x=mk("div","tx"),t=mk("textarea");
     b.dataset.i=i;c.onclick=()=>{if(i!==S.cur&&loop<0){S.cur=i;pos=l.s;mark()}};
     t.rows=1;t.id="w"+i;t.value=T.plain(l.w[k]).join("\n");t.placeholder=!i&&L().every(q=>!q.w[k])?"Paste all the words here":" ";
     t.lang=k?"sa":"en";t.spellcheck=false;t.setAttribute("autocapitalize","off");t.setAttribute("aria-label","Words for line "+(n0+i+1));
@@ -490,6 +502,7 @@ function render(focus,stay){
     const g=mk("div","join");
     {const y=mk("button","","Glue","Glue lines "+(n0+i)+" and "+(n0+i+1),()=>glueUp(i));y.insertAdjacentHTML("afterbegin",$("glue").querySelector("svg").outerHTML);g.append(y)}
     return[g,c]}));
+  if(every().length>1)box.prepend(upTo());
   box.querySelectorAll("textarea").forEach(size);box.scrollTop=top;
   if(focus&&$("w"+focus[0])){const t=$("w"+focus[0]);t.focus();t.setSelectionRange(focus[1],focus[1])}
   icons();mark(stay);
@@ -513,7 +526,7 @@ $("slow").onclick=()=>pace(speed-.25);$("fast").onclick=()=>pace(speed+.25);$("r
 $("zi").onclick=()=>zoom(.6);$("zo").onclick=()=>zoom(1/.6);
 $("undo").onclick=()=>{const on=step>1&&loop>=0;stop();typing=0;undo();if(on){again(S.cur);mark()}};
 $("over").onclick=()=>{
-  stop();if(L().length<2)return;keep();
+  stop();if(L().length<2)return;keep();delete S.until;
   const words=[0,1].map(k=>P.src[k]||L().flatMap(l=>T.chunks(l.w[k])));fresh();
   both(k=>{P.src[k]=words[k].length>1?words[k]:null;T.fill(L(),words[k],k)});whole();render();say("Cuts cleared. Undo brings them back.")};
 $("text").oninput=typed;$("text").onclick=$("text").onkeyup=caret;
@@ -618,7 +631,7 @@ T.editor={
   },
   /* Go to the first line that keeps the lesson from being saved, and say why. */
   stuck(){
-    const L=S.parts[0].L,k=[0,1].find(k=>L.some(l=>T.plain(l.w[k]).length>1));
+    const L=S.parts[0].L.filter(l=>!later(l)),k=[0,1].find(k=>L.some(l=>T.plain(l.w[k]).length>1));
     if(k==null)return say("Add the words of part 1 first");
     const bad=L.map((l,i)=>i).filter(i=>T.plain(L[i].w[k]).length>1),n=bad[0],more=bad.length-1;
     S.k=k;T.editor.visit(n);say("Line "+(n+1)+" has "+T.plain(L[n].w[k]).length+" rows of words. Give each its own line"+(more?", and "+more+" more to fix":""));
@@ -627,12 +640,12 @@ T.editor={
      of words. A line without words is fine, a whole part without them is not
      done yet when others have words. */
   ready(){
-    const has=p=>p.L.some(l=>l.w.some(w=>T.plain(w).length)),any=S.parts.length>1&&S.parts.some(has);
-    const ok=p=>p.L.every(l=>l.w.every(w=>T.plain(w).length<2))&&(!any||has(p));
+    const has=p=>p.L.some(l=>!later(l)&&l.w.some(w=>T.plain(w).length)),any=S.parts.length>1&&S.parts.some(has);
+    const ok=p=>p.L.every(l=>later(l)||l.w.every(w=>T.plain(w).length<2))&&(!any||has(p)||p.L.every(later));
     let n=0;while(n<S.parts.length&&ok(S.parts[n]))n++;
-    const all=S.parts.slice(0,n).flatMap(p=>p.L);
-    return{parts:n,of:S.parts.length,lines:all.map(l=>({...l,w:l.w.map(w=>T.plain(w).join(" "))})),
-      docs:T.docs(all),notes:[0,1].reduce((s,k)=>s+T.notes(T.doc(all,k)).length,0)};
+    const mine=S.parts.slice(0,n).flatMap(p=>p.L),all=mine.filter(l=>!later(l)),rest=mine.filter(later);
+    return{parts:n,of:S.parts.length,later:rest,lines:all.map(l=>({...l,w:l.w.map(w=>T.plain(w).join(" "))})),
+      docs:T.docs(all,rest),notes:[0,1].reduce((s,k)=>s+T.notes(T.doc(all,k)).length,0)};
   }
 };
 addEventListener("pagehide",()=>T.editor.save());

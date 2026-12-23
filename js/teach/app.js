@@ -475,10 +475,10 @@ T.recordLine=async function(i,n,again){
 /* What is online, to save only what differs: each line's place in the sound
    with its clip, all the words and notes, and the takes. */
 const takeOf=l=>l.t?[l.t.id,Math.round(l.t.s*1000),Math.round(l.t.e*1000)].join():"";
-const online0=(at,said,L,d)=>{const m=T.readModified(d.modified,L.length);
-  return{at,said,clips:L.map((l,i)=>[l.s,l.e,d.clips[i],(d.tags||[])[i],takeOf(l),(m.get(i)||{}).clip]),takes:[...m.values()].flatMap(x=>[x.take,x.clip]).filter(Boolean)}};
-const allSaid=L=>JSON.stringify([L.map(l=>l.w.map(w=>T.plain(w).join(" "))),T.docs(L)]);
-function remember(x,L,d){x.base=online0(x.at,allSaid(L),L,d)}
+const online0=(at,said,L,d,rest=[])=>{const m=T.readModified(d.modified,L.length);
+  return{at,said,clips:L.map((l,i)=>[l.s,l.e,d.clips[i],(d.tags||[])[i],takeOf(l),(m.get(i)||{}).clip]),takes:[...m.values()].flatMap(x=>[x.take,x.clip]).concat(rest.map(l=>l.t&&"take-"+l.t.id+".wav")).filter(Boolean)}};
+const allSaid=(L,rest)=>JSON.stringify([L.map(l=>l.w.map(w=>T.plain(w).join(" "))),T.docs(L,rest)]);
+function remember(x,L,d,rest){x.base=online0(x.at,allSaid(L,rest),L,d,rest)}
 /* A published lesson opens from its full recording when that was kept,
    otherwise from its clips joined with short silences. */
 async function openPublished(l,line){
@@ -507,8 +507,11 @@ async function openPublished(l,line){
     let notes=[];try{notes=JSON.parse(d.notes)||[]}catch(e){}
     L.forEach((n,i)=>{n.w=[0,1].map(k=>{const c=T.chunks(notes[k]);return c.length&&c.length<=L.length?T.reword(c[i]||"",words[k][i]||""):words[k][i]||""})});
     for(const n of Array.isArray(notes[2])?notes[2]:[])if(L[n-1])L[n-1].done=true;
-    x.state={parts:[{a:0,b:sound.pcm.length/sound.rate,L,src:[null,null],moved:true}],p:0,cur:0,k:words[0].some(Boolean)?0:1};
-    remember(x,L,d);
+    /* The lines students do not get yet need the full recording. */
+    const end=sound.pcm.length/sound.rate,rest=x.source?T.readLater(notes,L[L.length-1].e,end):[];
+    await Promise.all(rest.filter(l=>l.t).map(async l=>{const b=await T.cloud.file(x.from,"take-"+l.t.id+".wav");takes.push([l.t.id,await samples(b,sound.rate)]);await T.store.saveSound(x.id+"/"+l.t.id,b).catch(()=>{})}));
+    x.state={...(rest.length?{until:L[L.length-1].e}:{}),parts:[{a:0,b:end,L:L.concat(rest),src:[null,null],moved:true}],p:0,cur:0,k:words[0].some(Boolean)?0:1};
+    remember(x,L,d,rest);
     await T.store.saveSound(x.id,bytes).catch(()=>{});await T.store.save(x).catch(()=>{});
     begin(x,sound,takes);go();
   },"Couldn’t open this lesson. Try again");
@@ -562,9 +565,10 @@ T.save=async function(){
   /* The clip that is online for a line that did not move. */
   const base=x.base&&x.base.at===x.at?x.base:null,near=(a,b)=>Math.abs(a-b)<.001;
   const spot=l=>base?base.clips.findIndex(c=>near(c[0],l.s)&&near(c[1],l.e)):-1,clipOf=l=>{const i=spot(l);return i>=0&&base.clips[i][4]===takeOf(l)?i:-1};
+  if(!r.lines.length)return T.editor.say("Let students see at least one line");
   if(base&&r.parts===r.of&&r.lines.length===base.clips.length&&r.lines.every((l,i)=>clipOf(l)===i)&&JSON.stringify([r.lines.map(l=>l.w),r.docs])===base.said)
     return T.editor.say("Nothing has changed");
-  const left=(r.parts<r.of?(r.parts===1?"Part 1":"Parts 1 to "+r.parts)+" of "+r.of+", ":"")+lines(r.lines.length)+(r.notes?", "+r.notes+(r.notes===1?" note":" notes")+" left":"");
+  const left=(r.parts<r.of?(r.parts===1?"Part 1":"Parts 1 to "+r.parts)+" of "+r.of+", ":"")+(r.later.length?r.lines.length+" of "+lines(r.lines.length+r.later.length):lines(r.lines.length))+(r.notes?", "+r.notes+(r.notes===1?" note":" notes")+" left":"");
   if(!name)name=await ask({title:"Name",input:x.name,button:"Save",text:left,check:T.nameProblem});
   else if(r.parts<r.of&&!await ask({title:"Save "+name+"?",text:left,button:"Save"}))return;
   if(!name)return;
@@ -577,6 +581,8 @@ T.save=async function(){
     fresh=!same;tell("Saving…");$("busy").showModal();
     await online(async()=>{
       let source="";
+      /* Lines kept for later live in the full recording, so one is needed. */
+      if(x.joined&&r.later.length){const n=T.editor.sound();x.joined=false;x.ext="wav";x.size=n.pcm.length*2+44}
       if(!x.joined&&x.ext&&x.size<=ONLINE){
         if(!x.source)x.source=x.id.slice(0,8)+"-recording."+x.ext;
         source=x.source;
@@ -600,6 +606,7 @@ T.save=async function(){
       const sent=new Set(sounds.map(s=>s[0]));
       const add=(f,make)=>{if(!sent.has(f)){sent.add(f);sounds.push([f,make])}};
       r.lines.forEach(l=>{if(!l.t)return;add("take-"+l.t.id+".wav",()=>whole(l.t.id));if(!source)add("original-"+l.t.id+".wav",()=>T.wav(pcm,rate,l.s,l.e))});
+      if(source)r.later.forEach(l=>{if(l.t)add("take-"+l.t.id+".wav",()=>whole(l.t.id))});
       if(list.length)words.push(["modified.json",()=>JSON.stringify(list,null,1)]);
       Object.keys(keep).forEach(f=>{if(!sent.has(f))delete keep[f]});
       const send=keep=>T.cloud.save(crypto.randomUUID(),name,r.lines.length,sounds.filter(([f])=>!keep[f]).concat(words),!!same,(n,of)=>tell("Saving "+n+" of "+of),keep);
@@ -608,7 +615,7 @@ T.save=async function(){
       done=!!(source||x.joined)&&r.parts===r.of;
     });
     take(await T.cloud.home());x.name=x.from=name;const now=find(name);x.at=now&&now.change?now.change.at:"";
-    x.base=null;if(!done)try{const d=await T.cloud.lesson(name);if(d.clips.length===r.lines.length)x.base=online0(x.at,JSON.stringify([r.lines.map(l=>l.w),r.docs]),r.lines,d)}catch(e){}
+    x.base=null;if(!done)try{const d=await T.cloud.lesson(name);if(d.clips.length===r.lines.length)x.base=online0(x.at,JSON.stringify([r.lines.map(l=>l.w),r.docs]),r.lines,d,r.later)}catch(e){}
     /* Someone else may change the class list at this moment: add to theirs. */
     for(let n=0;!same&&group&&!group.next.lessons.includes(name);n++)
       try{took(await T.cloud.list({code:group.code,base:group.base.list,rows:T.placeIn(group.next.rows,x.folder||"",[name])}))}
@@ -618,7 +625,7 @@ T.save=async function(){
   T.editor.close();lesson=null;
   /* Nothing left to finish here, and it can be opened again from the list. */
   if(done)await T.store.remove(x.id).catch(()=>{});else await T.store.save(x).catch(()=>{});
-  history.back();note(name+" is saved. See it in Preview"+(blank?". "+lines(blank)+(blank===1?" has":" have")+" no words":""));
+  history.back();note(name+" is saved. See it in Preview"+(r.later.length?". Students see "+r.lines.length+" of "+lines(r.lines.length+r.later.length):"")+(blank?". "+lines(blank)+(blank===1?" has":" have")+" no words":""));
   if(fresh&&x.folder)opened.add(keyOf(x.folder));
   if(fresh&&T.cloud.owner())tagLesson(name);
 };

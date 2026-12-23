@@ -127,6 +127,11 @@ never copied. "GK Level 2" fits the class `nj-gk-level2`. Folder changes wait in
 Preview like the rest of the list; tags work at once and students never see them.
 Students tap a folder to open it; empty ones are hidden.
 
+**Students see** (top of Lines) sets the last line students get, for a song that is
+taught bit by bit. The lines after it stay in the editor, unfinished if need be. Their
+places and words are kept in `notes.json`, their sound only in the full recording under
+`originals/`, so nothing about them reaches students.
+
 **New class** (in the class drop-down, owner only) makes an empty class at once, under the name students
 type to join. It never takes over a name that is in use. **Delete this class** is
 beside it: after typing the name, the class and its waiting changes go to `backup/`

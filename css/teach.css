@@ -87,6 +87,7 @@ canvas{display:block;width:100%;border-radius:10px;background:var(--card);touch-
 .tx textarea{display:block;width:100%;font:19px/1.35 Newsreader,Georgia,serif;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:8px;padding:8px;resize:none;overflow:hidden}
 .tx textarea:focus,.on .tx textarea,.tx textarea:placeholder-shown{background:var(--card);border-color:var(--line)}
 .c{position:relative}.c .bin{color:var(--maroon)}
+.c.later{opacity:.5}.c.later:is(.on,:focus-within){opacity:.8}.upto{display:flex;align-items:center;gap:8px;margin-bottom:10px;color:var(--dim)}.upto select{flex:0 1 auto;min-width:0;height:44px;font:600 16px Figtree,sans-serif;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0 10px}
 .c.over .tx textarea{border-color:#c8201a}
 .tx{display:flex;gap:4px;align-items:center}.hash{min-height:44px;width:32px;padding:0;border:0;background:transparent;color:var(--dim);font-size:18px}
 .ends{display:flex;gap:14px;align-items:center;flex:none}.ends .nud{gap:2px}.ends small{min-width:36px;text-align:center;font-size:14px;color:var(--dim)}
