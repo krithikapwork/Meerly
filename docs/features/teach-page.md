@@ -38,6 +38,7 @@ Nothing saved here reaches students until the owner publishes it.
     second), its own scissors and a trash icon. The
     sparkle in a line's box writes its words again, only in the script on the
     screen. Trim pauses takes the silence off both ends of every line. Glue sits between two lines.
+    The line you are on shows its sound, with a blue line to drag to where you want to cut.
     Enter moves the rest down, also in the middle of a word.
   - **Text** is all the words in one box, a row for each line. It never moves a
     cut. The sparkle in its corner asks which

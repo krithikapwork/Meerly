@@ -376,13 +376,29 @@ function bars(g,w,h,a,d,gapx){
 /* The strip above the picture holds the cursor's handle. */
 const TOP=32;
 let buttons=[];
+/* The sound of the line you are on, in Lines. Drag the blue line to find where to cut. */
+const strip=mk("canvas","strip"),PAD=11;strip.tabIndex=0;strip.setAttribute("aria-label","Sound of this line. Left and right arrows move the playing point.");
+{ let d=null;
+  const to=e=>{const l=L()[S.cur],r=strip.getBoundingClientRect();pos=l.s+clamp((e.clientX-r.left-PAD)/(r.width-PAD*2),0,1)*(l.e-l.s-.02);held=[S.cur,pos];draw()};
+  strip.onpointerdown=e=>{if(!e.isPrimary)return;try{strip.setPointerCapture(e.pointerId)}catch(x){}d={x:e.clientX,moved:false}};
+  strip.onpointermove=e=>{if(!d||!e.isPrimary||!d.moved&&Math.abs(e.clientX-d.x)<5)return;
+    if(!d.moved){d.moved=true;d.on=all()||loop>=0;stop()}to(e)};
+  strip.onpointerup=strip.onpointercancel=e=>{const was=d;d=null;if(!was||!e.isPrimary)return;
+    if(!was.moved){if(e.type!=="pointerup")return;was.on=all()||loop>=0;stop();to(e)}
+    if(was.on)from(pos)};
+}
 function draw(){
   if(!P)return;
   $("clock").textContent=fmt(pos-P.a)+" / "+fmt(P.b-P.a);
   const f=start();$("from").textContent=!f&&pos<=L()[0].s+.05?"":"Split from "+fmt(pos-P.a);
   if(step===2){
     const l=L()[S.cur],c=cards()[S.cur];
-    if(c)c.style.setProperty("--at",clamp((pos-l.s)/(l.e-l.s),0,1)*100+"%");
+    if(c&&l){
+      if(strip.parentNode!==c)c.append(strip);
+      const[g,w,h]=fit(strip),n=w-PAD*2,x=PAD+clamp((pos-l.s)/(l.e-l.s),0,1)*n;
+      if(n>0){g.save();g.translate(PAD,0);bars(g,n,h,l.s,l.e-l.s,3);g.restore();
+        g.fillStyle="#1d5fbf";g.fillRect(x-1.5,0,3,h);g.beginPath();g.arc(x,h/2,9,0,7);g.fill()}
+    }
   }
   if(step>1)return;
   let [g,w,h]=fit($("wave"));if(!w)return;
