@@ -220,7 +220,8 @@ mode settings in the R2 student app. The teacher link is unchanged.
   short.
 - Checking never interrupts sound; clearing the last checked line stops it.
 - **Version numbers:** people see v1.0, then v1.1, v1.2 and so on, set in
-  `config.js`. The build number (91 for v1.0) is internal: it goes up with every
+  `config.js`, one number for the student app and the teacher page. Every deploy gets
+  the next one, notes in `docs/releases.md` and a GitHub release. The build number (91 for v1.0) is internal: it goes up with every
   release in `sw.js` and the `?v=` links, so phones fetch the new files.
 - **New releases** load by themselves: Meerly checks when it opens, comes back
   into view or returns to home, and reloads only on a quiet home page.
