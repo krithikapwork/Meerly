@@ -115,7 +115,7 @@ preview.
 
 ## Left for later
 
-Pictures for lessons, the aligner's ZIP, a link for each teacher, deleting or renaming a class.
+Pictures for lessons, the aligner's ZIP, a link for each teacher, renaming a class.
 
 **Folders and tags.** Each class arranges its own lessons in folders (Edit, Lessons):
 drag by the dots, rename, delete (its lessons stay). + Add lesson offers the lessons
@@ -125,4 +125,6 @@ Preview like the rest of the list; tags work at once and students never see them
 Students tap a folder to open it; empty ones are hidden.
 
 **New class** (in the class drop-down, owner only) makes an empty class at once, under the name students
-type to join. It never takes over a name that is in use.
+type to join. It never takes over a name that is in use. **Delete this class** is
+beside it: after typing the name, the class and its waiting changes go to `backup/`
+at once, and the lessons stay.

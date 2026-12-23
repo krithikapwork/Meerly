@@ -63,7 +63,7 @@ function show3(v){
   $("locked").hidden=open;$("views").hidden=!open;$("edit").hidden=!open||v!=="edit";
   document.querySelectorAll("[data-view]").forEach(b=>b.tagName==="BUTTON"&&(b.dataset.view===v?b.setAttribute("aria-current","true"):b.removeAttribute("aria-current")));
   const s=$("group");s.hidden=!open||home.classes.length<2&&!T.cloud.owner();
-  if(open)s.replaceChildren(...home.classes.map(c=>{const o=mk("option","",className(c.code));o.value=c.code;o.selected=c===group;return o}),...(T.cloud.owner()?[new Option("+ New class","+")]:[]));
+  if(open)s.replaceChildren(...(group?[]:[new Option("Class","")]),...home.classes.map(c=>{const o=mk("option","",className(c.code));o.value=c.code;o.selected=c===group;return o}),...(T.cloud.owner()?[new Option("+ New class","+"),...(group?[new Option("Delete this class","-")]:[])]:[]));
   /* A new frame each time: always the latest, and leaving it stops the sound. */
   const look=open&&v!=="edit"&&group;$("student").hidden=!look;$("student").replaceChildren();
   if(look){const f=document.createElement("iframe");f.name=v;f.title=KIND[v];f.allow="autoplay";f.src="preview.html?class="+encodeURIComponent(group.code.replace(/^meerly-class-/,""));$("student").append(f)}
@@ -73,13 +73,19 @@ function show3(v){
   if(open&&v==="edit")paintEdit();
 }
 $("views").onclick=e=>{const v=e.target.dataset.view;if(v){note("");show3(v)}};
-$("group").onchange=()=>{if($("group").value==="+")return newClass();group=home.classes.find(c=>c.code===$("group").value);note("");told();show3(view)};
+$("group").onchange=()=>{if($("group").value==="+")return newClass();if($("group").value==="-")return dropClass();group=home.classes.find(c=>c.code===$("group").value);note("");told();show3(view)};
 function take(h){home=h;home.tags=h.tags||{};group=home.classes.find(c=>group&&c.code===group.code)||home.classes[0]||null}
 function took(c){home.classes=home.classes.map(x=>x.code===c.code?c:x);if(group.code===c.code)group=c}
 async function loadHome(){
   note("Loading…");
   try{const h=await online(()=>T.cloud.home());if(h)take(h);note("")}catch(e){note(e.message,true)}
   show3(view);
+}
+async function dropClass(){
+  const c=group,name=className(c.code);$("group").value=c.code;
+  if(!await ask({title:"Delete "+name+"?",text:"Students can’t open this class any more, right away. Its folders and practice are deleted. The lessons are kept. Type "+name+" to delete it.",input:"",button:"Delete",
+    check:v=>T.className(v)===T.className(name)?"":"Type "+name,work:async()=>{if(!await online(()=>T.cloud.dropClass(c.code)))throw new Error("Not deleted")}}))return;
+  delete unsaved[c.code];told();await loadHome();note(name+" is deleted");
 }
 async function newClass(){
   $("group").value=group?group.code:"";

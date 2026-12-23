@@ -249,6 +249,16 @@ test("a new class: owner only, empty, open to students, never over another one",
   assert.equal((await publish(s,{what:"list",code:c.code,at:l.body.list.at})).status,200);assert.equal(s.text("classes/"+c.code+"/lessons.txt"),"# Slokas\nOld\n");
   const now=students(s);assert.notEqual(now,was);await s.login(TEACH);assert.equal((await make("nj-gk-level3")).status,403);assert.equal(students(s),now);
 });
+test("deleting a class: owner only, kept in backup, lessons and other classes stay",async()=>{
+  const s=await seed(),live="classes/"+CLASS+"/",mine=()=>[...s.m.keys()].filter(k=>k.includes(CLASS)&&!k.startsWith("backup/"));
+  const c=(await s.call("POST","class",{name:"other"})).body;
+  const first=(await home(s)).classes.find(x=>x.code===CLASS);assert.equal((await s.call("POST","list",{code:CLASS,base:first.base.list,rows:["# Slokas","Old"]})).status,200);
+  const n=mine().length;await s.login(TEACH);assert.equal((await s.call("POST","dropclass",{code:CLASS})).status,403);assert.equal(mine().length,n);
+  await s.login();assert.equal((await s.call("POST","dropclass",{code:"meerly-class-nope"})).status,404);assert.equal((await s.call("POST","dropclass",{code:CLASS})).status,200);
+  assert.deepEqual(mine(),[]);assert.equal([...s.m.keys()].filter(k=>k.startsWith("backup/")).length,n);assert.equal(s.text("lessons/Old/captions.txt"),"x\ny\n");
+  assert.deepEqual((await home(s)).classes.map(x=>x.code),[c.code]);assert.equal((await worker.fetch(new Request("https://x.test/?class="+CLASS),s.env)).status,403);
+  assert.deepEqual((await s.call("POST","class",{name:"test-one"})).body.next.rows,[]);
+});
 test("tags: only the organizer sets them, in use at once, students untouched",async()=>{
   const s=await seed(),was=students(s);
   assert.deepEqual((await s.call("POST","tags",{name:"Old",tags:["GK Level 2","Veena"]})).body,{Old:["GK Level 2","Veena"]});

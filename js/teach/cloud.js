@@ -10,7 +10,7 @@ function keep(x){me=x;try{x.pass?localStorage.meerlyTeach=JSON.stringify(x):dele
 const WORDS={passcode:"That passcode isn’t right",wait:"Too many tries. Wait a minute, then try again",
   setup:"Publishing isn’t set up yet",changed:"Someone else changed this just now. Copy your text, refresh, and add it again",
   newer:"This was changed just now. Look at it again before you publish",lesson:"One of these lessons no longer exists. Refresh the page",
-  first:"Publish the lesson first",practice:"Publish this week’s practice first",used:"This lesson is in this week’s practice. Take it out there first",owner:"Only the owner can publish",class:"Only the owner can add a class",taken:"There is already a class with this name",tags:"Only the organizer can change tags",
+  first:"Publish the lesson first",practice:"Publish this week’s practice first",used:"This lesson is in this week’s practice. Take it out there first",owner:"Only the owner can publish",class:"Only the owner can add or delete a class",taken:"There is already a class with this name",tags:"Only the organizer can change tags",
   exists:"There is already a lesson with this name",size:"That file is too big"};
 async function call(method,path,body,raw){
   /* A service that never answers must not leave the page waiting. */
@@ -56,6 +56,7 @@ T.cloud={
   model:file=>patient("GET","model"+q({file}),null,true),
   practice:x=>call("POST","practice",x),
   list:x=>call("POST","list",x),
+  dropClass:code=>call("POST","dropclass",{code}),
   newClass:name=>call("POST","class",{name}),
   tags:x=>call("POST","tags",x),
   discard:x=>steps("discard",x),

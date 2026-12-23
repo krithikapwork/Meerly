@@ -378,6 +378,16 @@ async function newClass(bucket, { name }) {
   await put(bucket, root + "lessons.txt", "");
   return group(bucket, code);
 }
+/* The class with its waiting changes goes to the backup. Lessons are shared and stay. */
+async function dropClass(bucket, { code }) {
+  await open(bucket, code);
+  const root = "classes/" + code + "/", to = old30(new Date().toISOString()), keys = (await Promise.all([root, PRE + root].map(p => all(bucket, p)))).flat().map(o => o.key);
+  await each(keys, k => copy(bucket, k, to + k));
+  // First what makes it a class, so a half-deleted one is already closed.
+  await bucket.delete(root + "lessons.txt");
+  await bucket.delete(keys);
+  return { more: false };
+}
 /* ---- tags, only seen by teachers: {lesson: [tags]}. In use at once. ---- */
 async function tags(bucket) { return JSON.parse(await text(await bucket.get("tags.json")) || "{}"); }
 async function saveTags(bucket, { name, tags: list }) {
@@ -490,6 +500,10 @@ export async function teacher(request, env) {
     if (route === "POST class") {
       if (role !== "owner") throw new Refused(403, "class");
       return json(await newClass(bucket, await request.json()));
+    }
+    if (route === "POST dropclass") {
+      if (role !== "owner") throw new Refused(403, "class");
+      return json(await dropClass(bucket, await request.json()));
     }
     if (route === "POST tags") {
       if (role !== "owner") throw new Refused(403, "tags");
