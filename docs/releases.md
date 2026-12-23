@@ -3,6 +3,13 @@
 One number for the student app, the teacher page and the lesson service. Every
 deployment gets the next one, newest first.
 
+## v1.4 (Dec 23, 2026)
+
+- Shared pieces, so that each thing is built once: the rules of a lesson
+  (`worker/rules.js`), the icons, time display and speed buttons
+  (`js/shared/ui.js`) and the colours (`css/colors.css`). The student app and the
+  teacher page now have the same maroon, icons and speed buttons.
+
 ## v1.3 (23 Dec 2026)
 
 **Students**

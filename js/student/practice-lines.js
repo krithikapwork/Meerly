@@ -133,8 +133,6 @@
   }
   M.tapLine=function(i){held=null;checked.add(i);play(i)};
   /* The button on the active line. */
-  const icons={pause:'<rect x="6" y="5" width="4.5" height="14" rx="1.5"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.5"/>',
-    play:'<path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5Z"/>'};
   function lineButton(i){
     const button=document.createElement("button");
     button.type="button";button.className="lineGo";
@@ -152,7 +150,7 @@
     if(button.dataset.now===now)return;
     button.dataset.now=now;
     button.setAttribute("aria-label",now+" line "+(i+1));
-    button.innerHTML='<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'+icons[now==="Pause"?"pause":"play"]+"</svg>";
+    button.innerHTML=MeerlyUI.icon(now==="Pause"?"pause":"play",26);
   }
   function toggle(i){
     if(!checked.delete(i))checked.add(i);
@@ -348,7 +346,6 @@
 
   /* A lesson that is not split into lines yet: its name, a slider and the time. */
   const song=document.createElement("div"),slider=document.createElement("input"),now=document.createElement("span"),long=document.createElement("span");
-  const clock=s=>Number.isFinite(s)&&s>0?Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0"):"0:00";
   let sliding=false;
   song.id="wholeSong";slider.type="range";slider.min=0;slider.max=1000;slider.step=1;slider.setAttribute("aria-label","Place in the song");
   song.append(slider,now,long);$("lines").before(song);
@@ -356,7 +353,7 @@
     const m=M.current.lines[0]?.mediaEl,all=m?.duration;
     if(!sliding)slider.value=Math.round(at*1000);else at=slider.value/1000;
     slider.style.setProperty("--at",at*100+"%");slider.disabled=!(all>0);
-    now.textContent=clock(at*all);long.textContent=all>0?clock(all):"";
+    now.textContent=MeerlyUI.clock(at*all);long.textContent=all>0?MeerlyUI.clock(all):"";
     slider.setAttribute("aria-valuetext",now.textContent+" of "+long.textContent);
   }
   slider.oninput=()=>{sliding=true;paintSong(0)};
@@ -367,7 +364,7 @@
   let playAll=false,oneLesson=false; // oneLesson: only the parts of this one
   const again=document.createElement("button");
   again.type="button";again.id="repeatLesson";
-  again.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.5 20.5 6 17 9.5M3.5 11.5V10a4 4 0 0 1 4-4h13M7 21.5 3.5 18 7 14.5M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg>Loop';
+  again.innerHTML=MeerlyUI.icon("loop",16)+"Loop";
   again.onclick=()=>{repeat=!repeat;readySpare(-1);M.refreshButtons()};
   all.after(again);
   /* A card holds at most this many lines: enough to learn at once, and few

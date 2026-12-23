@@ -372,11 +372,10 @@ function zoom(f,c){if(c==null)c=pos;if(c<v0||c>v0+vd)c=v0+vd/2;const r=(c-v0)/vd
 function seek(t){t=clamp(t,P.a,P.b-.05);const on=all()||loop>=0;held=null;pos=t;const i=at(t);if(i>=0)S.cur=i;if(on)from(t);else stop();mark()}
 
 /* ---- drawing ---- */
-const icon=d=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="'+d+'"/></svg>',PLAY=icon("M7 4v16l13-8z"),PAUSE=icon("M6 4h4v16H6zM14 4h4v16h-4z"),TRASH=icon("M9 3h6l1 2h5v2H3V5h5zM5 9h14l-1 12H6zM9 11v8h2v-8zM13 11v8h2v-8z");
+const PLAY=MeerlyUI.icon("play",20),PAUSE=MeerlyUI.icon("pause",20),TRASH=MeerlyUI.icon("trash",20);
 const TICK='<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M4.800 8.300l2.200 2.200 4.300-4.600"/></svg>';
-const MICP="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11v1a6.500 6.500 0 0 0 13 0v-1M12 18.500V22";
-const MIC='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+MICP+'"/></svg>';
-const fmt=t=>{const c=Math.round(Math.max(0,t)*10);return Math.floor(c/600)+":"+String(Math.floor(c%600/10)).padStart(2,"0")+"."+c%10};
+const MIC=MeerlyUI.icon("mic",22);
+const fmt=t=>MeerlyUI.clock(t,true);
 function fit(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}
   const g=c.getContext("2d");g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return[g,w,h]}
 function bars(g,w,h,a,d,gapx){
@@ -436,7 +435,7 @@ function draw(){
     }
     if(q.length>1&&l.i>=0&&b>0&&a<w){g.font="700 "+(b-a>40?20:14)+"px Figtree,sans-serif";const c=Math.max(0,a)+(i?7:4),t=String(n0+l.i+1),z=g.measureText(t).width;
       if(b-c>z+4){g.fillStyle="#fffdf6d9";g.fillRect(c,3,z+6,24);g.fillStyle="#a3120d";g.fillText(t,c+3,22);
-        if(l.o.t&&b-c>z+30){g.fillStyle="#d9a441";g.fillRect(c+z+6,3,24,24);g.save();g.translate(c+z+8,5);g.scale(20/24,20/24);g.strokeStyle="#3d1a12";g.lineWidth=2.2;g.stroke(new Path2D(MICP));g.restore()}}}
+        if(l.o.t&&b-c>z+30){g.fillStyle="#d9a441";g.fillRect(c+z+6,3,24,24);g.save();g.translate(c+z+8,5);g.scale(20/24,20/24);g.strokeStyle="#3d1a12";g.lineWidth=2.2;g.stroke(new Path2D(MeerlyUI.shape("mic")));g.restore()}}}
   });
   const x=X(pos);
   if(x>=-1&&x<=w+1){
@@ -521,9 +520,8 @@ function chosen(){$("how").className=by.value?"secs":"";try{localStorage.meerlyT
 try{by.value=localStorage.meerlyTeachSplit||""}catch(e){}
 by.onchange=chosen;chosen();
 $("auto").onclick=()=>{if(!by.value)return split();const n=clamp(parseFloat($("sec").value)||5,1,600);$("sec").value=n;split(n)};
-function pace(v){speed=clamp(v,.5,2);au.defaultPlaybackRate=au.playbackRate=speed;
-  $("rate").textContent=speed+"×";$("rate").setAttribute("aria-label","Speed "+speed+"×, back to normal");$("slow").disabled=speed<=.5;$("fast").disabled=speed>=2}
-$("slow").onclick=()=>pace(speed-.25);$("fast").onclick=()=>pace(speed+.25);$("rate").onclick=()=>pace(1);
+const pace=MeerlyUI.speed($("slow"),$("rate"),$("fast"),v=>{speed=v;au.defaultPlaybackRate=au.playbackRate=v;$("rate").setAttribute("aria-label","Speed "+v+"×, back to normal")});
+$("rate").onclick=()=>pace(1);
 $("zi").onclick=()=>zoom(.6);$("zo").onclick=()=>zoom(1/.6);
 $("undo").onclick=()=>{const on=step>1&&loop>=0;stop();typing=0;undo();if(on){again(S.cur);mark()}};
 $("over").onclick=()=>{

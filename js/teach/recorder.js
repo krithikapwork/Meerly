@@ -59,7 +59,7 @@ T.record=function(o){
     au.onended=au.onpause=au.onplay=()=>{if(state==="heard")named()};
     function tick(){
       if(!open)return;
-      const t=state==="heard"?out.seconds:time();$("recTime").textContent=Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
+      const t=state==="heard"?out.seconds:time();$("recTime").textContent=MeerlyUI.clock(t);
       let top=0;if(ear&&state==="on"){const x=new Uint8Array(ear.fftSize);ear.getByteTimeDomainData(x);for(const v of x)top=Math.max(top,Math.abs(v-128)/128)}
       $("recBar").firstChild.style.width=Math.min(100,Math.sqrt(top)*110)+"%";requestAnimationFrame(tick);
     }

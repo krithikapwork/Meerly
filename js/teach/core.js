@@ -225,18 +225,12 @@ T.readModified=function(text,count){
 T.texts=function(L,source,from=1){
   const C=window.MeerlyCaptions,file=k=>C.serialize(L.map(l=>l.w[k])),out={"captions.txt":file(0)};
   if(L.some(l=>l.w[1].trim()))out["captions-devanagari.txt"]=file(1);
-  if(source||from>1)out["lines.txt"]=["Meerly full-song lesson",source||"-",...(from>1?["from line "+from]:[])].concat(!source?[]:L.map(l=>window.MeerlyTime.fmt(l.s)+"-"+window.MeerlyTime.fmt(l.t?l.s+l.t.e-l.t.s:l.e))).join("\n")+"\n";
+  const time=window.MeerlyTime.fmt;
+  if(source||from>1)out["lines.txt"]=MeerlyRules.linesFile(source,{from,times:source?L.map(l=>time(l.s)+"-"+time(l.t?l.s+l.t.e-l.t.s:l.e)):[]});
   return out;
 };
-const RANGE=/^(?:lines?\s*)?(\d+)\s*(?:[-–—]\s*(\d+))?$/i;
-T.nameProblem=function(name){
-  if(!name)return "Give the lesson a name";
-  if(name.length>80)return "Use a shorter name";
-  if(/^\.|[\/\\\u0000-\u001f]/.test(name))return "Don’t use / or \\ in the name, or start it with a dot";
-  if(name[0]==="#")return "Don’t start the name with #";
-  if(RANGE.test(name))return "A name can’t be only a number";
-  return "";
-};
+const {RANGE,MAX_LINES,nameProblem}=MeerlyRules;
+T.nameProblem=nameProblem;
 function closest(name,lessons){
   const a=name.toLowerCase();let best=null,bd=Math.max(2,Math.floor(a.length/3))+1;
   for(const l of lessons){
@@ -294,7 +288,6 @@ T.readRange=function(text,total){
   const m=t.match(RANGE),a=m&&+m[1],b=m&&(m[2]==null?a:+m[2]);return m&&a>=1&&b>=a&&b<=total?[a,b]:null;
 };
 T.rangeText=(a,b,total)=>total===1?"1 line":a===1&&b===total?"all "+total+" lines":(a===b?"line "+a:"lines "+a+"-"+b)+" of "+total;
-const MANY=200; // the most lines a lesson can have
 T.checkPractice=function(text,lessons){
   const rows=T.rows(text),items=[],errors=[],warnings=[],ALL=/^all(?:\s+(?:the\s+)?lines?)?$/i,isLines=r=>RANGE.test(r)||ALL.test(r);
   for(let i=0;i<rows.length;i++){
@@ -307,12 +300,12 @@ T.checkPractice=function(text,lessons){
       errors.push("There is no lesson called “"+name+"”"+(near?". Did you mean "+near+"?":""));continue;
     }
     const n=lesson.count||999,f=lesson.from||1,m=said.match(RANGE);
-    /* Not split yet: 1 to MANY, which is still all of it once there are lines. */
+    /* Not split yet: 1 to MAX_LINES, which is still all of it once there are lines. */
     if(lesson.whole){
-      if(m&&+m[2]!==MANY)warnings.push(lesson.name+" isn’t split yet, so students get the whole recording");
-      items.push({lessonName:lesson.name,start:1,end:MANY,whole:true});continue;
+      if(m&&+m[2]!==MAX_LINES)warnings.push(lesson.name+" isn’t split yet, so students get the whole recording");
+      items.push({lessonName:lesson.name,start:1,end:MAX_LINES,whole:true});continue;
     }
-    const start=m?+m[1]:f,end=m&&+m[2]!==MANY?m[2]==null?start:+m[2]:n,some=(a,b)=>a===b?"line "+a:"lines "+a+"-"+b;
+    const start=m?+m[1]:f,end=m&&+m[2]!==MAX_LINES?m[2]==null?start:+m[2]:n,some=(a,b)=>a===b?"line "+a:"lines "+a+"-"+b;
     if(!said)warnings.push(lesson.name+" has no lines below it, so students get all lines");
     else if(start<1||end<start||start>n||end<f)warnings.push(lesson.name+" doesn’t have "+some(start,end)+", so students won’t see it. It has "+some(f,n));
     else if(end>n)warnings.push(lesson.name+" has only "+n+(n===1?" line":" lines")+", so students get "+some(start,n));
@@ -324,5 +317,5 @@ T.checkPractice=function(text,lessons){
 /* The saved text as a teacher would type it. */
 T.showPractice=(text,lessons)=>T.rows(text).map((r,i,all)=>{
   const l=i&&lessons.find(l=>l.name===all[i-1]),m=r.match(RANGE);
-  return!m?r:l&&+m[1]===(l.from||1)&&(+m[2]===(l.count||999)||+m[2]===MANY)?"all lines":m[2]===m[1]?m[1]:r}).join("\n");
+  return!m?r:l&&+m[1]===(l.from||1)&&(+m[2]===(l.count||999)||+m[2]===MAX_LINES)?"all lines":m[2]===m[1]?m[1]:r}).join("\n");
 })(window.MeerlyTeach);

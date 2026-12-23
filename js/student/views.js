@@ -18,18 +18,9 @@
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||
     (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   // Reuse the speed input so audio, YouTube and saved preferences stay in sync.
-  function setSpeed(value){
-    const speed=$("speed");
-    const rate=Math.max(.5,Math.min(2,Math.round(value*4)/4));
-    speed.value=rate;
-    $("rateLabel").textContent=rate+"×";
-    $("slower").disabled=rate===.5;
-    $("faster").disabled=rate===2;
-    speed.dispatchEvent(new Event("input"));
-  }
-  $("slower").onclick=()=>setSpeed(Number($("speed").value)-.25);
-  $("faster").onclick=()=>setSpeed(Number($("speed").value)+.25);
-  setSpeed(Number($("speed").value));
+  MeerlyUI.speed($("slower"),$("rateLabel"),$("faster"),rate=>{
+    $("speed").value=rate;$("speed").dispatchEvent(new Event("input"));
+  })($("speed").value);
   // iOS can ignore HTMLMediaElement.volume. Prepare a quiet mono WAV
   // from the loaded clip, keeping the original media and Safari tap intact.
   const probe=new Audio();

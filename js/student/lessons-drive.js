@@ -146,8 +146,7 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
       capsDev=capsDevText==null?null:CAP.parse(capsDevText);
   function applyCaps(lesson){
     /* A lesson can start later than line 1. Its lines keep their numbers. */
-    var from=/^from line (\d+)\s*$/m.exec(linesText||"");
-    if(from)lesson.from=Math.min(+from[1],lesson.lines.length)||1;
+    lesson.from=Math.min(MeerlyRules.firstLine(linesText),lesson.lines.length)||1;
     if(caps){lesson.captionsFileId=capFile.id;
       lesson.extraCaptions=CAP.apply(lesson.lines,caps)}
     if(capsDev){lesson.captionsDevFileId=capDevFile.id;
@@ -178,7 +177,7 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
   var fullParsed=linesText&&FS.parseManifest?
       FS.parseManifest(linesText):null;
   /* Not split into lines yet: one line, the whole file. */
-  if(fullFile&&/^not split yet\s*$/m.test(linesText||"")){
+  if(fullFile&&MeerlyRules.notSplit(linesText)){
     var one=M.parseLine(fullFile);
     return Object.assign(fullBase(),{whole:true,
       lines:[Object.assign(one,{num:1,caption:"",dur:0})]});
@@ -296,7 +295,7 @@ M.currentLessonCard=function currentLessonCard(list){
   var few=!M.allCurrent;
   rows.forEach(function(r,n){
     if(few&&n>=3)return;
-    var about=r.lesson.whole||r.end===200?"":r.sections>1?r.sections+" parts":A.label(r.start,r.end);
+    var about=r.lesson.whole||r.end===MeerlyRules.MAX_LINES?"":r.sections>1?r.sections+" parts":A.label(r.start,r.end);
     var snippet=A.snippet(r.lesson,r.start);
     var row=document.createElement("div");
     row.className="current-row";

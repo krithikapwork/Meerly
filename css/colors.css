@@ -1,0 +1,12 @@
+/* The colours every page shares. */
+:root{
+  --main:#721933;          /* headers, main buttons, icons */
+  --paper:#fffaf0;         /* the page behind everything */
+  --ink:#3d1a12;           /* text */
+  --ink-dim:#7a5a4a;       /* quieter text */
+  --quiet:#815848;         /* captions and labels in the student app */
+  --line:#d9b98a;          /* borders */
+  --frame:#b5803f;         /* the frame round checked lines, Loop */
+  --marigold:#d9a441;
+  --marigold-soft:#f6e7c3;
+}

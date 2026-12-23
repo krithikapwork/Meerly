@@ -18,7 +18,8 @@
 fetch("teach.html",{cache:"no-cache"}).then(r=>r.ok?r.text():"").then(t=>{
   const v=x=>(/teach\.css\?v=(\w+)/.exec(x)||[])[1],now=v(document.head.innerHTML),next=v(t);
   if(next&&next!==now&&sessionStorage.meerlyTeachPage!==next){sessionStorage.meerlyTeachPage=next;if(!document.querySelector("#editor:not([hidden]),dialog[open]"))location.reload()}}).catch(()=>{});</script>
-<link rel="stylesheet" href="css/teach.css?v=09317b52">
+<link rel="stylesheet" href="css/colors.css?v=74f7e879">
+<link rel="stylesheet" href="css/teach.css?v=74f7e879">
 </head>
 <body>
 <div id="home">
@@ -53,7 +54,7 @@ fetch("teach.html",{cache:"no-cache"}).then(r=>r.ok?r.text():"").then(t=>{
  <div id="sheet" class="s3"><div id="page"><button id="write" class="sq" aria-label="Auto generate the words" title="Auto generate"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10 4l1.9 5.1L17 11l-5.1 1.9L10 18l-1.900-5.1L3 11l5.1-1.900zM18.500 14.500l.9 2.600 2.600.9-2.600.9-.9 2.600-.9-2.600-2.600-.9 2.600-.9zM18 2.500l.7 1.800 1.800.7-1.800.7-.7 1.800-.7-1.800-1.800-.7 1.800-.7z"/></svg></button><label class="file sq" id="photoAdd" title="Words from a photo or PDF"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.700"/></svg><input type="file" id="photoFile" accept="image/*,application/pdf,.pdf" aria-label="Words from a photo or PDF"></label><div id="paper" aria-hidden="true"></div><textarea id="text" aria-label="All the words, one row for each line" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div></div>
  <section id="dock" aria-label="Controls">
   <div class="row" id="info"><span id="say" role="status"></span><span id="clock"></span><span class="sp"></span><span id="from" class="s12"></span></div>
-  <div class="tools"><button class="main" id="m0">Play all</button><button id="m1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>Loop line</span></button>
+  <div class="tools"><button class="main" id="m0">Play all</button><button id="m1"><span data-icon="loop" data-size="20"></span><span>Loop line</span></button>
    <button id="cut" class="s1"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.7 20 17M8.5 16.3 20 7"/></svg>Cut</button>
    <button id="glue" class="s1"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 7V4l6-1.5V7M8 7h8v4H8zM7 11h10v10.5H7zM7 15h10"/></svg>Glue</button>
    <button id="trim" class="s2">Trim pauses</button>
@@ -93,16 +94,18 @@ fetch("teach.html",{cache:"no-cache"}).then(r=>r.ok?r.text():"").then(t=>{
 <dialog id="busy"><p id="busyText" role="status"></p><button id="busyStop" hidden>Stop</button></dialog>
 <dialog id="changeBox" aria-labelledby="changeTitle"><div class="top"><h2 id="changeTitle">Changes</h2><button id="changeNo">Close</button></div><p id="changeNote" role="status"></p><div id="changeList"></div></dialog>
 
-<script src="config.js?v=09317b52"></script>
-<script src="js/shared/helpers.js?v=09317b52"></script>
-<script src="js/teach/core.js?v=09317b52"></script>
-<script src="js/teach/store.js?v=09317b52"></script>
-<script src="js/teach/cloud.js?v=09317b52"></script>
-<script src="js/teach/writer.js?v=09317b52"></script>
-<script src="js/teach/editor.js?v=09317b52"></script>
-<script src="js/teach/recorder.js?v=09317b52"></script>
-<script src="js/teach/compare.js?v=09317b52"></script>
-<script src="js/teach/app.js?v=09317b52"></script>
-<script src="js/teach/reader.js?v=09317b52"></script>
+<script src="config.js?v=74f7e879"></script>
+<script src="worker/rules.js?v=74f7e879"></script>
+<script src="js/shared/ui.js?v=74f7e879"></script>
+<script src="js/shared/helpers.js?v=74f7e879"></script>
+<script src="js/teach/core.js?v=74f7e879"></script>
+<script src="js/teach/store.js?v=74f7e879"></script>
+<script src="js/teach/cloud.js?v=74f7e879"></script>
+<script src="js/teach/writer.js?v=74f7e879"></script>
+<script src="js/teach/editor.js?v=74f7e879"></script>
+<script src="js/teach/recorder.js?v=74f7e879"></script>
+<script src="js/teach/compare.js?v=74f7e879"></script>
+<script src="js/teach/app.js?v=74f7e879"></script>
+<script src="js/teach/reader.js?v=74f7e879"></script>
 </body>
 </html>

@@ -42,7 +42,8 @@ try {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=97">
+<link rel="stylesheet" href="css/colors.css?v=98">
+<link rel="stylesheet" href="styles.css?v=98">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
@@ -52,7 +53,7 @@ try {
   <!-- 1 · First launch -->
   <section class="screen hidden" id="firstScreen">
     <div class="err-top-row">
-      <button class="back-btn" id="firstBack" type="button" aria-label="Back" title="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+      <button class="back-btn" id="firstBack" type="button" aria-label="Back" title="Back"><span data-icon="back" data-size="20"></span></button>
       <div class="brand-line"><span class="eyebrow" id="brandEyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
     </div>
     <div class="setup-state">
@@ -70,7 +71,7 @@ try {
   <!-- 1b · App settings (gear) -->
   <section class="screen hidden" id="appSettingsScreen">
     <div class="err-top-row">
-      <button class="back-btn" id="appBack" type="button" aria-label="Back" title="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+      <button class="back-btn" id="appBack" type="button" aria-label="Back" title="Back"><span data-icon="back" data-size="20"></span></button>
       <div class="brand-line"><span class="eyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
     </div>
     <div class="setup-state">
@@ -135,12 +136,12 @@ try {
   <!-- 3 · Practice (+ E3 line couldn't load) -->
   <section class="screen hidden" id="practiceScreen">
     <div class="title-nav-row">
-      <button class="back-btn" id="practiceBack" type="button" aria-label="Home" title="Home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4.5l8 7M6 10v9.5h4.5v-5h3v5H18V10"/></svg></button>
+      <button class="back-btn" id="practiceBack" type="button" aria-label="Home" title="Home"><span data-icon="home" data-size="20"></span></button>
     </div>
     <div id="lessonNav">
-      <button class="back-btn" id="prevCard" type="button" aria-label="Previous lesson"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+      <button class="back-btn" id="prevCard" type="button" aria-label="Previous lesson"><span data-icon="back" data-size="20"></span></button>
       <div class="lesson-name"><h2 class="app-title" id="lessonTitle"></h2><div id="lessonPart" class="hidden"></div></div>
-      <button class="back-btn" id="nextCard" type="button" aria-label="Next lesson"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button>
+      <button class="back-btn" id="nextCard" type="button" aria-label="Next lesson"><span data-icon="next" data-size="20"></span></button>
     </div>
     <div id="scriptToggle" class="script-toggle hidden" role="group" aria-label="Caption language">
       <button id="scriptDevanagari" type="button" aria-pressed="false">देवनागरी</button>
@@ -184,7 +185,7 @@ try {
         <span id="playLabel">Play</span>
       </button>
       <button class="big-btn" id="stopBtn" type="button">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.5" height="14" rx="1.5"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.5"/></svg>
+        <span data-icon="pause" data-size="22"></span>
         <span>Pause</span>
       </button>
       <button class="big-btn" id="settingsBtn" type="button">
@@ -197,7 +198,7 @@ try {
   <!-- 4 · Playback settings -->
   <section class="screen hidden" id="settingsScreen">
     <div class="title-nav-row">
-      <button class="back-btn" id="settingsBack" type="button" aria-label="Back — Practice" title="Back — Practice"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+      <button class="back-btn" id="settingsBack" type="button" aria-label="Back — Practice" title="Back — Practice"><span data-icon="back" data-size="20"></span></button>
       <h2 class="app-title" style="margin:0;font-size:24px">Playback settings</h2>
     </div>
     <div class="speed-head">
@@ -231,7 +232,7 @@ try {
   <!-- E2 · Can't open folder -->
   <section class="screen hidden" id="folderErrorScreen">
     <div class="err-top-row">
-      <button class="back-btn" id="errBack" type="button" aria-label="Back" title="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+      <button class="back-btn" id="errBack" type="button" aria-label="Back" title="Back"><span data-icon="back" data-size="20"></span></button>
       <div class="brand-line"><span class="eyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
     </div>
     <div class="err-msg"><div class="err-title">Can't open<br>this folder</div></div>
@@ -272,22 +273,24 @@ try {
   <p><b>Questions or ideas?</b> Send a message in your class WhatsApp group.</p>
   <p id="aboutVersion"></p>
 </dialog>
-<script src="config.js?v=97"></script>
-<script src="assets/mirabai.js?v=97"></script>
-<script src="assets/bundled-lesson.js?v=97"></script>
-<script src="js/shared/helpers.js?v=97"></script>
-<script src="js/shared/youtube.js?v=97"></script>
-<script src="js/shared/full-song.js?v=97"></script>
-<script src="js/student/state.js?v=97"></script>
-<script src="js/student/downloads.js?v=97"></script>
-<script src="js/student/lessons-drive.js?v=97"></script>
-<script src="js/student/waveform-controls.js?v=97"></script>
-<script src="js/student/lesson-lines.js?v=97"></script>
-<script src="js/student/playback.js?v=97"></script>
-<script src="js/student/controls-settings.js?v=97"></script>
-<script src="js/student/views.js?v=97"></script>
-<script src="js/student/practice-lines.js?v=97"></script>
-<script src="js/student/connect-settings.js?v=97"></script>
-<script src="js/student/youtube-playback.js?v=97"></script>
+<script src="config.js?v=98"></script>
+<script src="assets/mirabai.js?v=98"></script>
+<script src="assets/bundled-lesson.js?v=98"></script>
+<script src="worker/rules.js?v=98"></script>
+<script src="js/shared/ui.js?v=98"></script>
+<script src="js/shared/helpers.js?v=98"></script>
+<script src="js/shared/youtube.js?v=98"></script>
+<script src="js/shared/full-song.js?v=98"></script>
+<script src="js/student/state.js?v=98"></script>
+<script src="js/student/downloads.js?v=98"></script>
+<script src="js/student/lessons-drive.js?v=98"></script>
+<script src="js/student/waveform-controls.js?v=98"></script>
+<script src="js/student/lesson-lines.js?v=98"></script>
+<script src="js/student/playback.js?v=98"></script>
+<script src="js/student/controls-settings.js?v=98"></script>
+<script src="js/student/views.js?v=98"></script>
+<script src="js/student/practice-lines.js?v=98"></script>
+<script src="js/student/connect-settings.js?v=98"></script>
+<script src="js/student/youtube-playback.js?v=98"></script>
 </body>
 </html>

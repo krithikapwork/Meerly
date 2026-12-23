@@ -21,6 +21,10 @@ numbered HTML file (keep that link private).
   point at them. Home-screen icons in `assets/icon-*.png` +
   `apple-touch-icon*.png`, wired via `manifest.webmanifest` (Meerly) and
   `manifest-teacher.webmanifest` (Meerly Teacher)
+- Shared pieces, used by the student app and the new teacher page. Before building
+  something, look here; anything needed in two places belongs here, once:
+  `worker/rules.js` (the rules of a lesson, also used by the lesson service),
+  `js/shared/ui.js` (icons, time display, speed buttons), `css/colors.css` (colours)
 - `js/shared/helpers.js` — escaping, icons, waveform bars, durations
 - `js/student/` — student features: `state`, `lessons-drive`,
   `waveform-controls`, `lesson-lines`, `playback`, `controls-settings`,

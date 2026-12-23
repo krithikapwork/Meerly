@@ -4,7 +4,7 @@
 const $=i=>document.getElementById(i),mk=T.mk;
 let home=null,lesson=null,group=null,view="live";
 const unsaved={};
-const RATES=[24000,44100],ONLINE=95e6;
+const RATES=[24000,44100],ONLINE=MeerlyRules.MAX_RECORDING;
 
 function show(id){["home","editor"].forEach(s=>$(s).hidden=s!==id);scrollTo(0,0)}
 function forward(id){show(id);history.pushState({meerly:id},"")}
@@ -43,11 +43,7 @@ const empty=text=>mk("p","empty",text);
 function row(name,note,open,label){const b=mk("button","item","",label||null,open);b.append(mk("span","",name),mk("small","",note));return b}
 
 /* A drawn icon as a button. */
-const ICONS={dots:'<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></g>',
-  edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',tag:'<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.500" cy="8.500" r="1.2"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'};
-function icon(kind,label,act){
-  const b=mk("button","ic","",label,act);b.title=label;
-  b.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[kind]+'</svg>';return b}
+function icon(kind,label,act){const b=mk("button","ic","",label,act);b.title=label;b.innerHTML=MeerlyUI.icon(kind,22);return b}
 const tag=t=>mk("span","tag",t);
 
 /* ---- the three views ---- */
@@ -463,7 +459,7 @@ async function saveWhole(items){
         const source=crypto.randomUUID().slice(0,8)+"-recording."+ext;
         if(!await online(async()=>{
           await T.cloud.recording(x.name,source,bytes);
-          await T.cloud.save(crypto.randomUUID(),x.name,1,[["captions.txt",()=>"\n"],["lines.txt",()=>"Meerly full-song lesson\n"+source+"\nnot split yet\n"]],false,()=>{},{},{whole:source});return true}))throw new Error("not signed in");
+          await T.cloud.save(crypto.randomUUID(),x.name,1,[["captions.txt",()=>"\n"],["lines.txt",()=>MeerlyRules.linesFile(source,{whole:true})]],false,()=>{},{},{whole:source});return true}))throw new Error("not signed in");
         saved.push(x);
       }catch(e){bad.push([x.name,e.message])}
     }
@@ -650,7 +646,7 @@ async function openPublished(l,line){
     /* The lines students do not get yet need the full recording. */
     const end=sound.pcm.length/sound.rate,rest=x.source?T.readLater(notes,L[L.length-1].e,end):[];
     await Promise.all(rest.filter(l=>l.t).map(async l=>{const b=await T.cloud.file(x.from,"take-"+l.t.id+".wav");takes.push([l.t.id,await samples(b,sound.rate)]);await T.store.saveSound(x.id+"/"+l.t.id,b).catch(()=>{})}));
-    const from=Math.min(L.length,+(/^from line (\d+)$/m.exec(d.lines)||[])[1]||1);
+    const from=Math.min(L.length,MeerlyRules.firstLine(d.lines));
     x.state={...(from>1?{from:L[from-1].s}:{}),...(rest.length?{until:L[L.length-1].e}:{}),parts:[{a:0,b:end,L:L.concat(rest),src:[null,null],moved:true}],p:0,cur:0,k:words[0].some(Boolean)?0:1};
     remember(x,L,d,rest,from);
     await T.store.saveSound(x.id,bytes).catch(()=>{});await T.store.save(x).catch(()=>{});
@@ -701,7 +697,7 @@ T.askWrite=function(){
 T.save=async function(){
   const r=T.editor.ready();
   if(!r.parts)return T.editor.stuck();
-  if(r.lines.length>200)return T.editor.say("A lesson can have up to 200 lines");
+  if(r.lines.length>MeerlyRules.MAX_LINES)return T.editor.say("A lesson can have up to "+MeerlyRules.MAX_LINES+" lines");
   const total=r.lines.length+r.later.length,part=r.from>1||r.later.length>0,blank=r.lines.slice(r.from-1).filter(l=>!l.w.some(Boolean)).length,x=lesson;let done=false,name=x.from,fresh=false;
   /* The clip that is online for a line that did not move. */
   const base=x.base&&x.base.at===x.at?x.base:null,near=(a,b)=>Math.abs(a-b)<.001;

@@ -8,7 +8,7 @@ import "../js/teach/page.js";
 /* ---- page rules ---- */
 const el={textContent:"",src:""};
 const window={};
-vm.runInNewContext(["shared/helpers","teach/core","teach/writer","teach/compare"].map(f=>readFileSync(new URL("../js/"+f+".js",import.meta.url),"utf8")).join("\n"),
+vm.runInNewContext(["../worker/rules","shared/ui","shared/helpers","teach/core","teach/writer","teach/compare"].map(f=>readFileSync(new URL("../js/"+f+".js",import.meta.url),"utf8")).join("\n"),
   {window,location:{hash:""},navigator:{},document:{querySelectorAll:()=>[el],querySelector:()=>null},Float32Array,DataView,ArrayBuffer});
 const T=window.MeerlyTeach,plain=x=>JSON.parse(JSON.stringify(x));
 /* tones with silences: [seconds of sound, seconds of silence] */

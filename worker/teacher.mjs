@@ -1,3 +1,4 @@
+import "./rules.js";
 import { allowed, entry, types, inFolders, folderEntry } from "./files.mjs";
 // Everything the teacher page can do. All changes go to one shared preview/
 // folder that students' links never read. Only OWNER_PASSCODE can publish:
@@ -6,10 +7,9 @@ import { allowed, entry, types, inFolders, folderEntry } from "./files.mjs";
 // rate limited and returns a pass that lasts 7 days; changing a secret ends
 // its passes. A "view" pass only reads the preview, for the student app in it.
 const enc = new TextEncoder();
-const HOURS = 24 * 7, MAX_LINES = 200, MAX_CLIP = 25e6, MAX_TEXT = 3e5, MAX_RECORDING = 95e6;
-const goodName = s => typeof s === "string" && s[0] !== "#" && s === s.trim() && s.length <= 80 &&
-  /^[^./\\\u0000-\u001f][^/\\\u0000-\u001f]*$/u.test(s) && !RANGE.test(s);
-const RANGE = /^(?:lines?\s*)?\d+\s*(?:[-–—]\s*\d+)?$/i;
+const { MAX_LINES, MAX_RECORDING, RANGE, nameProblem, notSplit } = globalThis.MeerlyRules;
+const HOURS = 24 * 7, MAX_CLIP = 25e6, MAX_TEXT = 3e5;
+const goodName = s => typeof s === "string" && s === s.trim() && !nameProblem(s);
 const goodCode = s => /^[A-Za-z0-9_-]{16,128}$/.test(s || "");
 const goodId = s => /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(s || "");
 const CLIP = /^(?:wavs\/)?\d{3,}\.wav$/i;
@@ -20,7 +20,7 @@ const STAGED = /^(?:\d{3}\.wav|(?:lines|captions(?:-devanagari)?)\.txt|(?:notes|
 const OURS = f => f === "notes.json" || f === "modified.json" || TAKE.test(f);
 const SOURCE = /^[0-9a-f]{8}-recording\.(?:wav|mp3|m4a|aac|ogg|flac|mp4|webm)$/;
 // A lesson that is not split yet: this one file, copied from originals/.
-const FULL = /^000 - full\.(?:wav|mp3|m4a)$/, WHOLE = /^not split yet\s*$/m;
+const FULL = /^000 - full\.(?:wav|mp3|m4a)$/;
 const fullOf = source => "000 - full." + source.split(".").pop().replace("mp4", "m4a");
 const type = f => /\.wav$/.test(f) ? "audio/wav" : /\.txt$/.test(f) ? "text/plain; charset=utf-8" : "application/octet-stream";
 const rows = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
@@ -130,7 +130,7 @@ async function lessons(bucket) {
   await each([...found.values()].filter(l => !l.count && l.lines), async l => {
     const t = await text(await bucket.get("lessons/" + l.name + "/lines.txt"));
     l.video = /youtu\.?be/i.test(t);
-    if (l.whole = WHOLE.test(t)) return l.count = 1;
+    if (l.whole = notSplit(t)) return l.count = 1;
     l.count = rows(t).filter(r => /^[\d:.]+\s*[-–]\s*[\d:.]+/.test(r)).length;
   });
   return [...found.values()].filter(l => l.live || l.change)
