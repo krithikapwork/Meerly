@@ -124,5 +124,5 @@ never copied. "GK Level 2" fits the class `nj-gk-level2`. Folder changes wait in
 Preview like the rest of the list; tags work at once and students never see them.
 Students tap a folder to open it; empty ones are hidden.
 
-**New class** (Edit, owner only) makes an empty class at once, under the name students
+**New class** (in the class drop-down, owner only) makes an empty class at once, under the name students
 type to join. It never takes over a name that is in use.

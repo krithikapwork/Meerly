@@ -62,19 +62,18 @@ function show3(v){
   $("className").textContent=open&&group?className(group.code):"Meerly Teacher";
   $("locked").hidden=open;$("views").hidden=!open;$("edit").hidden=!open||v!=="edit";
   document.querySelectorAll("[data-view]").forEach(b=>b.tagName==="BUTTON"&&(b.dataset.view===v?b.setAttribute("aria-current","true"):b.removeAttribute("aria-current")));
-  const s=$("group");s.hidden=!open||home.classes.length<2;
-  if(open)s.replaceChildren(...home.classes.map(c=>{const o=mk("option","",className(c.code));o.value=c.code;o.selected=c===group;return o}));
+  const s=$("group");s.hidden=!open||home.classes.length<2&&!T.cloud.owner();
+  if(open)s.replaceChildren(...home.classes.map(c=>{const o=mk("option","",className(c.code));o.value=c.code;o.selected=c===group;return o}),...(T.cloud.owner()?[new Option("+ New class","+")]:[]));
   /* A new frame each time: always the latest, and leaving it stops the sound. */
   const look=open&&v!=="edit"&&group;$("student").hidden=!look;$("student").replaceChildren();
   if(look){const f=document.createElement("iframe");f.name=v;f.title=KIND[v];f.allow="autoplay";f.src="preview.html?class="+encodeURIComponent(group.code.replace(/^meerly-class-/,""));$("student").append(f)}
   const n=open?waiting().length:0;$("bar").hidden=!open||v!=="preview";
   $("changes").textContent=n?n+(n===1?" change":" changes"):"No changes";$("changes").disabled=!n;
-  $("newClass").hidden=!open||!T.cloud.owner();
   if(open&&!group)note("No classes yet");
   if(open&&v==="edit")paintEdit();
 }
 $("views").onclick=e=>{const v=e.target.dataset.view;if(v){note("");show3(v)}};
-$("group").onchange=()=>{group=home.classes.find(c=>c.code===$("group").value);note("");told();show3(view)};
+$("group").onchange=()=>{if($("group").value==="+")return newClass();group=home.classes.find(c=>c.code===$("group").value);note("");told();show3(view)};
 function take(h){home=h;home.tags=h.tags||{};group=home.classes.find(c=>group&&c.code===group.code)||home.classes[0]||null}
 function took(c){home.classes=home.classes.map(x=>x.code===c.code?c:x);if(group.code===c.code)group=c}
 async function loadHome(){
@@ -82,12 +81,13 @@ async function loadHome(){
   try{const h=await online(()=>T.cloud.home());if(h)take(h);note("")}catch(e){note(e.message,true)}
   show3(view);
 }
-$("newClass").onclick=async()=>{
+async function newClass(){
+  $("group").value=group?group.code:"";
   const v=await ask({title:"New class",text:"Students type this name to join, such as nj-gk-level1.",input:"",button:"Create",check:v=>T.classProblem(T.className(v)),
     work:async v=>{const c=await online(()=>T.cloud.newClass(T.className(v)));if(!c)throw new Error("Not created");
       home.classes=[...home.classes,c].sort((a,b)=>a.code.localeCompare(b.code));group=c}});
   if(v){told();show3("edit");note(className(group.code)+" is ready. Add lessons to it");scrollTo(0,0)}
-};
+}
 $("signOut").onclick=()=>{T.cloud.signOut();home=group=null;note("");show3("live")};
 $("locked").onsubmit=async e=>{
   e.preventDefault();const say=t=>{$("codeError").textContent=t},v=$("code").value;
