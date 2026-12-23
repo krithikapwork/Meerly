@@ -260,6 +260,9 @@ test("a range of lines: read, written for students, and checked in practice",()=
   assert.equal(c("Song\nall").text,"Song\n11-20\n");assert.equal(T.showPractice("Song\n11-20\n",lessons),"Song\nall lines");
   assert.match(c("Song\n5-15").warnings[0],/from line 11, so they get lines 11-15/);assert.match(c("Song\n1-5").warnings[0],/won.t see it. It has lines 11-20/);
 });
+test("teach.html carries the version of its files: run node tools/teach-version.mjs",async()=>{
+  const {stamped}=await import("../tools/teach-version.mjs"),[now,want]=stamped();assert.equal(now,want);assert.ok((now.match(/\?v=\w{8}"/g)||[]).length>9);
+});
 test("a new class: owner only, empty, open to students, never over another one",async()=>{
   const s=await seed(),make=name=>s.call("POST","class",{name}),was=students(s);
   for(const bad of ["","abc","1234","nj gk!","nj--gk","../x","nj-gk/a","abcdefghijklmnop"]){assert.equal((await make(bad)).status,400,bad);assert.ok(T.classProblem(bad),bad)}

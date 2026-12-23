@@ -147,3 +147,6 @@ under On this device until each is opened and saved.
 type to join. It never takes over a name that is in use. **Delete this class** is
 beside it: after typing the name, the class and its waiting changes go to `backup/`
 at once, and the lessons stay.
+
+**Releasing:** run `node tools/teach-version.mjs` after any change to the page. On
+opening, the page looks for a newer version and loads it once.
