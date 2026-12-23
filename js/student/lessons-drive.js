@@ -321,7 +321,7 @@ M.currentLessonCard=function currentLessonCard(list){
    for the session; a fresh connect re-reads Drive (no lesson
    caching on the phone, Drive stays source of truth). */
 M.lessonStub=function lessonStub(folder){
-  return{name:folder.name,driveFolderId:folder.id,
+  return{name:folder.name,driveFolderId:folder.id,group:folder.group||"",
     lazy:true,loaded:false,lines:[]}};
 M.loadLesson=function loadLesson(lesson){
   if(!lesson||!lesson.driveFolderId||lesson.loaded)
@@ -584,13 +584,24 @@ M.renderLessons=function renderLessons(){
     if(M.startAll&&M.lessons.length>1)row.appendChild(M.playAllButton(false));
     list.appendChild(row);
   }
+  /* A class can keep its lessons in folders: tap one to open it. */
+  var place=list,folder="",folders=new Set(M.lessons.map(function(l){return l.group||""}));
+  function openFolder(name){
+    var head=document.createElement("button"),box=document.createElement("div"),open=M.foldersOpen||(M.foldersOpen={});
+    if(folders.size===1&&open[name]===undefined)open[name]=true;
+    head.type="button";head.className="lesson lesson-folder";box.className="folder-lessons";
+    head.innerHTML='<span class="name">'+esc(name)+'</span>'+CHEV;
+    function paint(){head.setAttribute("aria-expanded",!!open[name]);box.hidden=!open[name]}
+    head.onclick=function(){open[name]=!open[name];paint()};paint();
+    list.append(head,box);return box}
   M.lessons.forEach(function(l,i){
+    if((l.group||"")!==folder){folder=l.group||"";place=folder?openFolder(folder):list}
     var b=document.createElement("button");
     b.className="lesson"+(i===M.picked&&!M.offline?" picked":"");
     b.innerHTML='<span class="name">'+esc(l.name)+'</span>'+(M.offline?'<span class="err-cached">On phone</span>':CHEV);
     if(!M.startLesson){
       b.onclick=function(){M.picked=i;M.openLesson(i)};
-      list.appendChild(b);return}
+      place.appendChild(b);return}
     b.onclick=function(){M.startLesson(false,l)};
     var row=document.createElement("div");row.className="lesson-row";
     var more=document.createElement("button");
@@ -598,7 +609,7 @@ M.renderLessons=function renderLessons(){
     more.setAttribute("aria-label","Parts of "+l.name);more.setAttribute("aria-expanded","false");
     var chev=b.querySelector(".chev");if(chev)more.appendChild(chev);
     more.onclick=function(){M.toggleParts(i,row)};
-    row.append(b,more);list.appendChild(row);
+    row.append(b,more);place.appendChild(row);
     if(M.partsShown===l.name)M.showParts(i,row);
   });
 }

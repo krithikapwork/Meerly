@@ -222,6 +222,7 @@ T.nameProblem=function(name){
   if(!name)return "Give the lesson a name";
   if(name.length>80)return "Use a shorter name";
   if(/^\.|[\/\\\u0000-\u001f]/.test(name))return "Don’t use / or \\ in the name, or start it with a dot";
+  if(name[0]==="#")return "Don’t start the name with #";
   if(RANGE.test(name))return "A name can’t be only a number";
   return "";
 };
@@ -240,6 +241,29 @@ function closest(name,lessons){
   }
   return best;
 }
+/* ---- a class's list: lessons, and "# Name" where a folder starts ---- */
+T.isFolder=r=>r[0]==="#";
+T.folderName=r=>r.slice(1).trim();
+/* Add lessons at the end of a folder, or before the first folder. */
+T.placeIn=function(rows,folder,names){
+  const from=folder?rows.indexOf(folder):-1;let i=rows.findIndex((r,k)=>k>from&&T.isFolder(r));if(i<0)i=rows.length;
+  if(folder&&from<0)i=Math.max(0,rows.findIndex(T.isFolder));
+  return[...rows.slice(0,i),...names,...rows.slice(i)];
+};
+/* Folders in a new order bring their lessons along. */
+T.orderFolders=function(rows,heads){
+  const all=new Map([["",[]]]);let at="";
+  for(const r of rows)if(T.isFolder(r))all.set(at=r,[r]);else all.get(at).push(r);
+  return["",...heads].flatMap(h=>all.get(h));
+};
+const letters=t=>t.toLowerCase().normalize("NFD").replace(/[^\p{L}\p{N}]/gu,"");
+/* "GK Level 2" is meant for the class nj-gk-level2. */
+T.tagFits=(tag,name)=>{const a=letters(tag),b=letters(name);return a.length>3&&b.includes(a)};
+/* Lessons whose name or tags have every word typed, or a name close to it. */
+T.findLessons=function(text,lessons,tags){
+  const words=text.split(/\s+/).map(letters).filter(Boolean),near=closest(text.trim(),lessons);
+  return lessons.filter(l=>l.name===near||words.every(w=>letters([l.name,...(tags[l.name]||[])].join(" ")).includes(w)));
+};
 /* This week's practice: a lesson name, then its lines. A lesson that doesn't
    exist is an error and nothing is saved. Line problems are warnings that say
    what students will get. The student app reads only ranges of numbers, so

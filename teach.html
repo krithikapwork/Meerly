@@ -32,10 +32,9 @@
    <button class="main wide" id="save">Save</button><button class="wide" id="revert">Revert to live</button></section>
   <section><div class="top"><h2>Lessons</h2><span class="tag" id="listTag">Changed</span></div>
    <div id="lessons"></div>
-   <button class="plus wide" id="plus" aria-label="Add lesson" title="Add lesson"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+   <button class="wide" id="newFolder">+ Folder</button>
    <button class="wide" id="revertList">Revert list to live</button></section>
   <section id="draftBox"><h2>On this device</h2><div id="drafts"></div></section>
-  <section id="backupBox"><h2>Backup folder</h2><div id="backup"></div></section>
   <button class="wide" id="signOut">Sign out</button>
  </main>
 </div>
@@ -62,8 +61,13 @@
 
 <dialog id="ask" aria-labelledby="askTitle"><form id="askForm"><h2 id="askTitle"></h2><p id="askText"></p><input id="askField"><p id="askError" class="bad" role="alert"></p>
  <div class="row"><button type="button" id="askNo">Cancel</button><span class="sp"></span><button class="main" id="askGo"></button></div></form></dialog>
-<dialog id="add" aria-labelledby="addTitle"><h2 id="addTitle">New lesson</h2>
- <label class="file">Upload<input type="file" id="file" aria-label="Upload a recording" accept="audio/*,.m4a,.mp3,.wav"></label><button id="addRec">Record</button><button id="addNo">Cancel</button></dialog>
+<dialog id="add" aria-labelledby="addTitle"><form id="addForm"><h2 id="addTitle">Add lesson</h2>
+ <input id="find" type="search" placeholder="Search by name or tag" aria-label="Search by name or tag" autocomplete="off"><p id="foundSay" role="status"></p><div id="found"></div>
+ <div class="row"><b>New lesson</b><label class="file">Upload<input type="file" id="file" aria-label="Upload a recording" accept="audio/*,.m4a,.mp3,.wav"></label><button type="button" id="addRec">Record</button></div>
+ <div class="row"><button type="button" id="addNo">Cancel</button><button class="main" id="addGo">Add</button></div></form></dialog>
+<dialog id="tagBox" aria-labelledby="tagTitle"><form id="tagForm"><h2 id="tagTitle"></h2><div id="tagList" class="row"></div>
+ <input id="tagNew" placeholder="New tag" aria-label="New tag" maxlength="40" autocomplete="off"><p id="tagError" class="bad" role="alert"></p>
+ <div class="row"><button type="button" id="tagNo">Cancel</button><button class="main" id="tagGo">Save</button></div></form></dialog>
 <dialog id="took" aria-labelledby="tookTitle"><h2 id="tookTitle"></h2><button id="tookAgain">Record again</button><button id="tookBack">Back to original</button><button id="tookNo">Cancel</button></dialog>
 <dialog id="rec" aria-labelledby="recTitle"><h2 id="recTitle"></h2><p id="recText"></p><div id="recTime"></div><div id="recBar"><i></i></div><p id="recError" class="bad" role="alert"></p>
  <div class="row"><button id="recNo">Cancel</button><button id="recPlay">Play</button><button id="recSide"></button><button class="main" id="recMain"></button></div></dialog>

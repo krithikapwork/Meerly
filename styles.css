@@ -747,3 +747,9 @@ body{overflow-x:hidden}
  .student #practiceScreen .big-btn{padding:0 2px;min-width:0}
  #practiceSetup .mode-name{font-size:13px}
 }
+/* Folders in a class's lesson list. */
+.lesson-folder .name{font-weight:700}
+.lesson-folder .chev svg{transition:transform .15s}
+.lesson-folder[aria-expanded="true"] .chev svg{transform:rotate(90deg)}
+.folder-lessons{padding-left:18px;margin-left:6px;border-left:2px solid var(--marigold)}
+.folder-lessons[hidden]{display:none}

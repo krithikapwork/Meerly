@@ -35,7 +35,7 @@ h2{font:500 23px/1.15 Newsreader,Georgia,serif;margin:0 0 8px}
 .lesson:has(.dots){padding-left:2px}.lesson.drag{border-color:var(--maroon);background:var(--soft)}
 .nm{flex:1;font:18px/1.25 Newsreader,Georgia,serif;overflow-wrap:anywhere}.lesson small{color:var(--dim);font-size:14px}
 .ic{width:44px;padding:0;border:0;background:transparent;flex:none}.dots{cursor:grab;touch-action:none;color:var(--dim)}.ic[aria-label^=Delete]{color:var(--maroon)}
-.plus{width:100%;min-height:56px;border-style:dashed;position:relative}
+.plus{width:100%;min-height:48px;border-style:dashed;margin-bottom:8px}
 .change{border-top:1px solid var(--line);padding:14px 0}.change h3{font:500 20px/1.2 Newsreader,Georgia,serif}.change p{margin:0 0 6px}.change .row{flex-wrap:nowrap;margin-top:8px}.change .row button{flex:1;min-height:48px}.change .warn{margin-bottom:8px}.wait{color:var(--dim);font-weight:600}
 #changeBox{padding:16px;max-height:85dvh;width:min(860px,calc(100vw - 16px))}
 .d{display:flex;gap:8px;padding:5px 10px;border-radius:8px;margin-bottom:3px;overflow-wrap:anywhere;white-space:pre-wrap}.d>span:nth-child(2){flex:1}.d small{flex:none;font-size:14px}
@@ -108,7 +108,12 @@ canvas{display:block;width:100%;border-radius:10px;background:var(--card);touch-
 #paper .now{background:#f3d48c80;border-radius:6px}#paper div.over[data-n]::before{color:#c8201a;font-weight:700}#paper i{font-style:normal;color:var(--dim)}
 footer{border-top:1px solid var(--line);background:var(--card);padding:8px var(--side) calc(8px + env(safe-area-inset-bottom));flex:none}
 
-#add[open],#took[open]{display:grid;gap:10px}#add button,#add .file,#took button{width:100%;min-height:52px;font-size:17px;position:relative}#add h2,#took h2{margin:0}
+#took[open]{display:grid;gap:10px}#took button{width:100%;min-height:52px;font-size:17px;position:relative}#took h2{margin:0}
+#add{width:min(560px,calc(100vw - 16px));padding:16px}#add .row{flex-wrap:nowrap;margin-top:10px}#add .row>:is(button,.file){flex:1;min-height:48px;position:relative}#add input[type=search]{margin:0 0 8px}#foundSay{color:var(--dim);margin:0 0 6px}
+#found{max-height:44dvh;overflow:auto}#found label{display:flex;gap:10px;align-items:center;min-height:44px}#found input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--maroon)}#found small{display:block}
+#tagList{margin-bottom:12px}#tagList button[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}#tagForm>.row:last-child button{flex:1;min-height:48px}
+button.nm{gap:0;border:0;background:none;text-align:left;justify-content:flex-start;padding:0;min-height:44px;font-weight:600;white-space:normal;color:var(--ink)}.lesson.folder{background:var(--soft)}.lesson.in,.plus.in{margin-left:18px;width:calc(100% - 18px)}.sorting .in{display:none!important}
+.tags{font:14px/1.6 Figtree,sans-serif;color:var(--dim)}.lesson:not(.folder) .nm small{display:block}
 #rec{text-align:center}#rec h2{margin:0 0 6px}#recText{font:21px/1.4 Newsreader,Georgia,serif;overflow-wrap:anywhere}#recText:empty,#recError:empty{display:none}#recTime{font:600 44px/1.2 Figtree,sans-serif;font-variant-numeric:tabular-nums;margin:8px 0}
 #recBar{height:10px;border-radius:5px;background:#ead7ac;overflow:hidden;margin:0 0 18px}#recBar i{display:block;height:100%;width:0;background:#c8201a}#rec.still #recBar i{background:var(--dim)}
 #rec .row{flex-wrap:nowrap;gap:6px}#rec .row button{flex:1 1 auto;min-height:52px;padding:0 6px;font-size:16px}

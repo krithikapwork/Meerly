@@ -1,5 +1,5 @@
 import {teacher} from "./teacher.mjs";
-import {allowed,entry,types} from "./files.mjs";
+import {allowed,entry,types,inFolders,folderEntry} from "./files.mjs";
 // Keep the entire bucket private. A class link grants read access only to
 // folders listed in that class's lessons.txt, including for direct clip URLs.
 const part = /^[^./\\\r\n][^/\\\r\n]*$/u;
@@ -30,7 +30,8 @@ export default {
     try {
       const access=await bucket.get(root+"lessons.txt");
       if(!access)return reply(null,403);
-      const names=new Set((await access.text()).split(/\r?\n/).map(s=>s.trim()).filter(s=>part.test(s)));
+      const lessons=[...inFolders(await access.text())].filter(([n])=>part.test(n));
+      const names=new Set(lessons.map(([n])=>n));
       if (q.has("file")) {
         const key = q.get("file");
         const assignment=key==="assignment.txt";
@@ -49,7 +50,7 @@ export default {
       }
       const [assignment,version]=await Promise.all([
         bucket.head(root+"assignment.txt"),bucket.head(root+"version.txt")]);
-      const files=Array.from(names,name=>({id:name,name,mimeType:"folder"}));
+      const files=lessons.map(folderEntry);
       if(assignment) files.push(entry("assignment.txt",assignment));
       files.push({name:"version.txt",mimeType:"version",id:version?.etag||"initial"});
       return reply(JSON.stringify(files));

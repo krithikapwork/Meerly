@@ -44,7 +44,7 @@ function row(name,note,open,label){const b=mk("button","item","",label||null,ope
 
 /* A drawn icon as a button. */
 const ICONS={dots:'<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></g>',
-  edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'};
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',tag:'<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.500" cy="8.500" r="1.2"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'};
 function icon(kind,label,act){
   const b=mk("button","ic","",label,act);b.title=label;
   b.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[kind]+'</svg>';return b}
@@ -74,7 +74,7 @@ function show3(v){
 }
 $("views").onclick=e=>{const v=e.target.dataset.view;if(v){note("");show3(v)}};
 $("group").onchange=()=>{group=home.classes.find(c=>c.code===$("group").value);note("");told();show3(view)};
-function take(h){home=h;group=home.classes.find(c=>group&&c.code===group.code)||home.classes[0]||null}
+function take(h){home=h;home.tags=h.tags||{};group=home.classes.find(c=>group&&c.code===group.code)||home.classes[0]||null}
 function took(c){home.classes=home.classes.map(x=>x.code===c.code?c:x);if(group.code===c.code)group=c}
 async function loadHome(){
   note("Loading…");
@@ -124,59 +124,127 @@ async function back({title,text,button="Revert",x,then}){
   if(then)await then();await loadHome();return true;
 }
 
-/* ---- edit: lessons ---- */
+/* ---- edit: this class's lessons, in folders ---- */
+const isFolder=T.isFolder,opened=new Set(),keyOf=f=>group.code+f;
+function adder(folder){
+  const b=mk("button","plus","+ Add lesson",folder?"Add lesson to "+T.folderName(folder):"Add lesson",()=>addLesson(folder));
+  if(folder)b.classList.add("in");else b.id="plus";return b}
+function folderRow(r,shut,n){
+  const name=T.folderName(r),d=mk("div","lesson folder"),h=icon("dots","Move folder "+name),b=mk("button","nm",(shut?"▸ ":"▾ ")+name,null,()=>{shut?opened.add(keyOf(r)):opened.delete(keyOf(r));paintLessons()});
+  h.classList.add("dots");d.dataset.n=r;b.setAttribute("aria-expanded",!shut);b.append(mk("small","","\u00a0\u00a0"+n));
+  d.append(h,b,icon("edit","Rename folder "+name,()=>nameFolder(r)),icon("trash","Delete folder "+name,()=>dropFolder(r)));drag(d,h);return d}
+function lessonRow(n){
+  const l=find(n),d=mk("div","lesson"),words=mk("div","nm"),t=home.tags[n]||[];d.dataset.n=n;
+  if(group){const h=icon("dots","Move "+n);h.classList.add("dots");d.append(h);drag(d,h)}
+  words.append(mk("div","",n));
+  if(l&&T.cloud.owner())words.append(mk("button","link tags",t.join(", ")||"Add tags","Tags for "+n,()=>tagLesson(n)));else if(t.length)words.append(mk("small","",t.join(", ")));
+  d.append(words);
+  if(l&&!l.live)d.append(tag("New"));else if(l&&l.change)d.append(tag("Changed"));
+  if(l)d.append(icon("edit","Edit "+n,()=>openPublished(l)));
+  if(group)d.append(icon("trash","Delete "+n,()=>trash(n)));
+  return d}
 function paintLessons(){
-  const names=group?group.next.lessons:home.lessons.map(l=>l.name),rest=group?home.lessons.filter(l=>!names.includes(l.name)):[];
-  $("lessons").replaceChildren(...(names.length?names.map(n=>{
-    const l=find(n),d=mk("div","lesson");d.dataset.n=n;
-    if(group){const h=icon("dots","Move "+n);h.classList.add("dots");d.append(h);drag(d,h)}
-    d.append(mk("span","nm",n));
-    if(l&&!l.live)d.append(tag("New"));else if(l&&l.change)d.append(tag("Changed"));
-    if(l)d.append(icon("edit","Edit "+n,()=>openPublished(l)));
-    if(group)d.append(icon("trash","Delete "+n,()=>trash(n)));
-    return d}):[empty("No lessons yet")]));
-  const moved=!!group&&listChange(group);$("listTag").hidden=$("revertList").hidden=!moved;
-  $("backupBox").hidden=!rest.length;$("backupBox").querySelector("h2").textContent=home.classes.length>1?"Not in this class":"Backup folder";
-  $("backup").replaceChildren(...rest.map(l=>{const d=mk("div","lesson");d.append(mk("span","nm",l.name),mk("button","","Bring back","Bring back "+l.name,()=>setList([...names,l.name])));return d}));
+  const all=group?group.next.rows:home.lessons.map(l=>l.name),first=all.findIndex(isFolder),out=[];let folder="",shut=false;
+  const end=()=>{if(folder?!shut:first)out.push(adder(folder))}; // none on top when every lesson is in a folder
+  all.forEach((r,i)=>{
+    if(isFolder(r)){end();folder=r;shut=!opened.has(keyOf(r));const n=all.slice(i+1).findIndex(isFolder);out.push(folderRow(r,shut,n<0?all.length-i-1:n))}
+    else{const d=lessonRow(r);d.hidden=shut;if(folder)d.classList.add("in");out.push(d)}});
+  end();if(!all.length)out.unshift(empty("No lessons yet"));
+  $("lessons").replaceChildren(...out);$("newFolder").hidden=!group;
+  $("listTag").hidden=$("revertList").hidden=!(group&&listChange(group));
 }
-async function setList(names){
+async function setList(rows){
   const c=group;note("Saving…");
-  try{const got=await online(()=>T.cloud.list({code:c.code,lessons:names,base:c.base.list}));if(got){took(got);note("Saved. See it in Preview")}else note("Not saved",true)}
+  try{const got=await online(()=>T.cloud.list({code:c.code,rows,base:c.base.list}));if(got){took(got);note("Saved. See it in Preview")}else note("Not saved",true)}
   catch(e){note(e.message,true)}
   show3(view);
 }
-async function trash(n){
-  if(inPractice(group).includes(n))return ask({title:n+" is in this week’s practice",text:"Take it out there first, then delete it."});
-  const l=find(n);
-  if(l&&!l.live)return undoLesson(l);
-  if(await ask({title:"Delete "+n+"?",text:"It moves to the backup folder. Students keep it until you publish.",button:"Delete"}))setList(group.next.lessons.filter(x=>x!==n));
+async function nameFolder(old){
+  const name=await ask({title:old?"Rename folder":"New folder",input:old?T.folderName(old):"",button:"Save",
+    check:v=>!v?"Give the folder a name":v[0]==="#"?"Don’t start the name with #":v.length>40?"Use a shorter name":group.next.rows.some(r=>r!==old&&r.toLowerCase()==="# "+v.toLowerCase())?"There is already a folder with this name":""});
+  if(!name||"# "+name===old)return;
+  const r="# "+name;if(!old||opened.has(keyOf(old)))opened.add(keyOf(r));
+  setList(old?group.next.rows.map(x=>x===old?r:x):[...group.next.rows,r]);
 }
-const undoList=c=>back({title:"Revert list to live?",text:"The order, deleted lessons and lessons brought back return to what students have now.",x:{what:"list",code:c.code,at:c.list.at},
+$("newFolder").onclick=()=>nameFolder();
+async function dropFolder(r){
+  const rows=group.next.rows,i=rows.indexOf(r),n=rows.slice(i+1).findIndex(isFolder),mine=rows.slice(i+1,n<0?undefined:i+1+n);
+  if(mine.length&&!await ask({title:"Delete folder "+T.folderName(r)+"?",text:"Its lessons stay in the class, above the folders.",button:"Delete"}))return;
+  setList(T.placeIn(rows.filter(x=>x!==r&&!mine.includes(x)),"",mine));
+}
+async function trash(n){
+  if(inPractice(group).includes(n))return ask({title:n+" is in this week’s practice",text:"Take it out there first, then remove it."});
+  const l=find(n);
+  if(l&&!l.live&&!home.classes.some(c=>c!==group&&c.next.lessons.includes(n)))return undoLesson(l);
+  if(await ask({title:"Remove "+n+" from this class?",text:"The lesson itself is kept, and you can add it again. Students keep it until you publish.",button:"Remove"}))setList(group.next.rows.filter(x=>x!==n));
+}
+const undoList=c=>back({title:"Revert list to live?",text:"Folders, their order and the lessons in them return to what students have now.",x:{what:"list",code:c.code,at:c.list.at},
   /* New lessons are not part of this: they stay in the class. */
   then:async()=>{const fresh=c.next.lessons.filter(n=>!isLive(n));if(!fresh.length)return;
-    take(await T.cloud.home());const now=home.classes.find(x=>x.code===c.code);await T.cloud.list({code:c.code,base:now.base.list,lessons:[...now.lessons,...fresh]})}});
+    take(await T.cloud.home());const now=home.classes.find(x=>x.code===c.code);await T.cloud.list({code:c.code,base:now.base.list,rows:T.placeIn(now.rows,"",fresh)})}});
 $("revertList").onclick=()=>undoList(group);
+
+/* ---- add lessons to a folder: these are shared, so nothing is copied ---- */
+let into="",picked=new Set();
+function addLesson(folder){came=null;into=folder;picked=new Set();$("find").value="";$("addTitle").textContent=folder?"Add to "+T.folderName(folder):"Add lesson";paintFound();$("add").showModal()}
+function paintFound(){
+  const text=$("find").value.trim(),name=group?className(group.code):"",free=home.lessons.filter(l=>!group||!group.next.lessons.includes(l.name));
+  const meant=free.filter(l=>(home.tags[l.name]||[]).some(t=>T.tagFits(t,name))),list=text?T.findLessons(text,home.lessons,home.tags):meant.length?meant:free;
+  $("foundSay").textContent=!list.length?text?"No lesson found":"":text?"":meant.length?"Tagged for "+name:"All other lessons";
+  $("found").replaceChildren(...list.slice(0,30).map(l=>{
+    const d=mk("div","lesson"),w=mk("label","nm"),c=document.createElement("input"),here=!free.includes(l);c.type="checkbox";c.checked=here||picked.has(l.name);c.disabled=here;
+    c.onchange=()=>{c.checked?picked.add(l.name):picked.delete(l.name);count()};
+    const t=mk("span","",l.name);t.append(mk("small","",[(home.tags[l.name]||[]).join(", "),here?"already in this class":""].filter(Boolean).join(" · ")));w.append(c,t);d.append(w);
+    if(T.cloud.owner())d.append(icon("tag","Tags for "+l.name,()=>tagLesson(l.name)));return d}),
+    ...(list.length>30?[mk("p","empty",list.length-30+" more. Type part of the name")]:[]));
+  count();
+}
+function count(){$("addGo").disabled=!picked.size;$("addGo").textContent=picked.size?"Add "+picked.size:"Add"}
+$("find").oninput=paintFound;$("addNo").onclick=()=>$("add").close();
+$("addForm").onsubmit=e=>{e.preventDefault();if(!picked.size)return;$("add").close();if(into)opened.add(keyOf(into));setList(T.placeIn(group.next.rows,into,[...picked]))};
+
+/* ---- tags: only the organizer changes them, only teachers see them ---- */
+function tagLesson(n){
+  const mine=new Set(home.tags[n]||[]),known=new Set(Object.values(home.tags).flat()),names=home.classes.map(c=>className(c.code)).filter(x=>!/^Private/.test(x)&&![...known].some(t=>T.tagFits(t,x)));
+  const paint=()=>$("tagList").replaceChildren(...[...known,...names].sort((a,b)=>a.localeCompare(b)).map(t=>{const b=mk("button","",t,null,()=>{mine.has(t)?mine.delete(t):mine.add(t);paint()});b.type="button";b.setAttribute("aria-pressed",mine.has(t));return b}));
+  $("tagTitle").textContent="Tags for "+n;$("tagNew").value="";$("tagError").textContent="";$("tagGo").disabled=false;paint();
+  $("tagForm").onsubmit=async e=>{
+    e.preventDefault();const more=$("tagNew").value.trim();if(more)mine.add([...known,...names].find(t=>t.toLowerCase()===more.toLowerCase())||more);
+    $("tagGo").disabled=true;
+    try{const t=await online(()=>T.cloud.tags({name:n,tags:[...mine]}));if(!t)throw new Error("Not saved");home.tags=t;$("tagBox").close();if(view==="edit")paintLessons();if($("add").open)paintFound()}
+    catch(x){$("tagError").textContent=x.message;$("tagGo").disabled=false}
+  };
+  $("tagBox").showModal();
+}
+$("tagNo").onclick=()=>$("tagBox").close();
 /* A lesson with a change, or a new one. Unfinished work on it goes too. */
 const undoLesson=l=>back({...(l.live?{title:"Revert to live?",text:l.name+" goes back to what students have now."}:{title:"Delete "+l.name+"?",text:"Students never had this lesson. It can’t be brought back.",button:"Delete"}),
   x:{what:"lesson",name:l.name,at:l.change.at},then:async()=>{for(const x of await T.store.list().catch(()=>[]))if(x.from===l.name)await T.store.remove(x.id).catch(()=>{})}});
 
-/* The other rows move around the one being dragged. Arrow keys do the same. */
+/* The other rows move around the one being dragged. Arrow keys do the same.
+   A folder moves among folders, with its lessons folded away meanwhile. */
 function drag(row,h){
-  const rows=()=>[...$("lessons").children],done=()=>{const names=rows().map(x=>x.dataset.n);if(names.join("\n")!==group.next.lessons.join("\n"))return setList(names)};
+  const box=$("lessons"),head=isFolder(row.dataset.n),names=()=>[...box.children].map(x=>x.dataset.n).filter(Boolean);
+  const next=way=>{let x=row;do x=x[way];while(x&&(x.hidden||head&&!(x.dataset.n&&isFolder(x.dataset.n))));return x},mid=x=>x.getBoundingClientRect().top+x.offsetHeight/2;
+  const done=()=>{
+    box.classList.remove("sorting");const rows=head?T.orderFolders(group.next.rows,names().filter(isFolder)):names();
+    if(rows.join("\n")===group.next.rows.join("\n"))return head?undefined:paintLessons();
+    if(!head){const f=rows.slice(0,rows.indexOf(row.dataset.n)).filter(isFolder).pop();if(f)opened.add(keyOf(f))}
+    return setList(rows)};
   h.onpointerdown=e=>{
-    if(e.button)return;e.preventDefault();h.focus();row.classList.add("drag");let y=e.clientY;
-    const place=()=>{for(;;){const p=row.previousElementSibling,q=row.nextElementSibling;
-      if(p&&y<p.getBoundingClientRect().top+p.offsetHeight/2)row.after(p);
-      else if(q&&y>q.getBoundingClientRect().top+q.offsetHeight/2)row.before(q);else break}};
+    if(e.button)return;e.preventDefault();h.focus();row.classList.add("drag");if(head)box.classList.add("sorting");
+    let y=e.clientY;const off=head?y-mid(row):0;
+    const place=()=>{for(;;){const p=next("previousElementSibling"),q=next("nextElementSibling");
+      if(p&&y-off<mid(p))p.before(row);else if(q&&y-off>mid(q))q.after(row);else break}};
     const t=setInterval(()=>{const d=y<90?-8:y>innerHeight-60?8:0;if(d){scrollBy(0,d);place()}},16);
     const move=e=>{y=e.clientY;place()},end=()=>{clearInterval(t);removeEventListener("pointermove",move);removeEventListener("pointerup",end);removeEventListener("pointercancel",end);row.classList.remove("drag");done()};
     addEventListener("pointermove",move);addEventListener("pointerup",end);addEventListener("pointercancel",end);
   };
   h.onkeydown=async e=>{
-    const up=e.key==="ArrowUp",x=up?row.previousElementSibling:row.nextElementSibling;
+    const up=e.key==="ArrowUp",x=next(up?"previousElementSibling":"nextElementSibling");
     if(!up&&e.key!=="ArrowDown")return;e.preventDefault();if(!x)return;
-    up?row.after(x):row.before(x);await done();
-    const now=rows().find(r=>r.dataset.n===row.dataset.n);if(now)now.querySelector(".dots").focus();
+    up?x.before(row):x.after(row);await done();
+    const now=[...box.children].find(r=>r.dataset.n===row.dataset.n);if(now)now.querySelector(".dots").focus();
   };
 }
 async function paintDrafts(){
@@ -195,10 +263,12 @@ async function paintDrafts(){
 /* New lessons join a class when they are published, so they are not a change to its list. */
 function listChange(c){
   if(!c.list)return null;
-  const next=c.next.lessons.filter(isLive),gone=c.lessons.filter(n=>!next.includes(n)),came=next.filter(n=>!c.lessons.includes(n));
-  const moved=c.lessons.filter(n=>next.includes(n)).join("\n")!==next.filter(n=>c.lessons.includes(n)).join("\n");
-  return gone.length||came.length||moved?{gone,came,moved,next}:null;
+  const next=c.next.rows.filter(r=>isFolder(r)||isLive(r));
+  return next.join("\n")===c.rows.join("\n")?null:{gone:c.rows.filter(n=>!next.includes(n)),came:next.filter(n=>!c.rows.includes(n)),next};
 }
+const listRows=(c,d)=>rowsOf(c.rows,d.next).filter(([m,n])=>m!=="gone"||d.gone.includes(n)).map(([m,n])=>{
+  const f=isFolder(n),here=f?mk("b","",T.folderName(n)):n;
+  return m==="gone"?[m,here,f?"Folder deleted":"Removed"]:m==="new"?d.came.includes(n)?[m,here,f?"New folder":"Added"]:["moved",here,"Moved"]:[m,here]});
 /* The practice and its note as rows, to set live and new side by side. */
 const said=(r,message)=>[...r.items.map(x=>x.lessonName+", "+(x.start===x.end?"line "+x.start:"lines "+x.start+"-"+x.end)),...(message?["Note: "+message]:[])];
 const rowsOf=(a,b)=>T.diff(a,b).map(([m,i,j])=>[m,m==="gone"?a[i]:b[j]]);
@@ -266,7 +336,7 @@ function waiting(){
         warn:[...r.errors,...r.warnings],wait:first.length?"Publish "+first.join(" and ")+" first":"",undo:()=>undoPractice(c),x:{what:"practice",code:c.code,at:c.practice.at}});
     }
     const d=listChange(c);
-    if(d)out.push({title:of(c)+"Lesson list",text:[],rows:rowsOf(c.lessons,d.next).filter(([m,n])=>m!=="gone"||d.gone.includes(n)).map(([m,n])=>m==="gone"?[m,n,"To backup"]:m==="new"?d.came.includes(n)?[m,n,"Brought back"]:["moved",n,"Moved"]:[m,n]),
+    if(d)out.push({title:of(c)+"Lesson list",text:[],rows:listRows(c,d),
       wait:T.checkPractice(c.assignment,home.lessons).items.some(x=>d.gone.includes(x.lessonName))?"Publish this week’s practice first":"",undo:()=>undoList(c),x:{what:"list",code:c.code,at:c.list.at}});
   }
   return out;
@@ -330,7 +400,7 @@ $("file").onchange=e=>{
   busy(async()=>{
     const bytes=await f.arrayBuffer(),sound=await decode(bytes);
     if(!sound.pcm.length)throw new Error("empty");
-    const x={id:crypto.randomUUID(),name:f.name.replace(/\.[^.]+$/,"").trim()||"New lesson",ext:extension(f.name),size:bytes.byteLength,updated:Date.now()};
+    const x={id:crypto.randomUUID(),name:f.name.replace(/\.[^.]+$/,"").trim()||"New lesson",folder:into,ext:extension(f.name),size:bytes.byteLength,updated:Date.now()};
     try{await T.store.saveSound(x.id,bytes)}catch(err){}
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
     begin(x,sound);
@@ -352,11 +422,10 @@ async function samples(bytes,rate){
   const {pcm,rate:hz}=await decode(bytes,rate);if(hz===rate)return pcm;
   const out=new Float32Array(Math.floor(pcm.length*rate/hz));for(let i=0;i<out.length;i++){const t=i*hz/rate,j=Math.floor(t);out[i]=pcm[j]+((pcm[j+1]||0)-pcm[j])*(t-j)}return out;
 }
-$("plus").onclick=()=>{came=null;$("add").showModal()};$("addNo").onclick=()=>$("add").close();
 /* Kept in pieces while it is being recorded, so it survives a closed page. */
 $("addRec").onclick=async()=>{
   $("add").close();
-  const x={id:crypto.randomUUID(),name:"Recording "+new Date().toLocaleDateString(undefined,{day:"numeric",month:"short"}),rec:true,updated:Date.now()};
+  const x={id:crypto.randomUUID(),name:"Recording "+new Date().toLocaleDateString(undefined,{day:"numeric",month:"short"}),folder:into,rec:true,updated:Date.now()};
   const ok=await T.record({title:"New lesson",text:"Pause between lines",
     chunk:async(bytes,n,ext)=>{await T.store.saveSound(x.id+"/c"+String(n).padStart(5,"0"),bytes);if(!x.ext){x.ext=ext;await T.store.save(x)}},
     sure:()=>ask({title:"Delete this recording?",button:"Delete"}),
@@ -475,7 +544,7 @@ T.save=async function(){
   const r=T.editor.ready();
   if(!r.parts)return T.editor.say("Every line needs its own words first");
   if(r.lines.length>200)return T.editor.say("A lesson can have up to 200 lines");
-  const x=lesson;let done=false,name=x.from;
+  const x=lesson;let done=false,name=x.from,fresh=false;
   /* The clip that is online for a line that did not move. */
   const base=x.base&&x.base.at===x.at?x.base:null,near=(a,b)=>Math.abs(a-b)<.001;
   const spot=l=>base?base.clips.findIndex(c=>near(c[0],l.s)&&near(c[1],l.e)):-1,clipOf=l=>{const i=spot(l);return i>=0&&base.clips[i][4]===takeOf(l)?i:-1};
@@ -491,7 +560,7 @@ T.save=async function(){
     const same=home.lessons.find(l=>l.name.toLowerCase()===name.toLowerCase());
     if(same&&x.from!==same.name)return T.editor.say("There is already a lesson called "+same.name);
     if(same&&(same.change?same.change.at:"")!==(x.at||"")&&!await ask({title:"Replace "+name+"?",text:"It was changed since you opened it. Yours will take its place in the preview.",button:"Replace"}))return;
-    tell("Saving…");$("busy").showModal();
+    fresh=!same;tell("Saving…");$("busy").showModal();
     await online(async()=>{
       let source="";
       if(!x.joined&&x.ext&&x.size<=ONLINE){
@@ -528,7 +597,7 @@ T.save=async function(){
     x.base=null;if(!done)try{const d=await T.cloud.lesson(name);if(d.clips.length===r.lines.length)x.base=online0(x.at,JSON.stringify([r.lines.map(l=>l.w),r.docs]),r.lines,d)}catch(e){}
     /* Someone else may change the class list at this moment: add to theirs. */
     for(let n=0;!same&&group&&!group.next.lessons.includes(name);n++)
-      try{took(await T.cloud.list({code:group.code,base:group.base.list,lessons:[...group.next.lessons,name]}))}
+      try{took(await T.cloud.list({code:group.code,base:group.base.list,rows:T.placeIn(group.next.rows,x.folder||"",[name])}))}
       catch(e){if(n>4||e.code!=="changed")throw e;take(await T.cloud.home())}
   }catch(e){$("busy").close();return T.editor.say(e.message)}
   $("busy").close();
@@ -536,6 +605,8 @@ T.save=async function(){
   /* Nothing left to finish here, and it can be opened again from the list. */
   if(done)await T.store.remove(x.id).catch(()=>{});else await T.store.save(x).catch(()=>{});
   history.back();note(name+" is saved. See it in Preview");
+  if(fresh&&x.folder)opened.add(keyOf(x.folder));
+  if(fresh&&T.cloud.owner())tagLesson(name);
 };
 $("undoAll").onclick=async()=>{
   const x=lesson,l=find(x.from),gone=()=>T.store.remove(x.id).catch(()=>{});

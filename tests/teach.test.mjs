@@ -145,7 +145,7 @@ const publish=async(s,x)=>{let r;do r=await s.call("POST","publish",{id:x.id||id
 const drop=async(s,x)=>{let r;x={id:crypto.randomUUID(),...x};do r=await s.call("POST","discard",x);while(r.body&&r.body.more);return r};
 const lessonAt=async(s,n)=>(await home(s)).lessons.find(l=>l.name===n).change.at;
 const add=async(s,name,n=1,uid=id)=>{await stage(s,n,uid);const r=await finish(s,{id:uid,name,count:n});assert.equal(r.status,200);
-  const c=await one(s);assert.equal((await s.call("POST","list",{code:CLASS,base:c.base.list,lessons:[...c.next.lessons,name]})).status,200)};
+  const c=await one(s);assert.equal((await s.call("POST","list",{code:CLASS,base:c.base.list,rows:[...c.next.rows,name]})).status,200)};
 const students=s=>JSON.stringify([...s.m.keys()].filter(k=>/^(lessons|classes)\//.test(k)).sort().map(k=>[k,s.text(k)]));
 const view=async(s,pass,q)=>worker.fetch(new Request("https://x.test/teach/view/"+pass+"/?class="+CLASS+q),s.env);
 
@@ -156,7 +156,7 @@ test("nothing a teacher saves reaches students, and a teacher can't publish",asy
   assert.equal(s.text("preview/lessons/New one/002.wav"),"new2");
   let c=await one(s);
   c=(await s.call("POST","practice",{code:CLASS,base:c.base.practice,assignment:"New one\n1-1\n",note:"Slowly"})).body;
-  assert.deepEqual(c.next,{lessons:["Old","New one"],assignment:"New one\n1-1\n",note:"Slowly"});assert.deepEqual(c.lessons,["Old"]);
+  assert.deepEqual(c.next,{rows:["Old","New one"],lessons:["Old","New one"],assignment:"New one\n1-1\n",note:"Slowly"});assert.deepEqual(c.lessons,["Old"]);
   for(const x of [{what:"lesson",name:"New one",at:await lessonAt(s,"New one")},{what:"practice",code:CLASS,at:c.practice.at},{what:"list",code:CLASS,at:c.list.at}])
     assert.equal((await publish(s,x)).status,403);
   assert.equal(students(s),was);
@@ -202,7 +202,7 @@ test("practice: unknown lessons and stale pages are refused, live text means no 
 test("the list: order, taking a lesson out and bringing it back",async()=>{
   const s=await seed();for(const n of ["A","B"])await s.env.LESSONS.put("lessons/"+n+"/001.wav","x");
   await s.env.LESSONS.put("classes/"+CLASS+"/lessons.txt","Old\nA\nB\n");
-  const save=async lessons=>s.call("POST","list",{code:CLASS,base:(await one(s)).base.list,lessons});
+  const save=async rows=>s.call("POST","list",{code:CLASS,base:(await one(s)).base.list,rows});
   assert.equal((await save(["A","B"])).body.error,"used");assert.equal((await save(["Old","Nope"])).body.error,"lesson");assert.equal((await save(["Old","Old"])).status,400);
   let c=(await save(["B","Old"])).body;assert.deepEqual(c.next.lessons,["B","Old"]);
   assert.equal((await publish(s,{what:"list",code:CLASS,at:c.list.at})).status,200);
@@ -217,6 +217,42 @@ test("the list: order, taking a lesson out and bringing it back",async()=>{
   // taken out of the preview practice and the list, but students still practise it
   c=await one(s);await s.call("POST","practice",{code:CLASS,base:c.base.practice,assignment:"B\n1-1\n",note:""});
   c=(await save(["New one","B"])).body;assert.equal((await publish(s,{what:"list",code:CLASS,at:c.list.at})).body.error,"practice");
+});
+test("folders: students get them only when published, and a lesson lands in its own",async()=>{
+  const s=await seed();for(const n of ["A","B"])await s.env.LESSONS.put("lessons/"+n+"/001.wav","x");
+  await s.env.LESSONS.put("classes/"+CLASS+"/lessons.txt","Old\nA\nB\n");
+  const save=async rows=>s.call("POST","list",{code:CLASS,base:(await one(s)).base.list,rows}),live="classes/"+CLASS+"/lessons.txt";
+  const student=async()=>(await (await worker.fetch(new Request("https://x.test/?class="+CLASS),s.env)).json()).filter(f=>f.mimeType==="folder").map(f=>[f.name,f.group]);
+  for(const bad of ["#","# ","#Slokas","# a\nb","# "+"x".repeat(41)])assert.equal((await save(["Old",bad])).status,400,bad);
+  assert.equal((await save(["# X","Old","# x"])).status,400);
+  let c=(await save(["Old","# Slokas","B","# Veena","A"])).body;assert.deepEqual(c.next.lessons,["Old","B","A"]);
+  assert.deepEqual(await student(),[["Old",undefined],["A",undefined],["B",undefined]]);
+  // a new lesson brings its folder, the rest of the change still waits
+  await add(s,"New one");c=(await save(["Old","# Slokas","B","New one","# Veena","A"])).body;
+  await publish(s,{what:"lesson",name:"New one",at:await lessonAt(s,"New one")});
+  assert.equal(s.text(live),"Old\nA\nB\n# Slokas\nNew one\n");
+  c=await one(s);assert.equal((await publish(s,{what:"list",code:CLASS,at:c.list.at})).status,200);
+  assert.deepEqual(await student(),[["Old",undefined],["B","Slokas"],["New one","Slokas"],["A","Veena"]]);assert.equal((await one(s)).list,null);
+  const r=await worker.fetch(new Request("https://x.test/?class="+CLASS+"&folder="+encodeURIComponent("# Slokas")),s.env);assert.equal(r.status,404);
+  // now the folder is live, a second new lesson goes inside it
+  await add(s,"Two",1,"11234567-89ab-cdef-0123-456789abcdef");await save(["Old","# Slokas","Two","B","New one","# Veena","A"]);
+  await publish(s,{what:"lesson",id:"21234567-89ab-cdef-0123-456789abcdef",name:"Two",at:await lessonAt(s,"Two")});
+  assert.equal(s.text(live),"Old\n# Slokas\nTwo\nB\nNew one\n# Veena\nA\n");
+});
+test("tags: only the organizer sets them, in use at once, students untouched",async()=>{
+  const s=await seed(),was=students(s);
+  assert.deepEqual((await s.call("POST","tags",{name:"Old",tags:["GK Level 2","Veena"]})).body,{Old:["GK Level 2","Veena"]});
+  assert.deepEqual((await home(s)).tags,{Old:["GK Level 2","Veena"]});assert.equal((await s.call("POST","tags",{name:"Nope",tags:["a"]})).status,409);
+  await s.login(TEACH);assert.equal((await s.call("POST","tags",{name:"Old",tags:[]})).status,403);assert.equal(students(s),was);
+});
+test("finding lessons and placing them in a folder",()=>{
+  const all=["Kunti Stuti","Dhyana Slokam","Vamana Part 1"].map(name=>({name})),tags={"Dhyana Slokam":["GK Level 2"]},find=t=>plain(T.findLessons(t,all,tags).map(l=>l.name));
+  assert.deepEqual(find("kunti stutis"),["Kunti Stuti"]);assert.deepEqual(find("level 2"),["Dhyana Slokam"]);assert.deepEqual(find("part vam"),["Vamana Part 1"]);assert.deepEqual(find("zzzzzzzz"),[]);
+  assert.ok(T.tagFits("GK Level 2","nj-gk-level2")&&!T.tagFits("GK Level 1","nj-gk-level2"));
+  const rows=["a","# X","b","# Y","c"];
+  assert.deepEqual(plain(T.placeIn(rows,"# X",["n"])),["a","# X","b","n","# Y","c"]);assert.deepEqual(plain(T.placeIn(rows,"",["n"])),["a","n","# X","b","# Y","c"]);
+  assert.deepEqual(plain(T.placeIn(rows,"# Y",["n"])),["a","# X","b","# Y","c","n"]);assert.deepEqual(plain(T.placeIn(["a"],"# gone",["n"])),["n","a"]);
+  assert.deepEqual(plain(T.orderFolders(rows,["# Y","# X"])),["a","# Y","c","# X","b"]);
 });
 test("going back to live removes only the change, and a new lesson in use stays",async()=>{
   const s=await seed(),was=students(s);await add(s,"New one");

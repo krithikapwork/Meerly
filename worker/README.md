@@ -129,6 +129,16 @@ assignments and versions, even when they share the same recordings. Update
 both if both groups should see a change. The browser remembers the last
 successful class on that device. Use the gear and Change class to switch.
 
+### Folders and tags
+
+A row `# Name` in a class's `lessons.txt` starts a folder: the lessons below it are
+in it, up to the next one. Lessons above the first folder are in none. Folders are
+only in this list; `lessons/` stays flat and shared. `tags.json` in the root of the
+bucket holds {lesson: [tags]}, seen only on the teacher page and set by the owner.
+
+The teacher page lists every file of every lesson each time it loads. With several
+hundred lessons that should become a saved index.
+
 ### Files for "Auto generate"
 
 The teach page reads `models/sanskrit-1.onnx`, `models/sanskrit-1.json` and

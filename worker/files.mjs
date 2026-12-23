@@ -10,3 +10,12 @@ export function entry(key, obj) {
   return {name,size:obj.size,mimeType:types[name.split(".").pop().toLowerCase()],
     id:"?file="+encodeURIComponent(key)+"&v="+encodeURIComponent(obj.etag)};
 }
+/* A class's lessons.txt: a lesson on each row, and "# Name" starts a folder.
+   Gives each lesson with its folder, "" for none. */
+export function inFolders(text) {
+  const out = new Map(); let folder = "";
+  for (const r of text.split(/\r?\n/).map(s => s.trim()).filter(Boolean))
+    if (r[0] === "#") folder = r.slice(1).trim(); else if (!out.has(r)) out.set(r, folder);
+  return out;
+}
+export const folderEntry = ([name, group]) => ({ id: name, name, mimeType: "folder", ...(group && { group }) });

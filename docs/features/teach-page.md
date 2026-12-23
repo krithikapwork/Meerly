@@ -117,3 +117,10 @@ preview.
 
 Pictures for lessons, the aligner's ZIP, a link for each teacher, new classes,
 taking a lesson out of a class.
+
+**Folders and tags.** Each class arranges its own lessons in folders (Edit, Lessons):
+drag by the dots, rename, delete (its lessons stay). + Add lesson offers the lessons
+tagged for this class first, and searches all by name or tag; lessons are shared,
+never copied. "GK Level 2" fits the class `nj-gk-level2`. Folder changes wait in
+Preview like the rest of the list; tags work at once and students never see them.
+Students tap a folder to open it; empty ones are hidden.
