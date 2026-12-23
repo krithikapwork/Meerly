@@ -408,12 +408,28 @@ async function busy(work,failed){
   note("Opening…");
   try{await work();note("")}catch(e){came=null;note(e.code||e.retry?e.message:failed,true)}
 }
+const inOrder=files=>[...files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+const titleOf=f=>f.name.replace(/\.[^.]+$/,"").trim()||"New lesson";
+/* Several files: each waits under On this device as a lesson of its own. */
+async function addMany(files){
+  const bad=[],t=Date.now();let n=0;
+  for(const f of files){
+    note("Adding "+(n+bad.length+1)+" of "+files.length+"…");
+    const x={id:crypto.randomUUID(),name:titleOf(f),folder:into,ext:extension(f.name),size:f.size,updated:t-n};
+    try{const bytes=await f.arrayBuffer();if(!(await decode(bytes)).pcm.length)throw new Error("empty");await T.store.saveSound(x.id,bytes);await T.store.save(x);n++}
+    catch(e){await T.store.remove(x.id).catch(()=>{});bad.push(f.name)}
+  }
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  await paintDrafts();if(n)$("draftBox").scrollIntoView({block:"center"});
+  note((n?n+(n===1?" lesson is":" lessons are")+" under On this device. Open each one to finish it":"")+(bad.length?(n?". ":"")+"Couldn’t add "+bad.join(", "):""),!!bad.length);
+}
 $("file").onchange=e=>{
-  const f=e.target.files[0];e.target.value="";if(!f)return;$("add").close();
+  const all=inOrder(e.target.files),f=all[0];e.target.value="";if(!f)return;$("add").close();
+  if(all.length>1)return addMany(all);
   busy(async()=>{
     const bytes=await f.arrayBuffer(),sound=await decode(bytes);
     if(!sound.pcm.length)throw new Error("empty");
-    const x={id:crypto.randomUUID(),name:f.name.replace(/\.[^.]+$/,"").trim()||"New lesson",folder:into,ext:extension(f.name),size:bytes.byteLength,updated:Date.now()};
+    const x={id:crypto.randomUUID(),name:titleOf(f),folder:into,ext:extension(f.name),size:bytes.byteLength,updated:Date.now()};
     try{await T.store.saveSound(x.id,bytes)}catch(err){}
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
     begin(x,sound);
@@ -422,7 +438,7 @@ $("file").onchange=e=>{
 const GONE="This recording is no longer on this device. Add it again";
 const openDraft=x=>x.rec?busy(()=>made(x),GONE):busy(async()=>{
   const sound=await decode(await T.store.sound(x.id)),again=new Map();let lost=false;
-  for(const p of x.state.parts)for(const l of p.L.concat(p.skip||[]))if(l.t){
+  for(const p of x.state?x.state.parts:[])for(const l of p.L.concat(p.skip||[]))if(l.t){
     const id=l.t.id;if(!again.has(id))again.set(id,await T.store.sound(x.id+"/"+id).then(b=>samples(b,sound.rate)).catch(()=>null));
     if(!again.get(id)){delete l.t;lost=true}
   }
@@ -436,11 +452,12 @@ async function samples(bytes,rate){
   const out=new Float32Array(Math.floor(pcm.length*rate/hz));for(let i=0;i<out.length;i++){const t=i*hz/rate,j=Math.floor(t);out[i]=pcm[j]+((pcm[j+1]||0)-pcm[j])*(t-j)}return out;
 }
 /* Kept in pieces while it is being recorded, so it survives a closed page. */
+const keepPieces=x=>async(bytes,n,ext)=>{await T.store.saveSound(x.id+"/c"+String(n).padStart(5,"0"),bytes);if(!x.ext){x.ext=ext;await T.store.save(x)}};
 $("addRec").onclick=async()=>{
   $("add").close();
   const x={id:crypto.randomUUID(),name:"Recording "+new Date().toLocaleDateString(undefined,{day:"numeric",month:"short"}),folder:into,rec:true,updated:Date.now()};
   const ok=await T.record({title:"New lesson",text:"Pause between lines",
-    chunk:async(bytes,n,ext)=>{await T.store.saveSound(x.id+"/c"+String(n).padStart(5,"0"),bytes);if(!x.ext){x.ext=ext;await T.store.save(x)}},
+    chunk:keepPieces(x),
     sure:()=>ask({title:"Delete this recording?",button:"Delete"}),
     check:async(bytes,ext)=>{x.ext=ext;x.bytes=bytes;return true}});
   if(!ok&&!x.bytes){await T.store.remove(x.id).catch(()=>{});return}
@@ -454,6 +471,32 @@ async function made(x){
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   begin(x,sound);T.editor.auto();
 }
+/* More sound at the end of the open lesson: files, or a recording. Together with
+   what was there it becomes a new full recording; the old one stays as it is. */
+T.addMore=()=>$("more").showModal();
+$("moreNo").onclick=()=>$("more").close();
+async function addSound(list){
+  const x=lesson,{rate}=T.editor.sound();if(!x)return;
+  $("busyText").textContent="Adding…";$("busyStop").hidden=true;$("busy").showModal();
+  try{
+    const more=[];for(const get of list){const s=await samples(await get(),rate);if(!s.length||T.loud(s,rate,0,s.length/rate)<5e-4)throw new Error("empty");more.push(s)}
+    const pcm=T.editor.joined(more),bytes=T.wav(pcm,rate,0,pcm.length/rate);
+    if(bytes.byteLength>ONLINE)throw new Error("long");
+    /* First the sound: with it, the work so far is still right. */
+    try{await T.store.saveSound(x.id,bytes)}catch(e){throw new Error("full")}
+    x.joined=false;x.ext="wav";x.size=bytes.byteLength;x.source=crypto.randomUUID().slice(0,8)+"-recording.wav";x.sourceName="";
+    T.editor.extend(pcm);return true;
+  }catch(e){T.editor.say(e.message==="long"?"Too long for one lesson. Make a new lesson for this part":e.message==="full"?"No room left on this device":e.message==="empty"?"Nothing was heard in this recording":"Couldn’t open this file. Try an m4a, mp3 or wav")}
+  finally{$("busy").close()}
+}
+$("moreFile").onchange=e=>{const all=inOrder(e.target.files);e.target.value="";$("more").close();if(all.length)addSound(all.map(f=>()=>f.arrayBuffer()))};
+/* Kept as a lesson of its own until it is added, so a closed page loses nothing. */
+$("moreRec").onclick=async()=>{
+  $("more").close();
+  const x={id:crypto.randomUUID(),name:lesson.name+", more",folder:lesson.folder||"",rec:true,updated:Date.now()};
+  const got=await T.record({title:"Add recording",text:"Pause between lines",chunk:keepPieces(x),sure:()=>ask({title:"Delete this recording?",button:"Delete"}),check:async bytes=>bytes});
+  if(!got||await addSound([async()=>got]))await T.store.remove(x.id).catch(()=>{});
+};
 T.recordLine=async function(i,n,again){
   if(again){
     const v=await new Promise(done=>{let v="";const d=$("took"),b=(id,x)=>$(id).onclick=()=>{v=x;d.close()};

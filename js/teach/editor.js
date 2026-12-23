@@ -42,7 +42,7 @@ function keep(was){made.clear();was=was||snap();if(hist[hist.length-1]!==was)his
 let saveT;
 function changed(){clearTimeout(saveT);saveT=setTimeout(save,300)}
 function save(){clearTimeout(saveT);saveT=0;if(!lesson)return;lesson.state=JSON.parse(snap());lesson.updated=Date.now();T.onSave(lesson)}
-function undo(){if(!hist.length)return;made.clear();const p=S.p;S=JSON.parse(hist.pop());P=S.parts[S.p];if(p!==S.p)whole();changed();render();say("")}
+function undo(){if(!hist.length)return;made.clear();const p=S.p;S=JSON.parse(hist.pop());P=S.parts[S.p];if(p!==S.p)whole();pos=clamp(pos,P.a,P.b-.05);changed();render();say("")}
 function whole(){v0=P.a;vd=P.b-P.a;pos=P.a}
 /* Many lines in one picture would be a wall of red: show about eight, from line i. */
 function roomy(i){
@@ -503,6 +503,7 @@ function render(focus,stay){
     {const y=mk("button","","Glue","Glue lines "+(n0+i)+" and "+(n0+i+1),()=>glueUp(i));y.insertAdjacentHTML("afterbegin",$("glue").querySelector("svg").outerHTML);g.append(y)}
     return[g,c]}));
   if(every().length>1)box.prepend(upTo());
+  if(S.p===S.parts.length-1)box.append(mk("button","addMore","+ Add recording","",()=>{stop();save();T.addMore()}));
   box.querySelectorAll("textarea").forEach(size);box.scrollTop=top;
   if(focus&&$("w"+focus[0])){const t=$("w"+focus[0]);t.focus();t.setSelectionRange(focus[1],focus[1])}
   icons();mark(stay);
@@ -605,6 +606,24 @@ T.editor={
     if(!lesson)return;
     let i=0;while(i<S.parts.length-1&&n>=S.parts[i].L.length)n-=S.parts[i++].L.length;
     if(i!==S.p){S.p=i;P=S.parts[i];whole()}S.cur=clamp(n,0,L().length-1);pos=L()[S.cur].s;tab(2);
+  },
+  /* The recording with more behind it, after a short silence. */
+  joined(more){
+    const gap=Math.round(rate*.6),n=Math.round(dur*rate),out=new Float32Array(more.reduce((a,x)=>a+gap+x.length,n));out.set(pcm.subarray(0,n));
+    let at=n;for(const x of more){out.set(T.level(x,rate,T.loud(pcm,rate,0,dur)),at+gap);at+=gap+x.length}
+    return out;
+  },
+  /* x: from joined. What is new becomes lines after the last one, kept from students. One Undo. */
+  extend(x){
+    stop();const old=[...takes].map(([id,[a,n]])=>[id,pcm.slice(Math.round(a*rate),Math.round((a+n)*rate))]),was=dur;
+    pcm=x;dur=x.length/rate;({peaks,quiet}=T.listen(pcm,rate));takes=new Map();seg=null;if(url){URL.revokeObjectURL(url);url=null}addTakes(old);
+    keep();const all=every(),end=all[all.length-1].e,w=T.trim(quiet,was,dur);
+    S.p=S.parts.length-1;P=S.parts[S.p];const waits=off(),n=L().length;
+    if(S.until==null)S.until=end;
+    P.b=dur;P.moved=true;
+    const parts=T.atPauses(quiet,w.s,w.e,0,0,[]);L().push(...(parts.length?parts:[T.line(w.s,w.e)]));rematch(waits);
+    S.cur=n;held=null;whole();pos=L()[n].s;tab(2);save();
+    const add=L().length-n;say("Added "+add+(add===1?" line":" lines")+". Students don’t see "+(add===1?"it":"them")+" yet",true);
   },
   auto(){split();if(L().length>1)tab(2)},
   where:()=>({n0:first(),count:L().length,cur:S.cur}),

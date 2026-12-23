@@ -109,7 +109,7 @@ canvas{display:block;width:100%;border-radius:10px;background:var(--card);touch-
 #paper .now{background:#f3d48c80;border-radius:6px}#paper div.over[data-n]::before{color:#c8201a;font-weight:700}#paper i{font-style:normal;color:var(--dim)}
 footer{border-top:1px solid var(--line);background:var(--card);padding:8px var(--side) calc(8px + env(safe-area-inset-bottom));flex:none}
 
-#took[open]{display:grid;gap:10px}#took button{width:100%;min-height:52px;font-size:17px;position:relative}#took h2{margin:0}
+:is(#took,#more)[open]{display:grid;gap:10px}:is(#took,#more) :is(button,.file){width:100%;min-height:52px;font-size:17px;position:relative}:is(#took,#more) h2{margin:0}#list .addMore{display:flex;margin:12px auto 4px}
 #add{width:min(560px,calc(100vw - 16px));padding:16px}#add .row{flex-wrap:nowrap;margin-top:10px}#add .row>:is(button,.file){flex:1;min-height:48px;position:relative}#add input[type=search]{margin:0 0 8px}#foundSay{color:var(--dim);margin:0 0 6px}
 #found{max-height:44dvh;overflow:auto}#found label{display:flex;gap:10px;align-items:center;min-height:44px}#found input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--maroon)}#found small{display:block}
 #tagList{margin-bottom:12px}#tagList button[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}#tagForm>.row:last-child button{flex:1;min-height:48px}

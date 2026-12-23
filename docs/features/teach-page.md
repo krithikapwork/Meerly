@@ -132,6 +132,14 @@ taught bit by bit. The lines after it stay in the editor, unfinished if need be.
 places and words are kept in `notes.json`, their sound only in the full recording under
 `originals/`, so nothing about them reaches students.
 
+**+ Add recording** (under the last line) puts more sound behind the lesson: one or
+several files, or a new recording. Old and new become a new full recording, the old file
+is never touched, and unchanged lines keep their clips. The new lines are split at pauses
+and stay hidden until **Students see** is raised. One Undo takes them away again.
+
+**Several files at once** in Upload make one lesson per file, named after it. They wait
+under On this device until each is opened and saved.
+
 **New class** (in the class drop-down, owner only) makes an empty class at once, under the name students
 type to join. It never takes over a name that is in use. **Delete this class** is
 beside it: after typing the name, the class and its waiting changes go to `backup/`

@@ -63,12 +63,13 @@
  <div class="row"><button type="button" id="askNo">Cancel</button><span class="sp"></span><button class="main" id="askGo"></button></div></form></dialog>
 <dialog id="add" aria-labelledby="addTitle"><form id="addForm"><h2 id="addTitle">Add lesson</h2>
  <input id="find" type="search" placeholder="Search by name or tag" aria-label="Search by name or tag" autocomplete="off"><p id="foundSay" role="status"></p><div id="found"></div>
- <div class="row"><b>New lesson</b><label class="file">Upload<input type="file" id="file" aria-label="Upload a recording" accept="audio/*,.m4a,.mp3,.wav"></label><button type="button" id="addRec">Record</button></div>
+ <div class="row"><b>New lesson</b><label class="file">Upload<input type="file" id="file" multiple aria-label="Upload recordings" accept="audio/*,.m4a,.mp3,.wav"></label><button type="button" id="addRec">Record</button></div>
  <div class="row"><button type="button" id="addNo">Cancel</button><button class="main" id="addGo">Add</button></div></form></dialog>
 <dialog id="tagBox" aria-labelledby="tagTitle"><form id="tagForm"><h2 id="tagTitle"></h2><div id="tagList" class="row"></div>
  <input id="tagNew" placeholder="New tag" aria-label="New tag" maxlength="40" autocomplete="off"><p id="tagError" class="bad" role="alert"></p>
  <div class="row"><button type="button" id="tagNo">Cancel</button><button class="main" id="tagGo">Save</button></div></form></dialog>
 <dialog id="took" aria-labelledby="tookTitle"><h2 id="tookTitle"></h2><button id="tookAgain">Record again</button><button id="tookBack">Back to original</button><button id="tookNo">Cancel</button></dialog>
+<dialog id="more" aria-labelledby="moreTitle"><h2 id="moreTitle">Add recording</h2><label class="file">Upload<input type="file" id="moreFile" multiple aria-label="Upload recordings to add at the end" accept="audio/*,.m4a,.mp3,.wav"></label><button id="moreRec">Record</button><button id="moreNo">Cancel</button></dialog>
 <dialog id="rec" aria-labelledby="recTitle"><h2 id="recTitle"></h2><p id="recText"></p><div id="recTime"></div><div id="recBar"><i></i></div><p id="recError" class="bad" role="alert"></p>
  <div class="row"><button id="recNo">Cancel</button><button id="recPlay">Play</button><button id="recSide"></button><button class="main" id="recMain"></button></div></dialog>
 <dialog id="photo" aria-labelledby="photoTitle"><h2 id="photoTitle"></h2>
