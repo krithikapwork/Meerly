@@ -78,14 +78,12 @@ whether it is **Implemented** or Built Dec 19, 2026.
 | --- | --- |
 | [Design](features/design.md) | Implemented |
 | [Student view](features/student-view.md) | Implemented |
-| [Teacher view](features/teacher-view.md) | Implemented |
-| [Teach page](features/teach-page.md) | Built, not live |
+| [Teacher page](features/teach-page.md) | Live |
 | [Line-by-line lessons](features/line-by-line-lessons.md) | Implemented |
 | [Playback](features/playback.md) | Implemented |
 | [YouTube lessons](features/youtube-lessons.md) | Implemented |
 | [Full-song lessons](features/full-song-lessons.md) | Implemented (full recording + tight line wavs, v45) |
 | [Google Drive](features/google-drive.md) | Implemented; keys merged (PR #14), teacher sign-in + save verified on iPhone Dec 19, 2026; student read needs Meerly Lessons shared Anyone-with-link Viewer |
-| [Teacher test mode](features/test-mode.md) | Implemented in this PR; iPhone check pending |
 | [Storage and offline](features/storage-and-offline.md) | Implemented |
 | [Errors](features/errors.md) | Implemented |
 | [Deployment and tests](features/deployment.md) | Implemented |

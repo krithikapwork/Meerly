@@ -3,6 +3,10 @@
 One number for the student app, the teacher page and the lesson service. Every
 deployment gets the next one, newest first.
 
+## v1.5 (Dec 23, 2026)
+
+- Removed the old Google Drive teacher page. Nothing in Google Drive changed.
+
 ## v1.4 (Dec 23, 2026)
 
 - Shared pieces, so that each thing is built once: the rules of a lesson

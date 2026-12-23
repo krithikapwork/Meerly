@@ -3,7 +3,7 @@
 `teach.html`, `preview.html`, `js/teach/`, `css/teach.css` and
 `worker/teacher.mjs`. It shares `worker/rules.js`, `js/shared/ui.js`,
 `css/colors.css` and `js/shared/helpers.js` with the other
-pages. The older Google Drive teacher page is separate and unchanged.
+pages.
 
 ## Screens
 

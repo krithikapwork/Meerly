@@ -1,35 +1,24 @@
 /* Meerly offline: app shell + bundled lesson cached, so the
    home-screen app opens and plays Hare Rama without a network.
    Bump CACHE when shipping changes so old shells are dropped. */
-var CACHE="meerly-v98";
+var CACHE="meerly-v99";
 var SHELL=[
-  "./","index.html","teacher-596998.html",
-  "css/colors.css","styles.css","css/teacher.css","config.js",
-  "manifest.webmanifest","manifest-teacher.webmanifest",
+  "./","index.html",
+  "css/colors.css","styles.css","config.js",
+  "manifest.webmanifest",
   "assets/mirabai.js","assets/mirabai.webp","assets/bundled-lesson.js",
   "assets/lessons/hare-rama/line-1.mp3",
   "assets/lessons/hare-rama/line-2.mp3",
   "assets/icon-192.png","assets/icon-512.png",
-  "assets/icon-teacher-192.png","assets/icon-teacher-512.png",
-  "assets/apple-touch-icon.png","assets/apple-touch-icon-teacher.png",
+  "assets/apple-touch-icon.png",
   "worker/rules.js","js/shared/ui.js","js/shared/helpers.js",
   "js/student/views.js","js/student/practice-lines.js","js/student/downloads.js","js/student/state.js","js/student/lessons-drive.js",
   "js/student/waveform-controls.js","js/student/lesson-lines.js",
   "js/student/playback.js","js/student/controls-settings.js",
   "js/student/connect-settings.js",
-  "js/teacher-practice/state.js","js/teacher-practice/lessons-drive.js",
-  "js/teacher-practice/waveform-controls.js",
-  "js/teacher-practice/lesson-lines.js","js/teacher-practice/playback.js",
-  "js/teacher-practice/navigation-settings.js",
-  "js/teacher/config.js","js/teacher/state.js","js/teacher/local-store.js",
-  "js/teacher/view-switch.js","js/teacher/test-mode.js","js/teacher/sign-in-drive.js",
-  "js/teacher/lessons.js","js/teacher/assignment.js","js/teacher/lesson-edit.js",
-  "js/teacher/record.js","js/teacher/record-trim-playback.js",
-  "js/teacher/save-upload.js","js/teacher/captions.js","js/shared/youtube.js",
+  "js/shared/youtube.js",
   "js/student/youtube-playback.js",
-  "js/teacher-practice/youtube-playback.js",
-  "js/teacher/youtube-lesson.js",
-  "js/shared/full-song.js","js/teacher/full-song.js"
+  "js/shared/full-song.js"
 ];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
@@ -54,21 +43,12 @@ self.addEventListener("fetch",function(e){
   /* Dynamic install manifest: ?folder= must survive Add to Home
      Screen (static start_url drops it; home-screen storage is
      separate from Safari). Names/icons match the static files. */
-  if(/\/manifest(-teacher)?\.webmanifest$/.test(url.pathname)){
+  if(/\/manifest\.webmanifest$/.test(url.pathname)){
     var code=url.searchParams.get("class")||"";
-    var useClass=!url.pathname.endsWith("-teacher.webmanifest")&&/^[A-Za-z0-9_-]{4,128}$/.test(code);
+    var useClass=/^[A-Za-z0-9_-]{4,128}$/.test(code);
     var folder=useClass?code:url.searchParams.get("folder")||"";
     if(useClass||/^[A-Za-z0-9_-]{10,}$/.test(folder)){
-      var teacher=url.pathname.indexOf("manifest-teacher")>=0;
-      var man=teacher?{
-        name:"Meerly Teacher",short_name:"Meerly Teacher",
-        id:"teacher-596998.html",
-        start_url:"teacher-596998.html?folder="+encodeURIComponent(folder),
-        scope:".",display:"standalone",
-        background_color:"#fffaf0",theme_color:"#6d1220",
-        icons:[{src:"assets/icon-teacher-192.png",sizes:"192x192",type:"image/png"},
-               {src:"assets/icon-teacher-512.png",sizes:"512x512",type:"image/png"}]
-      }:{
+      var man={
         name:"Meerly \u2014 More than just practice",short_name:"Meerly",
         id:".",start_url:(useClass?".?class=":".?folder=")+encodeURIComponent(folder),
         scope:".",display:"standalone",
