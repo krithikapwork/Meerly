@@ -368,6 +368,16 @@ async function publishLesson(bucket, { id, name, at }) {
     if ((await lessonAbout(bucket, name))?.at === at) await clear(bucket, name);
   });
 }
+/* A new class is empty and open at once, under the name students type. */
+const goodClass = s => typeof s === "string" && /^(?=.*[a-z])[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s) && s.length >= 4 && s.length <= (s.includes("-") ? 30 : 15);
+async function newClass(bucket, { name }) {
+  if (!goodClass(name)) throw new Refused(400, "request");
+  const code = "meerly-class-" + name, root = "classes/" + code + "/";
+  if ((await bucket.list({ prefix: root, limit: 1 })).objects.length) throw new Refused(409, "taken");
+  await bump(bucket, code, new Date().toISOString());
+  await put(bucket, root + "lessons.txt", "");
+  return group(bucket, code);
+}
 /* ---- tags, only seen by teachers: {lesson: [tags]}. In use at once. ---- */
 async function tags(bucket) { return JSON.parse(await text(await bucket.get("tags.json")) || "{}"); }
 async function saveTags(bucket, { name, tags: list }) {
@@ -477,6 +487,10 @@ export async function teacher(request, env) {
     if (route === "POST finish") return json(await finish(bucket, await request.json()));
     if (route === "POST practice") return json(await savePractice(bucket, await request.json()));
     if (route === "POST list") return json(await saveList(bucket, await request.json()));
+    if (route === "POST class") {
+      if (role !== "owner") throw new Refused(403, "class");
+      return json(await newClass(bucket, await request.json()));
+    }
     if (route === "POST tags") {
       if (role !== "owner") throw new Refused(403, "tags");
       return json(await saveTags(bucket, await request.json()));

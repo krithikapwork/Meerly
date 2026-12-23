@@ -241,6 +241,15 @@ function closest(name,lessons){
   }
   return best;
 }
+/* The same names the student app takes: "NJ GK Level 1" becomes nj-gk-level-1. */
+T.className=t=>t.trim().toLowerCase().replace(/[\s-]+/g,"-");
+T.classProblem=function(name){
+  if(!name)return "Give the class a name";
+  if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name))return "Use only English letters, numbers and dashes";
+  if(!/[a-z]/.test(name))return "Use at least one letter";
+  if(name.length<4)return "Use a longer name";
+  return name.length>(name.includes("-")?30:15)?"Use a shorter name":"";
+};
 /* ---- a class's list: lessons, and "# Name" where a folder starts ---- */
 T.isFolder=r=>r[0]==="#";
 T.folderName=r=>r.slice(1).trim();

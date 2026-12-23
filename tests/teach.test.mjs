@@ -239,6 +239,16 @@ test("folders: students get them only when published, and a lesson lands in its 
   await publish(s,{what:"lesson",id:"21234567-89ab-cdef-0123-456789abcdef",name:"Two",at:await lessonAt(s,"Two")});
   assert.equal(s.text(live),"Old\n# Slokas\nTwo\nB\nNew one\n# Veena\nA\n");
 });
+test("a new class: owner only, empty, open to students, never over another one",async()=>{
+  const s=await seed(),make=name=>s.call("POST","class",{name}),was=students(s);
+  for(const bad of ["","abc","1234","nj gk!","nj--gk","../x","nj-gk/a","abcdefghijklmnop"]){assert.equal((await make(bad)).status,400,bad);assert.ok(T.classProblem(bad),bad)}
+  assert.equal((await make("test-one")).body.error,"taken");
+  const c=(await make(T.className(" NJ GK Level1 "))).body;assert.deepEqual([c.code,c.lessons],["meerly-class-nj-gk-level1",[]]);
+  const r=await worker.fetch(new Request("https://x.test/?class="+c.code),s.env);assert.equal(r.status,200);assert.deepEqual((await r.json()).map(f=>f.name),["version.txt"]);
+  const l=await s.call("POST","list",{code:c.code,base:c.base.list,rows:["# Slokas","Old"]});assert.equal(l.status,200);
+  assert.equal((await publish(s,{what:"list",code:c.code,at:l.body.list.at})).status,200);assert.equal(s.text("classes/"+c.code+"/lessons.txt"),"# Slokas\nOld\n");
+  const now=students(s);assert.notEqual(now,was);await s.login(TEACH);assert.equal((await make("nj-gk-level3")).status,403);assert.equal(students(s),now);
+});
 test("tags: only the organizer sets them, in use at once, students untouched",async()=>{
   const s=await seed(),was=students(s);
   assert.deepEqual((await s.call("POST","tags",{name:"Old",tags:["GK Level 2","Veena"]})).body,{Old:["GK Level 2","Veena"]});

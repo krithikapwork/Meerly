@@ -69,6 +69,7 @@ function show3(v){
   if(look){const f=document.createElement("iframe");f.name=v;f.title=KIND[v];f.allow="autoplay";f.src="preview.html?class="+encodeURIComponent(group.code.replace(/^meerly-class-/,""));$("student").append(f)}
   const n=open?waiting().length:0;$("bar").hidden=!open||v!=="preview";
   $("changes").textContent=n?n+(n===1?" change":" changes"):"No changes";$("changes").disabled=!n;
+  $("newClass").hidden=!open||!T.cloud.owner();
   if(open&&!group)note("No classes yet");
   if(open&&v==="edit")paintEdit();
 }
@@ -81,6 +82,12 @@ async function loadHome(){
   try{const h=await online(()=>T.cloud.home());if(h)take(h);note("")}catch(e){note(e.message,true)}
   show3(view);
 }
+$("newClass").onclick=async()=>{
+  const v=await ask({title:"New class",text:"Students type this name to join, such as nj-gk-level1.",input:"",button:"Create",check:v=>T.classProblem(T.className(v)),
+    work:async v=>{const c=await online(()=>T.cloud.newClass(T.className(v)));if(!c)throw new Error("Not created");
+      home.classes=[...home.classes,c].sort((a,b)=>a.code.localeCompare(b.code));group=c}});
+  if(v){told();show3("edit");note(className(group.code)+" is ready. Add lessons to it");scrollTo(0,0)}
+};
 $("signOut").onclick=()=>{T.cloud.signOut();home=group=null;note("");show3("live")};
 $("locked").onsubmit=async e=>{
   e.preventDefault();const say=t=>{$("codeError").textContent=t},v=$("code").value;
