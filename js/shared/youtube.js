@@ -33,59 +33,12 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     var m = Math.floor(s / 60), r = s - m * 60;
     return m + ":" + (r < 10 ? "0" : "") + r.toFixed(2);
   };
-  /* Marker file named after the lesson (Sudhamayee.txt) in the
-     lesson folder; older 000 - youtube.txt still reads:
-       Meerly YouTube lesson
-       https://www.youtube.com/watch?v=VIDEOID
-       0:00-0:42 caption words
-       0:44-1:20 more words
-     Plain text, so it can be read or fixed by hand in Drive. */
-  YT.markerName = function (name) {
-    var clean = String(name || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
-      .replace(/\s+/g, " ").trim().replace(/^[. ]+|[. ]+$/g, "")
-      .slice(0, 100).trim().replace(/[. ]+$/g, "");
-    return (clean || "Lesson") + ".txt";
-  };
-  /* Candidate manifests, best first: lines.txt, the legacy
-     lesson-named file, the old 000 - youtube.txt, then any
-     other .txt (its content must still parse as a YouTube
-     lesson). captions.txt, captions-devanagari.txt and the
-     legacy full-song 000 - lines.txt are never YouTube
-     manifests; a full-song lines.txt is told apart by content
-     (no YouTube link), never by guessing. */
-  YT.markerCandidates = function (files, lessonName) {
-    var want = YT.markerName(lessonName).toLowerCase();
-    var txt = (files || []).filter(function (f) {
-      return f && f.id && /\.txt$/i.test(f.name || "") &&
-        !/^000\s*-\s*lines\.txt$/i.test(f.name || "") &&
-        !/^captions(-devanagari)?\.txt$/i.test(f.name || "") &&
-        !/^assignment\.txt$/i.test(f.name || "");
-    });
-    function rank(f) {
-      var n = String(f.name || "").toLowerCase();
-      return n === "lines.txt" ? 0 : n === want ? 1 :
-        /^000\s*-\s*youtube\.txt$/.test(n) ? 2 : 3;
-    }
-    return txt.sort(function (a, b) {
-      return rank(a) - rank(b) ||
-        String(a.name).localeCompare(String(b.name));
-    });
-  };
   /* lines.txt — link + times only, hundredths, gaps allowed:
        Meerly YouTube lesson
        https://www.youtube.com/watch?v=VIDEOID
        0:15.00-0:29.00
      Caption words live in captions.txt, never here. Line
      order in the file is lesson order. */
-  YT.serialize = function (lesson) {
-    var out = ["Meerly YouTube lesson",
-      "https://www.youtube.com/watch?v=" + lesson.youtubeId];
-    (lesson.lines || []).forEach(function (l) {
-      out.push(YT.fmtManifest(l.ytStart) + "-" +
-        YT.fmtManifest(l.ytEnd));
-    });
-    return out.join("\n") + "\n";
-  };
   /* Parse lines.txt or a legacy marker. Legacy rows may carry
      embedded caption words after the times (whole seconds or
      tenths); they are a fallback only — captions.txt wins.
@@ -102,135 +55,7 @@ window.MeerlyYouTube = window.MeerlyYouTube || {};
     });
     return id && lines.length ? { youtubeId: id, lines: lines } : null;
   };
-  /* The embedded player only offers these rates; snap the
-     0.25x-2x slider to the nearest one it can actually do. */
-  /* Split the whole video into equal lines: 0:00-1:00, 1:00-2:00,
-     … with the last line running to the end of the video.
-     Captions are kept by line number when re-splitting. */
-  YT.parseTime = function (t) { var v = secs(t); return isFinite(v) && v > 0 ? v : 0 };
-  YT.splitEvery = function (dur, every, keep, startAt) {
-    dur = +dur || 0; every = +every || 60;
-    var from = Math.max(0, +startAt || 0);
-    if (!(dur > from) || !(every > 0)) return [];
-    var out = [];
-    for (var t = from; t < dur - 0.2; t += every) {
-      var end = Math.min(t + every, dur);
-      out.push({ caption: (keep && keep[out.length]) || "",
-        ytStart: t, ytEnd: end, dur: end - t, size: 0 });
-    }
-    return out.length ? out :
-      [{ caption: (keep && keep[0]) || "", ytStart: from, ytEnd: dur,
-         dur: dur - from, size: 0 }];
-  };
-  /* Tap-to-split while the video plays: each tap ends the next
-     line at the current time. Line 1 runs from 0 (or a marked
-     start), each next line from the previous line's end, so the
-     lines stay back to back with no gaps. Taps that would make a
-     line under half a second, or land before the last cut, are
-     refused with a plain reason instead of making a bad line. */
-  YT.splitHere = function (lines, now, dur, startAt) {
-    lines = lines || [];
-    var start = startAt != null ? startAt :
-      (lines.length ? lines[lines.length - 1].ytEnd : 0);
-    now = +now || 0;
-    if (dur > 0 && now > dur) now = dur;
-    if (now < start) return { ok: false, reason: "before",
-      message: "That is before the last split." };
-    if (now - start < 0.5) return { ok: false, reason: "close",
-      message: "Too close to the last split." };
-    return { ok: true, line: { caption: "", ytStart: start,
-      ytEnd: now, dur: now - start, size: 0 } };
-  };
-  /* The last partial line, from the last cut to the end of the
-     video, added on Save after tap-to-split. Null when there is
-     nothing worth adding (no lines, unknown length, or the last
-     line already runs to the end). */
-  YT.finishLine = function (lines, dur) {
-    lines = lines || [];
-    if (!lines.length || !(dur > 0)) return null;
-    var start = lines[lines.length - 1].ytEnd;
-    if (dur - start < 0.5) return null;
-    return { caption: "", ytStart: start, ytEnd: dur,
-      dur: dur - start, size: 0 };
-  };
-
-  /* Redesign (Dec 19): splits are cut points on the timeline,
-     lines are what is between cuts. insertCut merges a new cut
-     in time order — replaying and splitting again refines the
-     lesson instead of duplicating it. A cut within 1s of an
-     existing boundary is ignored. Splitting a captioned line
-     keeps the caption with the FIRST part; the second is blank.
-     Returns {ok, lines, index} or {ok:false, reason, message}. */
-  YT.insertCut = function (lines, now, dur, startAt) {
-    lines = (lines || []).slice().sort(function (a, b) { return a.ytStart - b.ytStart });
-    now = +now || 0;
-    var start0 = Math.max(0, +startAt || 0);
-    if (dur > 0 && now > dur) now = dur;
-    for (var k = 0; k < lines.length; k++)
-      if (Math.abs(now - lines[k].ytStart) <= 1 || Math.abs(now - lines[k].ytEnd) <= 1)
-        return { ok: false, reason: "duplicate", message: "Already a split there.", lines: lines };
-    function mk(a, b, caption) {
-      return { caption: caption || "", captionDevanagari: "",
-               ytStart: a, ytEnd: b, dur: b - a, size: 0 };
-    }
-    for (var i = 0; i < lines.length; i++) {
-      var l = lines[i];
-      if (now > l.ytStart && now < l.ytEnd) {
-        var first = Object.assign({}, l, { ytEnd: now, dur: now - l.ytStart });
-        var second = mk(now, l.ytEnd, "");
-        lines.splice(i, 1, first, second);
-        return { ok: true, lines: lines, index: i + 1 };
-      }
-      if (now < l.ytStart) {
-        var gapStart = i === 0 ? start0 : lines[i - 1].ytEnd;
-        if (now - gapStart < 0.5)
-          return { ok: false, reason: "close", message: "Too close to the last split.", lines: lines };
-        lines.splice(i, 0, mk(gapStart, now, ""));
-        return { ok: true, lines: lines, index: i };
-      }
-    }
-    var from = lines.length ? lines[lines.length - 1].ytEnd : start0;
-    if (now - from < 0.5)
-      return { ok: false, reason: "close", message: "Too close to the last split.", lines: lines };
-    lines.push(mk(from, now, ""));
-    return { ok: true, lines: lines, index: lines.length - 1 };
-  };
-  /* Extend a line's end boundary by delta seconds (Review:
-     -10/-2/+2/+10). A contiguous neighbour's start follows, so
-     no gap opens; clamped so no line goes to 0.5s or less or
-     crosses the neighbour's end / the next line / the video end. */
-  YT.extendLine = function (lines, i, delta, dur) {
-    lines = (lines || []).map(function (l) { return Object.assign({}, l) });
-    var line = lines[i];
-    if (!line) return lines;
-    var next = lines[i + 1] || null;
-    var contiguous = next && Math.abs(next.ytStart - line.ytEnd) < 0.01;
-    var maxEnd = next ? (contiguous ? next.ytEnd - 0.5 : next.ytStart)
-      : (dur > 0 ? dur : line.ytEnd + delta);
-    var newEnd = Math.max(line.ytStart + 0.5,
-      Math.min(maxEnd, line.ytEnd + (+delta || 0)));
-    line.ytEnd = newEnd; line.dur = newEnd - line.ytStart;
-    if (contiguous) { next.ytStart = newEnd; next.dur = next.ytEnd - newEnd }
-    return lines;
-  };
-  /* Merge line i with the one above (dir -1) or below (+1);
-     captions join with a space. Merging across a deleted-line
-     gap fills the gap — that is what merge means. */
-  YT.mergeLines = function (lines, i, dir) {
-    lines = (lines || []).map(function (l) { return Object.assign({}, l) });
-    var j = i + (dir < 0 ? -1 : 1);
-    if (!lines[i] || !lines[j]) return lines;
-    var a = lines[Math.min(i, j)], b = lines[Math.max(i, j)];
-    var merged = Object.assign({}, a, {
-      ytStart: Math.min(a.ytStart, b.ytStart),
-      ytEnd: Math.max(a.ytEnd, b.ytEnd),
-      caption: [a.caption, b.caption].filter(Boolean).join(" "),
-      captionDevanagari: [a.captionDevanagari, b.captionDevanagari]
-        .filter(Boolean).join(" ") });
-    merged.dur = merged.ytEnd - merged.ytStart;
-    lines.splice(Math.min(i, j), 2, merged);
-    return lines;
-  };
+  /* The embedded player only offers these rates: take the nearest one. */
   YT.snapRate = function (v) {
     var rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], best = 1;
     rates.forEach(function (r) { if (Math.abs(r - v) < Math.abs(best - v)) best = r });

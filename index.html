@@ -20,7 +20,7 @@ try {
   // go to the class used last instead. Each icon has its own storage.
   const started=navigator.standalone===true&&!sessionStorage.getItem("meerly.student.started");
   sessionStorage.setItem("meerly.student.started","1");
-  if((started||!page.searchParams.has("class"))&&!page.searchParams.has("folder")&&saved){
+  if((started||!page.searchParams.has("class"))&&saved){
     page.searchParams.set("class",saved);
     history.replaceState(null,"",page);
   }
@@ -36,70 +36,30 @@ try {
   document.write('<link rel="manifest" href="manifest.webmanifest">');
 })();
 </script>
-<script id="installManifest">/* Home-screen install must keep ?folder=: the static manifest start_url drops it and home-screen storage is separate from Safari. iOS gets a blob manifest (if ignored, the web clip keeps this page URL, query included); other browsers get a service-worker-generated manifest. */(function(){try{var params=new URLSearchParams(location.search),c=params.get("class")||"",useClass=/^[A-Za-z0-9_-]{4,128}$/.test(c),f=useClass?c:params.get("folder")||"";if(!useClass&&!/^[A-Za-z0-9_-]{10,}$/.test(f)){var s="";try{s=localStorage.meerlyFolder||""}catch(e){}var m=s.match(/folders\/([A-Za-z0-9_-]+)/)||s.match(/^([A-Za-z0-9_-]{10,})$/);f=m?m[1]:""}if(!f)return;var link=document.querySelector('link[rel="manifest"]');if(!link)return;var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);if(!ios){link.href="manifest.webmanifest"+(useClass?"?class=":"?folder=")+encodeURIComponent(f);/* First visit: ask again once the service worker can answer. */var sw=navigator.serviceWorker;if(sw&&!sw.controller)sw.addEventListener("controllerchange",function(){link.href+="&ready=1"},{once:true});return}var base=location.href.split(/[?#]/)[0],dir=base.replace(/[^/]*$/,"");var man={name:"Meerly — More than just practice",short_name:"Meerly",id:base,start_url:base+(useClass?"?class=":"?folder=")+encodeURIComponent(f),scope:dir,display:"standalone",background_color:"#fffaf0",theme_color:"#6d1220",icons:[{src:dir+"assets/icon-192.png",sizes:"192x192",type:"image/png"},{src:dir+"assets/icon-512.png",sizes:"512x512",type:"image/png"}]};link.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:"application/manifest+json"}));}catch(e){}})();</script>
+<script id="installManifest">
+/* The home-screen icon opens this class: the service worker answers with a
+   manifest for it. On a first visit, ask again once it is running. */
+(function(){
+  var c=new URLSearchParams(location.search).get("class")||"",link=document.querySelector('link[rel="manifest"]'),sw=navigator.serviceWorker;
+  if(!link||!/^[A-Za-z0-9_-]{4,128}$/.test(c))return;
+  link.href="manifest.webmanifest?class="+encodeURIComponent(c);
+  if(sw&&!sw.controller)sw.addEventListener("controllerchange",function(){link.href+="&ready=1"},{once:true});
+})();
+</script>
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Figtree:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/colors.css?v=99">
-<link rel="stylesheet" href="styles.css?v=99">
+<link rel="stylesheet" href="css/colors.css?v=100">
+<link rel="stylesheet" href="styles.css?v=100">
 </head>
 <body>
 <main class="phone"><div class="screen-inner"><div class="body">
 
 <!-- Student app. -->
 <div id="studentView" class="screen">
-  <!-- 1 · First launch -->
-  <section class="screen hidden" id="firstScreen">
-    <div class="err-top-row">
-      <button class="back-btn" id="firstBack" type="button" aria-label="Back" title="Back"><span data-icon="back" data-size="20"></span></button>
-      <div class="brand-line"><span class="eyebrow" id="brandEyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
-    </div>
-    <div class="setup-state">
-      <div class="medallion-wrap"><div class="setup-lotus"><img class="mirabai-img" alt="Mirabai playing the veena, in a Kangra miniature painting"></div></div>
-      <h2 class="setup-title">Where are<br>your lessons?</h2>
-      <div class="link-field" id="setupField">
-        <span class="link-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
-        <input id="folder" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="drive.google.com/…" aria-label="Google Drive folder link">
-        <button class="paste-btn" id="pasteBtn" type="button">Paste</button>
-      </div>
-      <button class="connect-btn is-empty" id="connectBtn" type="button">Connect</button>
-    </div>
-  </section>
-
-  <!-- 1b · App settings (gear) -->
-  <section class="screen hidden" id="appSettingsScreen">
-    <div class="err-top-row">
-      <button class="back-btn" id="appBack" type="button" aria-label="Back" title="Back"><span data-icon="back" data-size="20"></span></button>
-      <div class="brand-line"><span class="eyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
-    </div>
-    <div class="setup-state">
-      <h2 class="app-title" style="margin-top:22px">Drive folder</h2>
-      <div class="folder-card">
-        <div class="folder-row">
-          <div class="folder-name">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
-            <span id="folderNameText">No folder connected</span>
-          </div>
-          <span class="connected-pill" id="connectedPill">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 5 5 10-11"/></svg>
-            Connected
-          </span>
-          <button class="disconnect-inline hidden" id="disconnectDriveBtn" type="button">Disconnect</button>
-        </div>
-        <p class="folder-detail" id="folderDetail" role="status"></p>
-      </div>
-      <div class="link-field app-link-field" id="appField">
-        <span class="link-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
-        <input id="folder2" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="drive.google.com/…" aria-label="Connected Google Drive folder link">
-      </div>
-      <button class="change-btn" id="changeFolderBtn" type="button">Change folder</button>
-      <button class="done-btn" id="appDoneBtn" type="button" style="margin-top:auto">Done</button>
-    </div>
-  </section>
-
-  <!-- 2 · Lessons (+ E1 offline) -->
+  <!-- Home -->
   <section class="screen" id="lessonsScreen">
     <div class="lessons-head">
       <div class="home-brand">
@@ -110,30 +70,25 @@ try {
           <h2 class="app-title">Lessons</h2>
         </div>
       </div>
-      <button class="gear-btn" id="gearBtn" type="button" aria-label="Drive folder">
+      <button class="gear-btn" id="gearBtn" type="button" aria-label="Storage and downloads">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
       </button>
-    </div>
-    <div class="err-banner hidden" id="offlineBanner" role="status">
-      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1.3" fill="currentColor" stroke="none"/><path d="m3 3 18 18"/></svg>
-      <div><div class="err-big">You're offline.</div></div>
     </div>
     <form id="joinClass" class="hidden">
       <div id="myClasses" class="hidden"><h2>My Classes</h2><div id="classList"></div></div>
       <label for="classInput" id="joinTitle">Join your class</label>
       <p>Enter your class name or paste your class link.</p>
-      <input id="classInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Class name, code or link" aria-describedby="driveMsg">
+      <input id="classInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Class name, code or link" aria-describedby="homeMsg">
       <button type="submit">Join class</button>
     </form>
     <div class="lesson-list" id="lessonList"></div>
-    <p class="drive-msg hidden" id="driveMsg" role="status"></p>
-    <button class="connect-drive-btn hidden" id="connectDriveBtn" type="button">Connect Drive</button>
-    <div class="drive-actions hidden" id="driveActions">
-      <button class="change-btn" id="driveRetryBtn" type="button">Retry</button>
+    <p class="home-msg hidden" id="homeMsg" role="status"></p>
+    <div class="home-actions hidden" id="homeActions">
+      <button class="change-btn" id="homeRetry" type="button">Retry</button>
     </div>
   </section>
 
-  <!-- 3 · Practice (+ E3 line couldn't load) -->
+  <!-- Practice -->
   <section class="screen hidden" id="practiceScreen">
     <div class="title-nav-row">
       <button class="back-btn" id="practiceBack" type="button" aria-label="Home" title="Home"><span data-icon="home" data-size="20"></span></button>
@@ -148,6 +103,22 @@ try {
       <button id="scriptEnglish" type="button" aria-pressed="true">English</button>
     </div>
     <div id="practiceSetup" class="hidden">
+      <div class="mode-list" role="radiogroup" aria-label="Play mode" id="modeList">
+        <button class="mode" type="button" role="radio" aria-checked="true" data-mode="along">
+          <span class="radio"></span><span class="mode-name">Practice along</span>
+        </button>
+        <button class="mode" type="button" role="radio" aria-checked="false" data-mode="repeat">
+          <span class="radio"></span><span class="mode-name">Repeat after teacher</span>
+        </button>
+        <button class="mode" type="button" role="radio" aria-checked="false" data-mode="twice">
+          <span class="radio"></span><span class="mode-name">Repeat twice</span>
+        </button>
+      </div>
+    </div>
+    <!-- What the buttons above and below set; the players read it here. -->
+    <div hidden>
+      <input type="range" id="speed" min="0.25" max="2" step="0.05" value="1" aria-label="Playback speed">
+      <input type="range" id="yourTurnVolume" min="0" max="100" step="5" value="0" aria-label="Your turn volume">
     </div>
     <div class="select-row">
       <span class="count" id="selectCount"></span>
@@ -188,74 +159,9 @@ try {
         <span data-icon="pause" data-size="22"></span>
         <span>Pause</span>
       </button>
-      <button class="big-btn" id="settingsBtn" type="button">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
-        <span>Settings</span>
-      </button>
     </div>
   </section>
 
-  <!-- 4 · Playback settings -->
-  <section class="screen hidden" id="settingsScreen">
-    <div class="title-nav-row">
-      <button class="back-btn" id="settingsBack" type="button" aria-label="Back — Practice" title="Back — Practice"><span data-icon="back" data-size="20"></span></button>
-      <h2 class="app-title" style="margin:0;font-size:24px">Playback settings</h2>
-    </div>
-    <div class="speed-head">
-      <div class="settings-label" style="margin-bottom:0">Speed</div>
-      <div class="speed-value"><span id="speedValue">1</span><small>×</small></div>
-    </div>
-    <input type="range" id="speed" min="0.25" max="2" step="0.05" value="1" aria-label="Playback speed">
-    <div class="speed-marks" aria-hidden="true"><span style="--p:.142857">0.5×</span><span style="--p:.428571">1×</span><span style="--p:.714286">1.5×</span><span style="--p:1">2×</span></div>
-    <div class="settings-label">Play mode</div>
-    <div class="mode-list" role="radiogroup" aria-label="Play mode" id="modeList">
-      <button class="mode" type="button" role="radio" aria-checked="true" data-mode="along">
-        <span class="radio"></span><span class="mode-name">Practice along</span>
-      </button>
-      <button class="mode" type="button" role="radio" aria-checked="false" data-mode="repeat">
-        <span class="radio"></span><span class="mode-name">Repeat after teacher</span>
-      </button>
-      <button class="mode" type="button" role="radio" aria-checked="false" data-mode="twice">
-        <span class="radio"></span><span class="mode-name">Repeat twice</span>
-      </button>
-    </div>
-    <div class="speed-head">
-      <div class="settings-label" style="margin-bottom:0">Your turn volume</div>
-      <div class="speed-value"><span id="yourTurnVolumeValue">0</span><small>%</small></div>
-    </div>
-    <input type="range" id="yourTurnVolume" min="0" max="100" step="5" value="0" aria-label="Your turn volume">
-    <div class="speed-ends"><span>Muted</span><span>Same</span></div>
-    <button type="button" class="storage-link hidden" id="storageBtn">Storage &amp; downloads</button>
-    <button class="done-btn" id="settingsDone" type="button">Done</button>
-  </section>
-
-  <!-- E2 · Can't open folder -->
-  <section class="screen hidden" id="folderErrorScreen">
-    <div class="err-top-row">
-      <button class="back-btn" id="errBack" type="button" aria-label="Back" title="Back"><span data-icon="back" data-size="20"></span></button>
-      <div class="brand-line"><span class="eyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
-    </div>
-    <div class="err-msg"><div class="err-title">Can't open<br>this folder</div></div>
-    <div class="err-actions">
-      <button class="done-btn" id="folderRetryBtn" type="button">Retry</button>
-      <button class="change-btn" id="folderChangeBtn" type="button">Change folder</button>
-    </div>
-  </section>
-
-  <!-- E4 · Empty folder -->
-  <section class="screen hidden" id="emptyScreen">
-    <div class="err-top-row">
-      <button class="home-btn" id="emptyHome" type="button" aria-label="Home — Lessons" title="Home — Lessons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></button>
-      <div class="brand-line"><span class="eyebrow">Meerly</span><span class="tagline">More than just practice</span></div>
-      <button class="gear-btn" id="emptyGear" type="button" aria-label="Drive folder">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-      </button>
-    </div>
-    <div class="empty-state">
-      <div class="medallion-wrap"><div class="setup-lotus"><img class="mirabai-img" alt="Mirabai playing the veena, in a Kangra miniature painting"></div></div>
-      <div class="err-msg"><div class="err-title">No lessons yet</div></div>
-    </div>
-  </section>
 </div>
 
 </div><p class="build-stamp" data-build-stamp></p></div></main>
@@ -273,24 +179,23 @@ try {
   <p><b>Questions or ideas?</b> Send a message in your class WhatsApp group.</p>
   <p id="aboutVersion"></p>
 </dialog>
-<script src="config.js?v=99"></script>
-<script src="assets/mirabai.js?v=99"></script>
-<script src="assets/bundled-lesson.js?v=99"></script>
-<script src="worker/rules.js?v=99"></script>
-<script src="js/shared/ui.js?v=99"></script>
-<script src="js/shared/helpers.js?v=99"></script>
-<script src="js/shared/youtube.js?v=99"></script>
-<script src="js/shared/full-song.js?v=99"></script>
-<script src="js/student/state.js?v=99"></script>
-<script src="js/student/downloads.js?v=99"></script>
-<script src="js/student/lessons-drive.js?v=99"></script>
-<script src="js/student/waveform-controls.js?v=99"></script>
-<script src="js/student/lesson-lines.js?v=99"></script>
-<script src="js/student/playback.js?v=99"></script>
-<script src="js/student/controls-settings.js?v=99"></script>
-<script src="js/student/views.js?v=99"></script>
-<script src="js/student/practice-lines.js?v=99"></script>
-<script src="js/student/connect-settings.js?v=99"></script>
-<script src="js/student/youtube-playback.js?v=99"></script>
+<script src="config.js?v=100"></script>
+<script src="assets/mirabai.js?v=100"></script>
+<script src="worker/rules.js?v=100"></script>
+<script src="js/shared/ui.js?v=100"></script>
+<script src="js/shared/helpers.js?v=100"></script>
+<script src="js/shared/youtube.js?v=100"></script>
+<script src="js/shared/full-song.js?v=100"></script>
+<script src="js/student/state.js?v=100"></script>
+<script src="js/student/downloads.js?v=100"></script>
+<script src="js/student/lessons.js?v=100"></script>
+<script src="js/student/waveform-controls.js?v=100"></script>
+<script src="js/student/lesson-lines.js?v=100"></script>
+<script src="js/student/playback.js?v=100"></script>
+<script src="js/student/controls.js?v=100"></script>
+<script src="js/student/views.js?v=100"></script>
+<script src="js/student/practice-lines.js?v=100"></script>
+<script src="js/student/youtube-playback.js?v=100"></script>
+<script src="js/student/start.js?v=100"></script>
 </body>
 </html>

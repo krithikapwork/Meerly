@@ -31,10 +31,10 @@ button:disabled:active{transform:none!important}
 .big-btn.primary.is-playing:disabled{opacity:.68}
 .select-btns button:disabled{opacity:.32}
 .select-btns button:disabled:hover{background:transparent}
-.connect-btn:disabled,.done-btn:disabled,.change-btn:disabled,.paste-btn:disabled{opacity:.45;box-shadow:none}
-.home-btn:disabled,.back-btn:disabled,.gear-btn:disabled{opacity:.38;box-shadow:none}
+.change-btn:disabled{opacity:.45;box-shadow:none}
+.back-btn:disabled,.gear-btn:disabled{opacity:.38;box-shadow:none}
 .line-retry-btn:disabled{opacity:.5;box-shadow:none}
-.link-field input:disabled{opacity:.55}
+
 button:focus-visible,input:focus-visible{outline:3px solid var(--marigold);outline-offset:2px}
 .hidden{display:none!important}
 
@@ -79,23 +79,22 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--marigold);outli
 .brand-line{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
 .eyebrow{font-size:13px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:#96690f}
 .tagline{font-family:"Newsreader",Georgia,serif;font-style:italic;font-weight:500;font-size:15px;line-height:1.2;color:#8a5a1e}
-.app-title,.setup-title,.lesson .name,.err-title,.speed-value{
+.app-title,.lesson .name{
   font-family:"Cormorant Garamond","Newsreader",Georgia,serif;font-weight:500;letter-spacing:.01em;color:var(--maroon-deep)}
 .app-title{font-size:36px;line-height:1.12;margin:8px 0 2px}
 .title-nav-row{display:flex;align-items:center;gap:8px;margin-top:8px}
 .title-nav-row .app-title{margin:0}
-.err-top-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
-#firstScreen .err-top-row,#appSettingsScreen .err-top-row,#folderErrorScreen .err-top-row{justify-content:flex-start}
+
 .lessons-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.home-btn,.back-btn,.gear-btn{
+.back-btn,.gear-btn{
   width:44px;height:44px;border-radius:50%;flex:none;padding:0;display:grid;place-items:center;
   color:var(--maroon-deep);background:rgba(255,253,246,.85);border:1.5px solid var(--line);
   box-shadow:0 5px 14px rgba(109,18,32,.14);transition:transform .12s,background .2s}
-.home-btn:active,.back-btn:active,.gear-btn:active{transform:scale(.95)}
-.home-btn:hover,.back-btn:hover,.gear-btn:hover{background:#f7ecd2}
+.back-btn:active,.gear-btn:active{transform:scale(.95)}
+.back-btn:hover,.gear-btn:hover{background:#f7ecd2}
 /* home/back/gear: one size, one baseline, every screen */
-.home-btn,.back-btn,.gear-btn{width:44px;height:44px;margin:0;align-self:center}
-.home-btn svg,.back-btn svg,.gear-btn svg{width:22px;height:22px}
+.back-btn,.gear-btn{width:44px;height:44px;margin:0;align-self:center}
+.back-btn svg,.gear-btn svg{width:22px;height:22px}
 #practiceScreen .title-nav-row{margin-top:6px}
 #practiceScreen .app-title{font-size:32px}
 
@@ -108,52 +107,16 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--marigold);outli
   box-shadow:inset 0 0 0 2px rgba(185,138,62,.7),0 0 0 6px rgba(217,164,65,.16),0 16px 32px rgba(109,18,32,.18)}
 .setup-lotus img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;
   filter:saturate(.92) sepia(.07) contrast(.99)}
-#firstScreen .setup-lotus{width:132px;height:132px;margin-top:18px}
-.empty-state .setup-lotus{width:110px;height:110px;margin-top:0}
+
 /* Home brand: Mirabai medallion + Meerly + tagline, always on home */
 .home-brand{display:flex;align-items:center;gap:14px;min-width:0}
 .home-medallion{margin-bottom:0}
 .home-medallion .setup-lotus{width:76px;height:76px;margin:0}
 
-
 /* 1 · first launch / app settings */
-.setup-state{flex:1;display:flex;flex-direction:column;min-height:0}
-.setup-title{font-size:39px;line-height:1.15;text-align:center;margin:14px 6px 0}
-.link-field{
-  display:flex;align-items:center;gap:9px;margin-top:16px;min-height:66px;
-  background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:9px 9px 9px 16px;
-  box-shadow:0 6px 16px rgba(109,18,32,.10),inset 0 1px 0 rgba(255,255,255,.85);
-  transition:border-color .2s,box-shadow .2s}
-.link-field:focus-within{border-color:var(--maroon);box-shadow:0 0 0 3px var(--maroon-soft)}
-.link-field.nudge{border-color:var(--alert);animation:nudge .35s ease}
+
 @keyframes nudge{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-.link-ico{color:var(--maroon);flex:none;display:grid;place-items:center}
-.link-field input{flex:1;min-width:0;font:inherit;font-size:16px;font-weight:600;color:var(--ink);
-  background:transparent;border:none;outline:none;padding:6px 0}
-.link-field input::placeholder{color:#9a7d68;font-weight:500}
-.paste-btn{font-weight:600;font-size:15px;flex:none;min-height:46px;padding:0 18px;border-radius:14px;border:none;
-  background:linear-gradient(160deg,var(--marigold-soft),#e8c877);color:#5c4306;transition:transform .12s}
-.paste-btn:active{transform:scale(.96)}
-.connect-btn,.done-btn{
-  margin-top:auto;font-weight:600;font-size:21px;min-height:64px;border-radius:22px;border:none;width:100%;
-  background:var(--btn);color:var(--paper);
-  box-shadow:0 12px 26px rgba(92,15,28,.32),inset 0 0 0 1.5px rgba(217,164,65,.65);
-  transition:transform .12s,opacity .2s}
-.connect-btn:active,.done-btn:active{transform:scale(.98)}
-.connect-btn.is-empty{opacity:.5;box-shadow:none}
-.done-btn{font-size:19px;min-height:68px}
-.quiet-btn{align-self:center;margin-top:12px;background:none;border:none;color:var(--ink-dim);
-  font-size:15px;font-weight:600;min-height:44px;padding:8px 16px}
-.settings-label{font-size:14px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);margin:24px 0 4px}
-.folder-card{margin-top:12px;background:var(--card);border:1.5px solid var(--line);border-radius:var(--radius);
-  padding:20px 22px;box-shadow:0 6px 16px rgba(109,18,32,.09),inset 0 1px 0 rgba(255,255,255,.85)}
-.folder-name{font-family:"Cormorant Garamond","Newsreader",Georgia,serif;font-size:23px;font-weight:500;
-  display:flex;align-items:center;gap:10px;color:var(--ink)}
-.folder-name svg{color:var(--marigold);flex:none}
-.connected-pill{display:inline-flex;align-items:center;gap:6px;margin-top:12px;
-  background:linear-gradient(150deg,#f7dfba,#f7ecd0);color:var(--maroon-deep);
-  border:1px solid rgba(199,154,59,.65);font-size:13.5px;font-weight:800;border-radius:999px;padding:6px 12px}
-.app-link-field{margin-top:14px}
+
 .change-btn{margin-top:12px;font-weight:600;font-size:17px;min-height:60px;border-radius:20px;width:100%;
   background:var(--card);border:1.5px solid var(--line);color:var(--ink);
   box-shadow:0 6px 16px rgba(109,18,32,.10),inset 0 1px 0 rgba(255,255,255,.85);transition:transform .12s}
@@ -173,7 +136,6 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--marigold);outli
   background:radial-gradient(circle at 35% 30%,#e8c877,#c79a3b);box-shadow:0 4px 10px rgba(199,154,59,.4)}
 .lesson.picked{border-color:var(--maroon);background:var(--card-picked);
   box-shadow:0 8px 20px rgba(109,18,32,.18),inset 0 0 0 1.5px rgba(217,164,65,.75)}
-.err-cached{font-size:12.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--maroon-deep);white-space:nowrap}
 
 /* lines (shared) */
 .line{
@@ -302,9 +264,7 @@ video.line-video{display:none;width:100%;border-radius:14px;background:#000;marg
 .big-btn.is-playing .eq{display:flex}
 
 /* 4 · playback settings */
-.speed-head{display:flex;align-items:baseline;justify-content:space-between}
-.speed-value{font-size:40px;font-variant-numeric:tabular-nums}
-.speed-value small{font-size:20px;color:var(--ink-dim)}
+
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:52px;background:transparent;cursor:pointer;margin:2px 0 0}
 input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:99px;
   background:linear-gradient(to right,#9c3f46 var(--fill,50%),#e8d3ae var(--fill,50%))}
@@ -314,19 +274,11 @@ input[type=range]::-moz-range-track{height:10px;border-radius:99px;background:#e
 input[type=range]::-moz-range-progress{height:10px;border-radius:99px;background:#9c3f46}
 input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:#fff;
   border:4px solid var(--brass);box-shadow:0 3px 10px rgba(109,18,32,.32)}
-.speed-ends{display:flex;justify-content:space-between;font-size:14px;font-weight:700;color:var(--ink-dim);margin-top:-4px}
+
 /* easy speed marks 0.5/1/1.5/2: tick + label under the
    slider at the thumb-centre position for that value
    (range 0.25-2, thumb 38px) */
-.speed-marks{position:relative;height:30px;margin-top:-6px;
-  font-size:13px;font-weight:700;color:var(--ink-dim);
-  font-variant-numeric:tabular-nums}
-.speed-marks span{position:absolute;top:9px;
-  left:calc(19px + (100% - 38px)*var(--p));
-  transform:translateX(-50%);white-space:nowrap}
-.speed-marks span::before{content:"";position:absolute;
-  left:50%;top:-9px;width:2px;height:7px;margin-left:-1px;
-  border-radius:2px;background:var(--brass,#b98a5a)}
+
 .mode-list{display:flex;flex-direction:column;gap:12px;margin-top:10px}
 .mode{text-align:left;width:100%;color:var(--ink);display:flex;align-items:center;gap:14px;
   background:var(--card);border:1.5px solid var(--line);border-radius:var(--radius);padding:20px 22px;min-height:74px;
@@ -340,25 +292,9 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
   box-shadow:0 8px 20px rgba(109,18,32,.17),inset 0 0 0 1.5px rgba(217,164,65,.75)}
 .mode[aria-checked="true"] .radio{border-color:var(--maroon)}
 .mode[aria-checked="true"] .radio::after{transform:scale(1)}
-#settingsScreen .done-btn{margin-top:14px;font-size:19px;min-height:68px}
 
 /* error states */
-.err-banner{display:flex;gap:10px;align-items:flex-start;margin-top:16px;
-  background:linear-gradient(150deg,#fdf0e9,#f9e3d6);border:1.5px solid rgba(193,39,45,.45);
-  border-radius:18px;padding:14px 16px;color:#7c3524}
-.err-banner svg{flex:none;margin-top:1px;color:var(--alert)}
-.err-banner .err-big{font-weight:600;font-size:17px;line-height:1.3}
-.err-lessons{margin-top:14px;display:flex;flex-direction:column;gap:10px}
-.err-lessons .lesson{padding:17px 18px;min-height:62px}
-.err-lessons .lesson .name{font-size:23px}
-.err-msg{text-align:center;margin-top:34px;padding:0 6px}
-.err-title{font-size:34px;line-height:1.15}
-.err-actions{margin-top:auto;display:flex;flex-direction:column;gap:10px;width:100%}
-.err-actions .done-btn{margin-top:0;min-height:60px;font-size:18px}
-.err-actions .change-btn{margin-top:0;min-height:56px;font-size:16.5px}
-.empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  min-height:0;width:100%;padding-bottom:36px}
-.empty-state .err-msg{margin-top:20px}
+
 .line.line-error{border-color:rgba(193,39,45,.55);border-style:dashed;opacity:1;
   background:linear-gradient(150deg,#fdf0e9,#f9e7dc)}
 .line-error .err-line-msg{font-weight:800;font-size:15.5px;color:#7c3524}
@@ -376,11 +312,10 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
    "Lessons"/tagline overflowed into the right-side controls. */
 .lessons-head{flex-wrap:wrap}
 .lessons-head .home-brand{flex:1 1 220px;min-width:0}
-.lessons-head-right{flex:none;margin-left:auto}
+
 .home-brand>div{min-width:0}
 .home-brand .app-title{overflow-wrap:break-word}
-.err-top-row{flex-wrap:wrap}
-.err-top-row .brand-line{flex:1;min-width:0}
+
 .title-nav-row .app-title{min-width:0;overflow-wrap:break-word}
 .tagline{overflow-wrap:break-word}
 
@@ -408,17 +343,13 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 .yt-box:fullscreen .yt-host{width:100%;max-height:calc(100dvh - 64px)}
 body{overflow-x:hidden}
 
-.connect-drive-btn{margin:22px auto 0;display:block;padding:13px 26px;border-radius:999px;border:1px solid var(--maroon,#6d1220);background:var(--maroon,#6d1220);color:#fff8ea;font:inherit;font-weight:600;cursor:pointer}
-.connect-drive-btn.hidden,.drive-msg.hidden{display:none}
-.drive-msg{margin:22px 4px 0;text-align:center;font-size:14px;color:#8a6d3b}
+.home-msg.hidden{display:none}
+.home-msg{margin:22px 4px 0;text-align:center;font-size:14px;color:#8a6d3b}
 .lesson-loading{margin:28px 4px 0;text-align:center;font-size:15px;color:#8a6d3b}
 .lesson-retry{display:block;margin:14px auto 0}
-.settings-note{margin:4px 0 14px;text-align:center;font-size:14px;color:#8a6d3b}
-.save-drive-btn{flex:none;padding:8px 12px;border-radius:999px;border:1px solid var(--maroon,#6d1220);background:transparent;color:var(--maroon,#6d1220);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-.save-drive-btn:disabled{opacity:.45}
 
-.drive-actions{display:flex;gap:12px;justify-content:center;margin-top:10px}
-.drive-actions.hidden{display:none}
+.home-actions{display:flex;gap:12px;justify-content:center;margin-top:10px}
+.home-actions.hidden{display:none}
 
 /* Compact lesson list (Dec 19, 2026): rows 84px/28px -> 52px/20px */
 .lesson-list{gap:8px;margin-top:16px}
@@ -426,21 +357,12 @@ body{overflow-x:hidden}
 .lesson .name{font-size:20px}
 .lesson .chev{width:28px;height:28px}
 .big-btn{min-height:48px;font-size:15px;border-radius:16px}
-.change-btn,.done-btn,.connect-btn{min-height:48px;font-size:16px;border-radius:16px}
+.change-btn{min-height:48px;font-size:16px;border-radius:16px}
 
 /* Connected folder row: real name, pill, inline Disconnect */
-.folder-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px}
-.folder-row .folder-name{flex:1 1 auto;min-width:0}
-.folder-row .connected-pill{margin-top:0}
-.disconnect-inline{flex:none;padding:8px 14px;min-height:38px;border-radius:999px;
-  border:1.5px solid var(--line);background:transparent;color:var(--maroon,#6d1220);
-  font:inherit;font-size:14px;font-weight:600;cursor:pointer}
-.disconnect-inline.hidden{display:none}
-.folder-detail{margin:10px 2px 0;font-size:14px;color:#8a6d3b}
-.folder-detail:empty{display:none}
-.drive-actions .change-btn{min-height:44px;padding:8px 22px;width:auto}
-.drive-actions .change-btn:disabled{opacity:.45}
 
+.home-actions .change-btn{min-height:44px;padding:8px 22px;width:auto}
+.home-actions .change-btn:disabled{opacity:.45}
 
 /* Layout Dec 19: many lines visible, minimal chrome.
    Expand is a small icon over the player's top corner, no
@@ -457,7 +379,6 @@ body{overflow-x:hidden}
 #practiceScreen .select-row{margin:2px 0 4px}
 #practiceScreen .bottom-bar{margin-top:4px;padding-top:4px}
 .body{padding-top:10px;padding-bottom:12px}
-.state-legend{display:none!important}
 
 /* While app Play runs the lines, native YouTube controls are
    disabled: dim shield over the player takes taps (expand icon
@@ -492,7 +413,7 @@ body{overflow-x:hidden}
 .line.caption-line.waiting .now-badge,
 .line.caption-line.holding .now-badge{visibility:visible}
 .line.caption-line.playing-now,.line.caption-line.waiting,.line.caption-line.holding,
-.line.caption-line.long-pressing,.line.caption-line.pressing{opacity:1;transform:none;
+.line.caption-line.long-pressing{opacity:1;transform:none;
   background:linear-gradient(150deg,#f7dfba 0%,#f7ecd0 100%);
   box-shadow:0 0 0 2px rgba(217,164,65,.75)}
 .line.caption-line.waiting{box-shadow:0 0 0 2px rgba(156,43,46,.55)}
@@ -543,7 +464,7 @@ body{overflow-x:hidden}
   #practiceScreen .caption-text{font-size:18px;line-height:1.38}
   #practiceScreen .line.caption-line{gap:6px;padding:7px 5px}
   #practiceScreen .yt-host{max-height:22dvh}
-  #settingsScreen .mode{min-height:48px;padding-block:9px}
+  
 }
 
 #downloads{width:min(90vw,370px);border:1px solid var(--line);border-radius:24px;
@@ -551,7 +472,7 @@ body{overflow-x:hidden}
 #downloads::backdrop{background:rgba(44,10,18,.52)}
 #downloads h2{margin:0;font-size:23px}
 #storageStatus{font-weight:700;color:var(--maroon)}
-#downloads button,.storage-link{display:block;width:100%;min-height:44px;margin-top:10px;
+#downloads button{display:block;width:100%;min-height:44px;margin-top:10px;
   border:1px solid var(--line);background:#fff7e6;color:var(--maroon);border-radius:15px;
   font:inherit;font-weight:600}
 #downloads h3{margin:18px 0 0;font:600 15px system-ui}
@@ -579,7 +500,6 @@ body{overflow-x:hidden}
 
 /* Student practice */
 .student .home-brand .app-title,.student .current-snippet,
-.student #settingsScreen :is(.speed-head,.speed-marks,.speed-ends,input,.settings-label,.mode-list),
 .student .loading-lesson #phaseRow,
 .student #practiceScreen.running #playBtn,
 .student #practiceScreen:not(.running) #stopBtn,
@@ -605,7 +525,7 @@ body{overflow-x:hidden}
 .student .caption-line.playing-now .caption-num{color:white}
 .student #practiceScreen .bottom-bar{grid-template-columns:132px minmax(0,1fr);gap:12px;align-items:center}
 .student #practiceScreen .big-btn{background:var(--main);color:white;min-height:52px;border-radius:28px;padding:6px;flex-direction:row;gap:6px;font-size:16px}
-.student #settingsScreen #storageBtn{display:none}
+
 @media(max-height:680px){
  .student #practiceScreen .yt-host{max-height:20dvh}
  .student #practiceScreen .big-btn svg{display:none}
@@ -712,7 +632,7 @@ body{overflow-x:hidden}
 .student #practiceScreen.running #lines .waiting{background:#d4f2e7;color:#084b36}
 .student #practiceScreen.running #lines :is(.playing-now,.waiting) .caption-text{font-size:26px;line-height:1.35}
 @media(max-height:680px){.student #practiceScreen.running #lines :is(.playing-now,.waiting) .caption-text{font-size:21px}}
-.student #settingsBtn{display:none}
+
 .student .title-nav-row #scriptToggle{flex:none;margin:0;padding:2px}
 .student .title-nav-row #scriptToggle button{min-width:40px;min-height:40px;padding:0 4px;font-size:16px}
 .student .title-nav-row:has(#scriptToggle.hidden):after{content:"";flex:none;width:44px}

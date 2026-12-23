@@ -51,9 +51,6 @@ window.MeerlyCaptions={
   isFile:function(f){return /^captions\.txt$/i.test((f&&f.name)||"")},
   isDevanagariFile:function(f){
     return /^captions-devanagari\.txt$/i.test((f&&f.name)||"")},
-  isAnyFile:function(f){
-    return window.MeerlyCaptions.isFile(f)||
-      window.MeerlyCaptions.isDevanagariFile(f)},
   parse:function(text){
     var t=String(text==null?"":text).replace(/\r\n?/g,"\n");
     if(!t)return[];
@@ -73,11 +70,6 @@ window.MeerlyCaptions={
     lines.forEach(function(l,i){l.caption=i<caps.length?caps[i]:""});
     return caps.slice(lines.length);
   },
-  ofLesson:function(lesson){
-    return (lesson.lines||[]).map(function(l){
-      return window.MeerlyCaptionText(l,(l.num||1)-1)||""})
-      .concat(lesson.extraCaptions||[]);
-  },
   /* Devanagari captions ride on the same line objects
      (captionDevanagari), so reorder/delete move the pair
      together and editing English can never misalign them. */
@@ -87,22 +79,14 @@ window.MeerlyCaptions={
       l.captionDevanagari=i<caps.length?caps[i]:""});
     return caps.slice(lines.length);
   },
-  ofLessonDevanagari:function(lesson){
-    return (lesson.lines||[]).map(function(l){
-      return l.captionDevanagari||""})
-      .concat(lesson.extraCaptionsDevanagari||[]);
-  },
   hasDevanagari:function(lesson){
     if(!lesson)return false;
     return (lesson.lines||[]).some(function(l){
-        return String(l.captionDevanagari||"").trim()})||
-      (lesson.extraCaptionsDevanagari||[]).some(function(c){
-        return String(c||"").trim()});
+        return String(l.captionDevanagari||"").trim()});
   }
 };
 /* Caption text for caption mode: a filename-only number is not a
-   caption. "002.wav" parses to caption "002" (empty caption in
-   Drive), so line 2 must show just "2", never "2 002". */
+   caption. "002.wav" parses to caption "002" (no caption), so line 2 must show just "2", never "2 002". */
 window.MeerlyCaptionText=function(line,idx){
   var c=String((line&&line.caption)||"").trim();
   if(!c)return "";
@@ -122,7 +106,7 @@ window.MeerlyCaptionText=function(line,idx){
    spaces and blank lines, hyphen or en dash, an optional
    "Lines" before the range, and RTF wrapping from a rich
    text editor (TextEdit saves .txt as RTF by default) — so
-   the file can be edited by hand in Drive. An entry that
+   the file can be edited by hand. An entry that
    is malformed, or points at a lesson not on home, is
    skipped plainly; valid entries still show. No valid
    entries = no card section, home exactly as it was. */
@@ -168,7 +152,7 @@ window.MeerlyAssignment={
     return out;
   },
   /* First entry only, for single-entry editors; multi
-     entries are a Drive-file edit. */
+     entries are a file edit. */
   parse:function(text){
     return window.MeerlyAssignment.parseAll(text)[0]||null;
   },
@@ -197,7 +181,7 @@ window.MeerlyAssignment={
     /* Lazy stub (v49 home): line count unknown until opened,
        so the card shows the assigned range as written and
        openLesson clamps it to the real count after loading. */
-    if(!n&&lesson.driveFolderId&&!lesson.loaded)
+    if(!n&&lesson.folderId&&!lesson.loaded)
       return{lesson:lesson,index:idx,
         start:Math.max(1,+a.start||0),end:+a.end||0};
     if(!n)return null;
@@ -370,14 +354,7 @@ window.MeerlyPlayError={
     if(e){e.textContent="";e.classList.add("hidden")}
   }
 };
-/* Drive media root cause (Prahlada Stuti WAVs, Dec 19): Drive
-   alt=media answers Content-Disposition: attachment, which iOS
-   Safari refuses to stream into an <audio> element — the line
-   "couldn't load" even though the file, CORS and range all work.
-   So Drive lines are fetched ONCE (sequentially, never 6 lines x
-   preload+peaks+cache at once), played from a blob URL, peaks
-   decoded from the same bytes, and the same response put in the
-   audio cache — one download per line, no attachment header. */
+/* Each file is read once, then played from memory and kept on the phone. */
 window.MeerlyQueueLine=function(M,line,media,paint,fail){
   var gen=M._openGen||0;
   line.ready=false;
@@ -401,10 +378,7 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
       }catch(e){}
       var saveAudio=!resp&&M.audioStore;
       if(!resp){
-        /* Drive throttles alt=media bursts (403 quota/429):
-           retry with backoff instead of stalling the line —
-           "This line couldn't load (playback stalled)" Dec 21,
-           when home's parallel reads had just throttled Drive. */
+        /* A busy service is asked again, a little later each time. */
         var retryAfterMs=0;
         for(var a=0;;a++){
           try{
@@ -420,8 +394,8 @@ window.MeerlyQueueLine=function(M,line,media,paint,fail){
             if(a>=3||(e2&&e2.noRetry)||
                (M.audioStore&&navigator.onLine===false))throw e2;
           }
-          await window.MeerlyDriveDelay(
-            M.driveRetryDelays?M.driveRetryDelays[a]:
+          await window.MeerlyDelay(
+            M.retryDelays?M.retryDelays[a]:
             window.MeerlyBackoffDelay(a,retryAfterMs));
         }
         try{
@@ -466,14 +440,12 @@ window.MeerlyYourTurnVolume=function(){
   if(v==null||isNaN(v))return 0;
   return Math.max(0,Math.min(100,v))};
 
-/* No network call may hang the UI: Drive reads time out in 10s
-   and surface as the plain couldn't-connect state with Retry. */
+/* No network call may hang the page. */
 window.MeerlyFetchTimeout=function(url,opts,ms){
   opts=opts||{};ms=ms||10000;
   /* The deadline covers the BODY too: clearing the timer when
      headers arrive left r.text()/r.json() able to hang forever
-     on iOS — "Connecting to Drive…" with only Hare Rama
-     (Dec 21 screenshot). Keep the abort armed until it fires;
+     on iOS. Keep the abort armed until it fires;
      aborting an already-read response is harmless. */
   if(window.AbortController){
     var c=new AbortController();opts.signal=c.signal;
@@ -485,34 +457,10 @@ window.MeerlyFetchTimeout=function(url,opts,ms){
       setTimeout(function(){rej(new Error("timeout"))},ms)})]);
 };
 
-/* Bounded Drive concurrency: v46 fired every folder/marker
-   read at once (~14 requests for Meerly Lessons); Drive
-   throttles bursts with 403/429 and an immediate retry hits
-   the same throttle, so marker-only lessons vanished behind
-   "Some lessons couldn't load" (Dec 21). At most 4 Drive
-   reads in flight, the rest queue. */
-window.MeerlyDriveLimited=(function(){
-  var active=0,queue=[],MAX=4;
-  function pump(){
-    while(active<MAX&&queue.length){
-      var job=queue.shift();active++;
-      job.fn().then(job.resolve,job.reject).then(function(){
-        active--;pump()});
-    }
-  }
-  return function(fn){
-    return new Promise(function(resolve,reject){
-      queue.push({fn:fn,resolve:resolve,reject:reject});pump()});
-  };
-})();
-window.MeerlyDriveDelay=function(ms){
+window.MeerlyDelay=function(ms){
   return new Promise(function(r){setTimeout(r,ms)})};
-/* Truncated exponential backoff + jitter (Google's guidance
-   for 403 userRateLimitExceeded / 429): delay doubles each
-   attempt from 500ms, truncated at 4s, plus 0-500ms random
-   jitter so concurrent reads don't retry in synchronized
-   waves. Retry-After (ms) honored, capped at 4.5s so the
-   lesson/connect deadlines still hold. */
+/* Twice as long each time, up to 4 s, plus a little chance so that many
+   reads do not all ask again together. */
 window.MeerlyBackoffDelay=function(attempt,retryAfterMs){
   var base=500,cap=4000;
   var bound=Math.min(cap,base*Math.pow(2,attempt));

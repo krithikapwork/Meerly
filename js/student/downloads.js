@@ -1,7 +1,6 @@
 /* Student downloads. Small metadata and large blobs live in separate stores
    so eviction and statistics never have to load the whole library into RAM. */
 (function(M){
-  if(!window.MEERLY_R2_URL)return;
   const limit=100000000, prefix="meerly.student.";
   // Four digits, or a class name such as nj-gk-level2: up to 30 characters
   // with a dash, 15 without. Longer codes are private links, used as given.
@@ -74,7 +73,7 @@
     try{value=new URL(value).searchParams.get("class")||""}catch{}
     value=tidy(value);
     if(!valid(value)){
-      M.$("driveMsg").textContent="Check your class name or code, or paste the full class link.";
+      M.$("homeMsg").textContent="Check your class name or code, or paste the full class link.";
       M.$("classInput").focus();
       return;
     }
@@ -219,8 +218,6 @@
   M.openDownloads=function(){
     dialog.showModal();display();
   };
-  M.$("storageBtn").classList.remove("hidden");
-  M.$("storageBtn").onclick=M.openDownloads;
   M.$("refreshLessons").onclick=()=>location.reload();
   async function clear(reset){
     if(!confirm(reset?"Clear all student downloads and playback preferences on this device? Your class link stays saved.":

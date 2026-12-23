@@ -25,7 +25,7 @@
   var db=window.indexedDB,store=window.caches;
   put(window,"indexedDB",{open:function(name,v){return db.open("meerlyLook-"+window.name+"-"+name,v)}});
   if(store)put(window,"caches",{open:function(name){return store.open("meerlyLook-"+name)}});
-  if("serviceWorker" in navigator)put(navigator,"serviceWorker",{register:function(){return Promise.resolve()}});
+  if("serviceWorker" in navigator)put(navigator,"serviceWorker",{controller:{},register:function(){return Promise.resolve()}});
   fetch("index.html").then(function(r){return r.text()}).then(function(html){
     document.open();document.write(html);document.close();
   }).catch(function(){document.body.textContent="Couldn’t open the student app. Check your internet, then try again"});

@@ -46,13 +46,7 @@ M.updateCount=function updateCount(){
    (including the repeat pause, where Stop stays enabled);
    Select all / Clear all disable when they would change
    nothing, as does Clear portions when no line has a trimmed
-   portion; Connect / Save folder disable with an empty link;
-   while a folder connection is in flight, the connect, paste,
-   retry, change-folder, Done and Back buttons on those screens
-   disable so a second tap cannot race the first. Settings,
-   gear, lesson and mode buttons always make sense where they
-   sit, so they stay enabled — speed/mode can be adjusted live
-   during playback and Back returns to the practice screen. */
+   portion. */
 M.refreshButtons=function refreshButtons(){
   var sel=0,selable=0,portions=0;
   if(M.current)M.current.lines.forEach(function(l){
@@ -74,16 +68,5 @@ M.refreshButtons=function refreshButtons(){
   M.$("clearAll").disabled=!M.current||sel===0;
   M.$("clearPortions").classList.toggle("hidden",!!M.captionMode);
   M.$("clearPortions").disabled=!M.current||portions===0||!!M.captionMode;
-  M.$("connectBtn").disabled=M.connecting||!M.$("folder").value.trim();
-  M.$("pasteBtn").disabled=M.connecting;
-  M.$("folder").disabled=M.connecting;
-  M.$("changeFolderBtn").disabled=M.connecting||!M.$("folder2").value.trim();
-  M.$("disconnectDriveBtn").disabled=M.connecting;
-  M.$("appDoneBtn").disabled=M.connecting;
-  M.$("appBack").disabled=M.connecting;
-  M.$("folderRetryBtn").disabled=M.connecting;
-  M.$("folderChangeBtn").disabled=M.connecting;
-  M.$("errBack").disabled=M.connecting;
-  M.$("firstBack").disabled=M.connecting;
 }
 })(window.MeerlyStudent);

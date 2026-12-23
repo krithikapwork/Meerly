@@ -1,6 +1,5 @@
-/* R2 student presentation: one practice screen, quiet guide voice. */
+/* Student presentation: one practice screen, quiet guide voice. */
 (function(M){
-  if(!M.useR2)return;
   const $=id=>document.getElementById(id),screen=$("practiceScreen");
   document.body.classList.add("student");
   $("rate").classList.remove("hidden");

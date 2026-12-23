@@ -28,12 +28,7 @@ notes; where they differ, the teach page notes win.
 - **Student app:** v1.0 (build 91), `js/student/`, described in
   [student view](features/student-view.md). Don't change how it behaves as part
   of the teacher work.
-- **Teacher page today:** `teacher-596998.html`, `js/teacher/`,
-  `js/teacher-practice/`. It still signs in with Google and pushes to Google
-  Drive. It has recording, pause splitting, a line editor, captions in both
-  scripts, WAV cutting and saving on the phone, which can be reused. See
-  [teacher view](features/teacher-view.md) and
-  [full song](features/full-song-lessons.md).
+- **The older teacher page** (Google Drive) was removed in v1.5.
 - **Storage:** private R2 bucket `meerly-lessons`, read through
   `worker/index.mjs`. The Worker only reads; nothing can publish through it yet.
   See [the Worker notes](../worker/README.md).

@@ -3,6 +3,11 @@
 One number for the student app, the teacher page and the lesson service. Every
 deployment gets the next one, newest first.
 
+## v1.6 (Dec 23, 2026)
+
+- The student app: removed the unused Google Drive screens and code. The app looks
+  and works as before.
+
 ## v1.5 (Dec 23, 2026)
 
 - Removed the old Google Drive teacher page. Nothing in Google Drive changed.

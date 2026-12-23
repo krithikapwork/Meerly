@@ -8,10 +8,8 @@
    Opening from the library (no range) shows every line. */
 M.openLesson=function openLesson(i,range){
   var target=M.lessons[i];
-  /* Lazy Drive lesson (v49): home only read the root list, so
-     lines/captions load now, with a plain loading state and a
-     named Retry — home is never held hostage by this read. */
-  if(target&&target.driveFolderId&&!target.loaded){
+  /* The home page read only the names, so the lines load now. */
+  if(target&&target.folderId&&!target.loaded){
     M.openRange=range||null;M.current=target;
     M.stop();var gen=(M._openGen=(M._openGen||0)+1);
     M.$("lessonTitle").textContent=target.name;
@@ -27,13 +25,12 @@ M.openLesson=function openLesson(i,range){
     M.loadLesson(target).then(function(){
       if(gen!==M._openGen||M.current!==target)return;
       M.openLesson(i,range);
-    },function(err){
+    },function(){
       if(gen!==M._openGen||M.current!==target)return;
       lbox.innerHTML='<div class="lesson-loading">Couldn\'t load '+
         esc(target.name)+'</div>'+
         '<div class="lesson-loading lesson-error" role="alert">'+
-        esc(M.driveErrorMessage?M.driveErrorMessage(err):
-          "Wait a moment, then Retry.")+'</div>'+
+        esc(M.loadError())+'</div>'+
         '<button class="line-retry-btn lesson-retry" type="button">Retry</button>';
       lbox.querySelector(".lesson-retry").onclick=function(){
         this.disabled=true;M.openLesson(i,range)};
@@ -90,8 +87,7 @@ M.openLesson=function openLesson(i,range){
       mel.preload="none";
       mel.setAttribute("playsinline","");
       if(isVid)mel.className="line-video";
-      /* Drive lines get a blob URL from the single-fetch loader;
-         local/bundled lines play from their src directly. */
+      /* Its sound comes from the loader, which reads each file once. */
       if(!line.id||!/^https?:/.test(line.src||""))mel.src=line.src;
       d.appendChild(mel);
     }
@@ -198,7 +194,7 @@ M.openLesson=function openLesson(i,range){
   M.updateCount();
   if(M.current.type==="youtube"){if(M.ytOpen)M.ytOpen(M.current)}
   else if(M.ytClose)M.ytClose();
-  /* No priming on open: Drive lines are still loading (one at a
+  /* No priming on open: the lines are still loading (one at a
      time) and priming would start every download at once. The
      Play tap primes the other lines then. */
 }

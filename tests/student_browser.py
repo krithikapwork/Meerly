@@ -70,9 +70,9 @@ with sync_playwright() as pw:
         t.fill("#classInput",value)
         t.tap("#joinClass>button")
     join("123")
-    t.wait_for_selector("#driveMsg:has-text('Check your class name')")
+    t.wait_for_selector("#homeMsg:has-text('Check your class name')")
     join("9999")
-    t.wait_for_selector("#driveMsg:has-text('unavailable')")
+    t.wait_for_selector("#homeMsg:has-text('unavailable')")
     join(" 0123 ")
     t.wait_for_selector(".current-practice")
     assert t.url==home+"?class=0123"
@@ -106,7 +106,7 @@ with sync_playwright() as pw:
     t.wait_for_selector(".current-practice")
     assert t.url==home+"?class=sampleClassCode123"
     assert not t.is_visible("#className") and "sampleClassCode123" not in t.inner_text("body")
-    t.goto(home+"?class=9999"); t.wait_for_selector("#driveMsg:has-text('unavailable')")
+    t.goto(home+"?class=9999"); t.wait_for_selector("#homeMsg:has-text('unavailable')")
     assert t.locator("#classList button").all_inner_texts()==["0123","nj-gk-level2","nj-god-stuti-class","Private class"]
     t.locator("#classList button").last.tap(); t.wait_for_url(home+"?class=sampleClassCode123")
     t.wait_for_selector(".current-practice")
@@ -143,9 +143,9 @@ with sync_playwright() as pw:
                 assert not t.is_visible('#scriptToggle') and (not t.is_visible('#playBtn'))
             print(w, s, 'passed', flush=True)
         t.goto('https://app.test/?class=sampleClassCode123&folder=oldDriveFolder')
-        t.wait_for_selector('#driveRetryBtn')
+        t.wait_for_selector('#homeRetry')
         fail = ''
-        tap('#driveRetryBtn')
+        tap('#homeRetry')
         t.wait_for_selector('.current-practice')
         snap('home')
         held = []
@@ -258,10 +258,10 @@ with sync_playwright() as pw:
             tap('#practiceBack')
         fail = 'assignment.txt'
         t.reload()
-        t.wait_for_selector('#driveRetryBtn')
-        assert t.locator('button.lesson').first.is_visible() and (not t.is_visible('#connectDriveBtn'))
+        t.wait_for_selector('#homeRetry')
+        assert t.locator('button.lesson').first.is_visible() and (not t.locator('#connectDriveBtn').count())
         fail = ''
-        tap('#driveRetryBtn')
+        tap('#homeRetry')
         t.wait_for_selector('.current-practice')
         t.reload()
         t.wait_for_selector('.current-practice')

@@ -4,7 +4,6 @@
    spot. The player asks nextStep() what
    follows each clip. */
 (function(M){
-  if(!M.useR2)return;
   const $=id=>document.getElementById(id);
   const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
   const BAR_COUNT=48,MIN=.08;

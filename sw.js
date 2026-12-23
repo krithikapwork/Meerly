@@ -1,21 +1,19 @@
-/* Meerly offline: app shell + bundled lesson cached, so the
-   home-screen app opens and plays Hare Rama without a network.
+/* Meerly offline: the app itself is kept on the phone, so the
+   home-screen app opens without a network.
    Bump CACHE when shipping changes so old shells are dropped. */
-var CACHE="meerly-v99";
+var CACHE="meerly-v100";
 var SHELL=[
   "./","index.html",
   "css/colors.css","styles.css","config.js",
   "manifest.webmanifest",
-  "assets/mirabai.js","assets/mirabai.webp","assets/bundled-lesson.js",
-  "assets/lessons/hare-rama/line-1.mp3",
-  "assets/lessons/hare-rama/line-2.mp3",
+  "assets/mirabai.js","assets/mirabai.webp",
   "assets/icon-192.png","assets/icon-512.png",
   "assets/apple-touch-icon.png",
   "worker/rules.js","js/shared/ui.js","js/shared/helpers.js",
-  "js/student/views.js","js/student/practice-lines.js","js/student/downloads.js","js/student/state.js","js/student/lessons-drive.js",
+  "js/student/views.js","js/student/practice-lines.js","js/student/downloads.js","js/student/state.js","js/student/lessons.js",
   "js/student/waveform-controls.js","js/student/lesson-lines.js",
-  "js/student/playback.js","js/student/controls-settings.js",
-  "js/student/connect-settings.js",
+  "js/student/playback.js","js/student/controls.js",
+  "js/student/start.js",
   "js/shared/youtube.js",
   "js/student/youtube-playback.js",
   "js/shared/full-song.js"
@@ -38,39 +36,17 @@ self.addEventListener("fetch",function(e){
   var req=e.request;
   if(req.method!=="GET")return;
   var url=new URL(req.url);
-  if(url.origin!==self.location.origin)return; /* Drive/Google: network */
+  if(url.origin!==self.location.origin)return; /* lessons: read by the app */
   if(url.pathname.endsWith("/branch.txt"))return; /* Live deployment metadata */
-  /* Dynamic install manifest: ?folder= must survive Add to Home
-     Screen (static start_url drops it; home-screen storage is
-     separate from Safari). Names/icons match the static files. */
+  /* The installed app opens the class it was installed from. */
   if(/\/manifest\.webmanifest$/.test(url.pathname)){
     var code=url.searchParams.get("class")||"";
-    var useClass=/^[A-Za-z0-9_-]{4,128}$/.test(code);
-    var folder=useClass?code:url.searchParams.get("folder")||"";
-    if(useClass||/^[A-Za-z0-9_-]{10,}$/.test(folder)){
-      var man={
-        name:"Meerly \u2014 More than just practice",short_name:"Meerly",
-        id:".",start_url:(useClass?".?class=":".?folder=")+encodeURIComponent(folder),
-        scope:".",display:"standalone",
-        background_color:"#fffaf0",theme_color:"#6d1220",
-        icons:[{src:"assets/icon-192.png",sizes:"192x192",type:"image/png"},
-               {src:"assets/icon-512.png",sizes:"512x512",type:"image/png"}]
-      };
-      e.respondWith(new Response(JSON.stringify(man),{
-        headers:{"Content-Type":"application/manifest+json"}}));
+    if(/^[A-Za-z0-9_-]{4,128}$/.test(code)){
+      e.respondWith(fetch("manifest.webmanifest").catch(function(){return caches.match("manifest.webmanifest")}).then(function(r){return r.json()}).then(function(man){
+        man.id=".";man.start_url=".?class="+encodeURIComponent(code);
+        return new Response(JSON.stringify(man),{headers:{"Content-Type":"application/manifest+json"}})}));
       return;
     }
-  }
-  /* lessons are always latest: Drive is cross-origin (network
-     above); same-origin lesson audio is network-first, cache
-     only as offline fallback — never serve stale lessons */
-  if(/\/assets\/lessons\//.test(url.pathname)){
-    e.respondWith(fetch(req).then(function(r){
-      if(r&&r.ok){var copy=r.clone();
-        caches.open(CACHE).then(function(c){c.put(req,copy)});}
-      return r;
-    }).catch(function(){return caches.match(req)}));
-    return;
   }
   if(/\.(css|html|js)(\?|$)/.test(url.pathname+url.search)){
     e.respondWith(fetch(req).then(function(r){
