@@ -96,7 +96,7 @@ preview.
   out of silence or a click. A pause in the middle of a line stays.
 - Cutting into 2 parts is offered for recordings over 10 minutes. A part is only
   for the teacher. Students see one lesson. Parts can be
-  published from the first onward once every line has words.
+  published from the first onward. A line may have no words: it is blank for students.
 - Signing in lasts 7 days on a device (`localStorage`), or until Sign out in Edit.
   Changing the passcode in Cloudflare ends it everywhere.
 - Unfinished work is kept in this browser only (IndexedDB `meerlyTeach`).

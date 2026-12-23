@@ -505,7 +505,7 @@ async function openPublished(l,line){
     const takes=[];
     await Promise.all([...again].map(async([i,m])=>{const b=await T.cloud.file(l.name,m.take);takes.push([m.t.id,await samples(b,sound.rate)]);L[i].t=m.t;await T.store.saveSound(x.id+"/"+m.t.id,b).catch(()=>{})}));
     let notes=[];try{notes=JSON.parse(d.notes)||[]}catch(e){}
-    L.forEach((n,i)=>{n.w=[0,1].map(k=>{const c=T.chunks(notes[k]);return c.length===L.length?T.reword(c[i],words[k][i]||""):words[k][i]||""})});
+    L.forEach((n,i)=>{n.w=[0,1].map(k=>{const c=T.chunks(notes[k]);return c.length&&c.length<=L.length?T.reword(c[i]||"",words[k][i]||""):words[k][i]||""})});
     x.state={parts:[{a:0,b:sound.pcm.length/sound.rate,L,src:[null,null],moved:true}],p:0,cur:0,k:words[0].some(Boolean)?0:1};
     remember(x,L,d);
     await T.store.saveSound(x.id,bytes).catch(()=>{});await T.store.save(x).catch(()=>{});
@@ -555,9 +555,9 @@ T.askWrite=function(){
 /* ---- saving a lesson to the preview ---- */
 T.save=async function(){
   const r=T.editor.ready();
-  if(!r.parts)return T.editor.say("Every line needs its own words first");
+  if(!r.parts)return T.editor.stuck();
   if(r.lines.length>200)return T.editor.say("A lesson can have up to 200 lines");
-  const x=lesson;let done=false,name=x.from,fresh=false;
+  const blank=r.lines.filter(l=>!l.w.some(Boolean)).length,x=lesson;let done=false,name=x.from,fresh=false;
   /* The clip that is online for a line that did not move. */
   const base=x.base&&x.base.at===x.at?x.base:null,near=(a,b)=>Math.abs(a-b)<.001;
   const spot=l=>base?base.clips.findIndex(c=>near(c[0],l.s)&&near(c[1],l.e)):-1,clipOf=l=>{const i=spot(l);return i>=0&&base.clips[i][4]===takeOf(l)?i:-1};
@@ -617,7 +617,7 @@ T.save=async function(){
   T.editor.close();lesson=null;
   /* Nothing left to finish here, and it can be opened again from the list. */
   if(done)await T.store.remove(x.id).catch(()=>{});else await T.store.save(x).catch(()=>{});
-  history.back();note(name+" is saved. See it in Preview");
+  history.back();note(name+" is saved. See it in Preview"+(blank?". "+lines(blank)+(blank===1?" has":" have")+" no words":""));
   if(fresh&&x.folder)opened.add(keyOf(x.folder));
   if(fresh&&T.cloud.owner())tagLesson(name);
 };

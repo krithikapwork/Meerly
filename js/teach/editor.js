@@ -588,10 +588,19 @@ T.editor={
     keep();for(const [i,w] of found)both(k=>{const l=L()[i];l.w[k]=T.reword(l.w[k],w[k]);l.j[k]=0});
     both(k=>{P.src[k]=null});render();say("");
   },
-  /* Parts that are ready, from the first one on: every line has words and nothing is left over. */
+  /* Go to the first line that keeps the lesson from being saved, and say why. */
+  stuck(){
+    const L=S.parts[0].L,k=[0,1].find(k=>L.some(l=>T.plain(l.w[k]).length>1));
+    if(k==null)return say("Add the words of part 1 first");
+    const bad=L.map((l,i)=>i).filter(i=>T.plain(L[i].w[k]).length>1),n=bad[0],more=bad.length-1;
+    S.k=k;T.editor.visit(n);say("Line "+(n+1)+" has "+T.plain(L[n].w[k]).length+" rows of words. Give each its own line"+(more?", and "+more+" more to fix":""));
+  },
+  /* Parts that are ready, from the first one on: no line has more than one row
+     of words. A line without words is fine, a whole part without them is not
+     done yet when others have words. */
   ready(){
-    const ok=p=>{const k=[0,1].filter(k=>p.L.some(l=>T.plain(l.w[k]).length));
-      return k.length>0&&k.every(k=>p.L.every(l=>T.plain(l.w[k]).length===1))};
+    const has=p=>p.L.some(l=>l.w.some(w=>T.plain(w).length)),any=S.parts.length>1&&S.parts.some(has);
+    const ok=p=>p.L.every(l=>l.w.every(w=>T.plain(w).length<2))&&(!any||has(p));
     let n=0;while(n<S.parts.length&&ok(S.parts[n]))n++;
     const all=S.parts.slice(0,n).flatMap(p=>p.L);
     return{parts:n,of:S.parts.length,lines:all.map(l=>({...l,w:l.w.map(w=>T.plain(w).join(" "))})),
