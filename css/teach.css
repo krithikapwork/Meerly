@@ -82,7 +82,7 @@ canvas{display:block;width:100%;border-radius:10px;background:var(--card);touch-
 #list{flex:1;overflow-y:auto;padding:12px var(--side)}
 .c{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:6px 10px;display:flex;gap:8px;align-items:center;margin-bottom:0}
 .c.on{background:var(--soft);border-color:var(--maroon)}
-.c b{width:26px;text-align:right;flex:none}
+#editor .c .done{display:flex;align-items:center;justify-content:flex-end;gap:3px;min-width:36px;padding:0;border:0;background:transparent;color:inherit;flex:none}.done b{font-size:16px}.done circle{stroke:#a08f78}.done path{stroke:none}.done[aria-pressed=true] circle{stroke:#2c7a3f;fill:#2c7a3f}.done[aria-pressed=true] path{stroke:#fff}
 .tx{flex:1}
 .tx textarea{display:block;width:100%;font:19px/1.35 Newsreader,Georgia,serif;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:8px;padding:8px;resize:none;overflow:hidden}
 .tx textarea:focus,.on .tx textarea,.tx textarea:placeholder-shown{background:var(--card);border-color:var(--line)}

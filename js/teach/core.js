@@ -46,6 +46,9 @@ T.doc=function(L,k){
   return L.slice(0,n).map(l=>T.plain(l.w[k]).length?l.w[k]:(l.w[k]?l.w[k]+"\n":"")+GAP).join("\n");
 };
 
+/* notes.json: the words with their notes in both scripts, and the numbers of the lines checked as done. */
+T.docs=L=>[T.doc(L,0),T.doc(L,1),L.map((l,i)=>l.done?i+1:0).filter(Boolean)];
+
 /* Loudness every 10 ms, and where the recording is quiet. */
 T.listen=function(pcm,rate){
   const n=Math.ceil(pcm.length/rate*100),w=rate/100,env=new Float32Array(n),peaks=new Float32Array(n);

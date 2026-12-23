@@ -78,7 +78,7 @@ function cut(line){
   const it=holds(c.at)||holds(pos);
   if(it&&it.i>=0&&it.o.t)return fixed(it.o);
   if(!it||c.e-it.s<MIN)return say("Already cut here");
-  const was=off(),i=it.i;keep();
+  const was=off(),i=it.i;keep();delete it.o.done;
   if(it.e-c.s<MIN)it.o.e=Math.min(it.e,c.e);
   else if(i<0){P.skip.push({s:c.s,e:it.e});it.o.e=c.e;delete it.o.t;P.moved=true}
   else{
@@ -103,13 +103,23 @@ function glue(j){
   const a=q[j-1],b=q[j],was=off(),t=[a,b].find(x=>x.i>=0&&x.o.t);if(t)return fixed(t.o);
   keep();P.moved=true;
   if(a.i>=0&&b.i>=0){
-    both(k=>T.joinWords(a.o,b.o,k));a.o.e=b.e;L().splice(b.i,1);rematch(was);
+    both(k=>T.joinWords(a.o,b.o,k));a.o.e=b.e;delete a.o.done;L().splice(b.i,1);rematch(was);
     if(loop>=b.i)loop--;if(!playing&&S.cur>=b.i)S.cur--;
   }else{
     const gone=a.i<0?a:b,stays=a.i<0?b:a;
     P.skip.splice(P.skip.indexOf(gone.o),1);stays.o.s=Math.min(a.s,b.s);stays.o.e=Math.max(a.e,b.e);
   }
   here(S.cur);follow();render(null,true);say("");
+}
+/* Glue in Lines: line i and the one above. What was taken out between them is back in. */
+function glueUp(i){
+  const a=L()[i-1],b=L()[i],mid=P.skip.filter(x=>x.s>=a.s&&x.e<=b.e);
+  if(!mid.length)return glue(seq().findIndex(z=>z.i===i));
+  const t=[a,b].find(x=>x.t);if(t)return fixed(t);
+  const was=off();keep();P.moved=true;P.skip=P.skip.filter(x=>!mid.includes(x));
+  both(k=>T.joinWords(a,b,k));a.e=b.e;delete a.done;L().splice(i,1);rematch(was);
+  if(loop>=i)loop--;if(!playing&&S.cur>=i)S.cur--;
+  here(S.cur);follow();render(null,true);say("The part you took out between them is back in",true);
 }
 /* X: this piece is not part of the lesson. Its words, if any, belong to what is left. */
 function leaveOut(i){
@@ -357,6 +367,7 @@ function seek(t){t=clamp(t,P.a,P.b-.05);const on=all()||loop>=0;held=null;pos=t;
 
 /* ---- drawing ---- */
 const icon=d=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="'+d+'"/></svg>',PLAY=icon("M7 4v16l13-8z"),PAUSE=icon("M6 4h4v16H6zM14 4h4v16h-4z"),TRASH=icon("M9 3h6l1 2h5v2H3V5h5zM5 9h14l-1 12H6zM9 11v8h2v-8zM13 11v8h2v-8z");
+const TICK='<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M4.800 8.300l2.200 2.200 4.300-4.600"/></svg>';
 const MICP="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11v1a6.500 6.500 0 0 0 13 0v-1M12 18.500V22";
 const MIC='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+MICP+'"/></svg>';
 const fmt=t=>{const c=Math.round(Math.max(0,t)*10);return Math.floor(c/600)+":"+String(Math.floor(c%600/10)).padStart(2,"0")+"."+c%10};
@@ -447,7 +458,7 @@ function render(focus,stay){
   $("glue").disabled=L().length+P.skip.length<2;$("undo").disabled=!hist.length;$("k0").setAttribute("aria-pressed",S.k===0);$("k1").setAttribute("aria-pressed",S.k===1);
   if(step===1){draw();return}
   if(step===3){const t=$("text"),v=text(S.k),a=t.selectionStart;if(t.value!==v){t.value=v;if(document.activeElement===t)t.setSelectionRange(a,a)}t.lang=S.k?"sa":"en";paper();icons();mark(stay);return}
-  const box=$("list"),top=box.scrollTop,k=S.k,n0=first(),q=seq();
+  const box=$("list"),top=box.scrollTop,k=S.k,n0=first();
   box.replaceChildren(...L().flatMap((l,i)=>{
     const c=mk("div","c"+(i===S.cur?" on":"")+(T.plain(l.w[k]).length>1?" over":"")+(made.has(i)?" made":"")),b=mk("button","sq pl","","",()=>toggle(i)),x=mk("div","tx"),t=mk("textarea");
     b.dataset.i=i;c.onclick=()=>{if(i!==S.cur&&loop<0){S.cur=i;pos=l.s;mark()}};
@@ -471,12 +482,13 @@ function render(focus,stay){
     const mic=mk("button","sq mic"+(l.t?" new":""),"",l.t?"Line "+(n0+i+1)+" was recorded again":"Record line "+(n0+i+1)+" again",()=>{stop();save();T.recordLine(i,n0+i+1,!!l.t)});
     mic.innerHTML=MIC+(l.t?"<i>New</i>":"");mic.title=l.t?"Recorded again":"Record again";
     e.append(ends("s"),cutter,mic,ends("e"));const again=mk("button","sq gen","","Auto generate line "+(n0+i+1),()=>{stop();save();T.writeWords([i])}),field=mk("span","field2");again.innerHTML=$("write").innerHTML;again.title="Auto generate";
-    c.append(mk("b","",n0+i+1),b,x,e,d);field.append(t,again);if(made.get(i))field.append(mk("small","was","Was: "+made.get(i)));x.prepend(field);
+    const tick=mk("button","done","","Line "+(n0+i+1)+" is done",()=>{keep();if(l.done)delete l.done;else l.done=true;tick.setAttribute("aria-pressed",!!l.done);$("undo").disabled=false});
+    tick.setAttribute("aria-pressed",!!l.done);tick.append(mk("b","",n0+i+1));tick.insertAdjacentHTML("beforeend",TICK);
+    c.append(tick,b,x,e,d);field.append(t,again);if(made.get(i))field.append(mk("small","was","Was: "+made.get(i)));x.prepend(field);
     /* Between two lines that follow each other: glue. */
-    const j=q.findIndex(y=>y.i===i);
     if(!i)return[c];
     const g=mk("div","join");
-    if(q[j-1].i===i-1){const y=mk("button","","Glue","Glue lines "+(n0+i)+" and "+(n0+i+1),()=>glue(seq().findIndex(z=>z.i===i)));y.insertAdjacentHTML("afterbegin",$("glue").querySelector("svg").outerHTML);g.append(y)}
+    {const y=mk("button","","Glue","Glue lines "+(n0+i)+" and "+(n0+i+1),()=>glueUp(i));y.insertAdjacentHTML("afterbegin",$("glue").querySelector("svg").outerHTML);g.append(y)}
     return[g,c]}));
   box.querySelectorAll("textarea").forEach(size);box.scrollTop=top;
   if(focus&&$("w"+focus[0])){const t=$("w"+focus[0]);t.focus();t.setSelectionRange(focus[1],focus[1])}
@@ -572,7 +584,7 @@ T.editor={
   /* A new take for line i, or none: back to the original. One Undo. */
   retake(i,id,x,date){
     const l=L()[i];if(id)addTakes([[id,x]]);keep();P.moved=true;
-    if(id){const [a,n]=takes.get(id),w=T.trim(quiet,a,a+n);l.t={id,s:w.s-a,e:w.e-a,at:date}}else delete l.t;
+    if(id){const [a,n]=takes.get(id),w=T.trim(quiet,a,a+n);l.t={id,s:w.s-a,e:w.e-a,at:date}}else delete l.t;delete l.done;
     S.cur=i;pos=l.s;held=null;render(null,true);say("");save();
   },
   /* Line n of the whole lesson, in Lines. */
@@ -589,7 +601,7 @@ T.editor={
   /* New words for some lines, in the script on the screen. One Undo. */
   redo(found){
     const k=S.k,said=i=>T.plain(L()[i].w[k]).join(" "),n=found.length,news=[];keep();
-    for(const [i,w] of found){const l=L()[i],was=said(i);l.w[k]=T.reword(l.w[k],w[k]);l.j[k]=0;if(said(i)!==was)news.push([i,was])}
+    for(const [i,w] of found){const l=L()[i],was=said(i);l.w[k]=T.reword(l.w[k],w[k]);l.j[k]=0;if(said(i)!==was){news.push([i,was]);delete l.done}}
     resrc(k);S.cur=found[0][0];made=new Map(news);render(null,true);
     say(n===1?(news.length?"New words on line ":"It heard the same words on line ")+(first()+found[0][0]+1):news.length?"New words on "+news.length+" of "+n+" lines":"It heard the same words on every line",true)},
   /* All the words of this part, in both scripts. One Undo. */
@@ -620,7 +632,7 @@ T.editor={
     let n=0;while(n<S.parts.length&&ok(S.parts[n]))n++;
     const all=S.parts.slice(0,n).flatMap(p=>p.L);
     return{parts:n,of:S.parts.length,lines:all.map(l=>({...l,w:l.w.map(w=>T.plain(w).join(" "))})),
-      docs:[0,1].map(k=>T.doc(all,k)),notes:[0,1].reduce((s,k)=>s+T.notes(T.doc(all,k)).length,0)};
+      docs:T.docs(all),notes:[0,1].reduce((s,k)=>s+T.notes(T.doc(all,k)).length,0)};
   }
 };
 addEventListener("pagehide",()=>T.editor.save());

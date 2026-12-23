@@ -325,7 +325,7 @@ async function lessonDiff(l,box){
     const r=compared.get(id);
     if(!r)return status.textContent="This lesson isn’t in a class, so it can’t be compared";
     draw(r.texts);
-    if(!r.sounds.length)return status.textContent=r.texts.length?"The sound is the same":"Every line is the same as live";
+    if(!r.sounds.length)return status.textContent=r.texts.length?"The sound is the same":"Nothing changes for students";
     status.remove();if(l.live)box.append(mk("h4","","Sound"));
     box.append(...r.sounds.map(x=>{
       const d=mk("div","heard"),v=x.now||x.old,n=x.now?x.to:x.from,t=x.now?mk("button","link",null,"Edit line "+n,()=>visit(l,n-1)):mk("span","");
@@ -477,7 +477,7 @@ T.recordLine=async function(i,n,again){
 const takeOf=l=>l.t?[l.t.id,Math.round(l.t.s*1000),Math.round(l.t.e*1000)].join():"";
 const online0=(at,said,L,d)=>{const m=T.readModified(d.modified,L.length);
   return{at,said,clips:L.map((l,i)=>[l.s,l.e,d.clips[i],(d.tags||[])[i],takeOf(l),(m.get(i)||{}).clip]),takes:[...m.values()].flatMap(x=>[x.take,x.clip]).filter(Boolean)}};
-const allSaid=L=>JSON.stringify([L.map(l=>l.w.map(w=>T.plain(w).join(" "))),[0,1].map(k=>T.doc(L,k))]);
+const allSaid=L=>JSON.stringify([L.map(l=>l.w.map(w=>T.plain(w).join(" "))),T.docs(L)]);
 function remember(x,L,d){x.base=online0(x.at,allSaid(L),L,d)}
 /* A published lesson opens from its full recording when that was kept,
    otherwise from its clips joined with short silences. */
@@ -506,6 +506,7 @@ async function openPublished(l,line){
     await Promise.all([...again].map(async([i,m])=>{const b=await T.cloud.file(l.name,m.take);takes.push([m.t.id,await samples(b,sound.rate)]);L[i].t=m.t;await T.store.saveSound(x.id+"/"+m.t.id,b).catch(()=>{})}));
     let notes=[];try{notes=JSON.parse(d.notes)||[]}catch(e){}
     L.forEach((n,i)=>{n.w=[0,1].map(k=>{const c=T.chunks(notes[k]);return c.length&&c.length<=L.length?T.reword(c[i]||"",words[k][i]||""):words[k][i]||""})});
+    for(const n of Array.isArray(notes[2])?notes[2]:[])if(L[n-1])L[n-1].done=true;
     x.state={parts:[{a:0,b:sound.pcm.length/sound.rate,L,src:[null,null],moved:true}],p:0,cur:0,k:words[0].some(Boolean)?0:1};
     remember(x,L,d);
     await T.store.saveSound(x.id,bytes).catch(()=>{});await T.store.save(x).catch(()=>{});

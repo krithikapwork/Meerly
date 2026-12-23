@@ -239,6 +239,11 @@ test("folders: students get them only when published, and a lesson lands in its 
   await publish(s,{what:"lesson",id:"21234567-89ab-cdef-0123-456789abcdef",name:"Two",at:await lessonAt(s,"Two")});
   assert.equal(s.text(live),"Old\n# Slokas\nTwo\nB\nNew one\n# Veena\nA\n");
 });
+test("checked lines are kept beside the notes, as line numbers",()=>{
+  const L=[0,1,2].map(i=>({...T.line(i,i+1),w:["w"+i,""]}));assert.equal(T.docs(L)[2].length,0);
+  L[0].done=L[2].done=true;assert.equal(JSON.stringify(T.docs(L)),JSON.stringify(["w0\nw1\nw2","",[1,3]]));
+  assert.equal(T.texts(L,"")["captions.txt"],"w0\nw1\nw2\n");
+});
 test("a new class: owner only, empty, open to students, never over another one",async()=>{
   const s=await seed(),make=name=>s.call("POST","class",{name}),was=students(s);
   for(const bad of ["","abc","1234","nj gk!","nj--gk","../x","nj-gk/a","abcdefghijklmnop"]){assert.equal((await make(bad)).status,400,bad);assert.ok(T.classProblem(bad),bad)}
