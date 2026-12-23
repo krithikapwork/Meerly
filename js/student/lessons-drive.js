@@ -569,10 +569,10 @@ M.showParts=function(i,row){
   var parts=lesson.lines.length?M.lessonParts(lesson):[];
   if(parts.length<2)return;
   var box=document.createElement("div");box.className="lesson-parts";
-  parts.forEach(function(p){
+  parts.forEach(function(p,n){
     var b=document.createElement("button"),words=A.snippet(lesson,p.start);
     b.type="button";b.className="lesson-part";
-    b.innerHTML='<span class="part-lines">'+esc(A.label(p.start,p.end))+'</span>'+
+    b.innerHTML='<span class="part-lines">'+A.page(i+1,n+1)+' · '+esc(A.label(p.start,p.end))+'</span>'+
       '<span class="part-words">'+esc(words||"")+'</span>';
     b.setAttribute("aria-label",lesson.name+", "+A.label(p.start,p.end));
     b.onclick=function(){M.startPart(i,p)};

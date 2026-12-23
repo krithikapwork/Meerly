@@ -238,7 +238,8 @@ mode settings in the R2 student app. The teacher link is unchanged.
 - More than three current lessons show as the first three and **Show more**.
 - **Long slokas in sections:** when `assignment.txt` lists the same lesson
   several times in a row with different ranges, home shows one row
-  ("10 parts"). Each range is its own page, with "Part 2 of 10" under the name.
+  ("10 parts"). Each range is its own page, with "1.2 of 1.10" under the
+  name: page 2 of 10 of the first lesson in the list.
 - **Home icon** returns to the home page. **Arrows either side of the name**
   open the previous and next sloka in the list it was opened from (Current
   lessons or All Lessons), going round at the ends.

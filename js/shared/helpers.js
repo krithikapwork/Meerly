@@ -218,6 +218,10 @@ window.MeerlyAssignment={
      student refer to the same line numbers. */
   inScope:function(range,idx){
     return !range||(idx+1>=range.start&&idx+1<=range.end)},
+  /* A page of a long lesson, everywhere it is named: 2.3 is the third page of
+     the second lesson. With a count, "2.3 of 2.8". */
+  page:function(lesson,n,of){
+    return lesson+"."+n+(of?" of "+lesson+"."+of:"")},
   label:function(start,end){
     return start===end?"Line "+start:
       "Lines "+start+"\u2013"+end;

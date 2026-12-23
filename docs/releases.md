@@ -3,6 +3,12 @@
 One number for the student app, the teacher page and the lesson service. Every
 deployment gets the next one, newest first.
 
+## v1.3 (23 Dec 2026)
+
+**Students**
+- A long lesson shows its place and page, such as 1.2 of 1.10, in practice, in
+  All Lessons and in Play all. The list of its pages has the same numbers.
+
 ## v1.2 (23 Dec 2026)
 
 **Teachers**

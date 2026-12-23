@@ -467,8 +467,8 @@
   }
   $("prevCard").onclick=()=>go(-1);
   $("nextCard").onclick=()=>go(1);
-  /* "Playing 2 of 4" lessons during Play all, however many parts each has.
-     Otherwise "Part 2 of 8" of a long lesson. */
+  /* A long lesson has pages: "2.3 of 2.8" is the third of eight pages of the
+     second lesson in the list. Other lessons say "Playing 2 of 4" in Play all. */
   function paintPart(){
     const cards=queue(),at=cardAt(cards),names=[...new Set(cards.map(c=>c.lesson))];
     let first=at,last=at;
@@ -476,8 +476,9 @@
       while(cards[first-1]?.lesson===M.current)first--;
       while(cards[last+1]?.lesson===M.current)last++;
     }
-    const text=at<0?"":playAll&&names.length>1?"Playing "+(names.indexOf(M.current)+1)+" of "+names.length:
-      last>first?"Part "+(at-first+1)+" of "+(last-first+1):"";
+    const place=[...new Set(cardsOf(listed()).map(c=>c.lesson))].indexOf(M.current)+1;
+    const text=at<0?"":last>first?window.MeerlyAssignment.page(place,at-first+1,last-first+1):
+      playAll&&names.length>1?"Playing "+(names.indexOf(M.current)+1)+" of "+names.length:"";
     $("lessonPart").textContent=text;
     $("lessonPart").classList.toggle("hidden",!text);
     again.setAttribute("aria-pressed",String(repeat));

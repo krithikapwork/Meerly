@@ -243,11 +243,11 @@ with sync_playwright() as pw:
         snap('parts')
         t.locator('.lesson-part').nth(1).tap()
         t.wait_for_selector('.line',state='attached')
-        assert 'Part 2 of 5' in t.inner_text('#lessonPart') and 10<=t.locator('.line').count()<=12
+        assert '1.2 of 1.5' in t.inner_text('#lessonPart') and 10<=t.locator('.line').count()<=12
         t.wait_for_function('MeerlyStudent.curMedia?.currentTime>0')
-        tap('#nextCard'); t.wait_for_function("lessonPart.textContent==='Part 3 of 5' && MeerlyStudent.curMedia?.currentTime>0")
+        tap('#nextCard'); t.wait_for_function("lessonPart.textContent==='1.3 of 1.5' && MeerlyStudent.curMedia?.currentTime>0")
         tap('#practiceBack')
-        tap('button.lesson'); t.wait_for_function("lessonPart.textContent==='Part 1 of 5' && MeerlyStudent.curMedia?.currentTime>0")
+        tap('button.lesson'); t.wait_for_function("lessonPart.textContent==='1.1 of 1.5' && MeerlyStudent.curMedia?.currentTime>0")
         tap('#practiceBack')
         for lesson in ['Full', 'Broken', 'Video']:
             tap('button.lesson:has-text("' + lesson + '")')
