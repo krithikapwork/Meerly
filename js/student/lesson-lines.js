@@ -41,8 +41,8 @@ M.openLesson=function openLesson(i,range){
     return;
   }
   if(range&&target&&target.lines&&target.lines.length){
-    if(range.start>target.lines.length)range=null;
-    else range={start:range.start,
+    if(range.start>target.lines.length||range.end<(target.from||1))range=null;
+    else range={start:Math.max(range.start,target.from||1),
       end:Math.min(range.end,target.lines.length),library:range.library};
   }
   if(M.firstPart&&target&&target.lines&&target.lines.length)range=M.firstPart(target,range);

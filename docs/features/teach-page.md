@@ -127,15 +127,18 @@ never copied. "GK Level 2" fits the class `nj-gk-level2`. Folder changes wait in
 Preview like the rest of the list; tags work at once and students never see them.
 Students tap a folder to open it; empty ones are hidden.
 
-**Students see** (top of Lines) sets the last line students get, for a song that is
-taught bit by bit. The lines after it stay in the editor, unfinished if need be. Their
-places and words are kept in `notes.json`, their sound only in the full recording under
-`originals/`, so nothing about them reaches students.
+**Students see** (under each lesson's name in Edit, and on top of Lines) takes the lines
+students get, such as `1-10` or `11-20`. The others stay in the editor, greyed out.
+Lines after the last one may be unfinished: their places and words are kept in
+`notes.json`, their sound only in the full recording under `originals/`, so nothing about
+them reaches students. Lines before the first one are published with the lesson, and
+`from line 11` in `lines.txt` tells the student app where to start, so every line keeps
+its number. `shown.json` in the bucket holds `{lesson: {from, total}}` for this page.
 
 **+ Add recording** (under the last line) puts more sound behind the lesson: one or
 several files, or a new recording. Old and new become a new full recording, the old file
 is never touched, and unchanged lines keep their clips. The new lines are split at pauses
-and stay hidden until **Students see** is raised. One Undo takes them away again.
+and stay hidden until **Students see** is changed. One Undo takes them away again.
 
 **Several files at once** in Upload make one lesson per file, named after it. They wait
 under On this device until each is opened and saved.

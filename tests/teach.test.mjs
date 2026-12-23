@@ -251,6 +251,15 @@ test("lines for later stay with the notes, never in what students read",()=>{
   assert.equal(J(T.docs(L.slice(0,2),back)),J(docs));
   for(const bad of [null,["",""],["","",[],"x"],["","",[],[{s:1,e:3,w:["",""]}]],["","",[],[{s:3,e:9,w:["",""]}]]])assert.equal(T.readLater(bad,2,4).length,0);
 });
+test("a range of lines: read, written for students, and checked in practice",()=>{
+  const J=JSON.stringify,L=[0,1,2].map(i=>({...T.line(i,i+1),w:["w"+i,""]})),r=t=>J(T.readRange(t,20));
+  assert.deepEqual(["11-20","5"," All lines ","","0-3","7-3","5-21","x"].map(r),["[11,20]","[5,5]","[1,20]","[1,20]","null","null","null","null"]);
+  assert.equal(T.texts(L,"0123abcd-recording.wav",2)["lines.txt"].split("\n")[2],"from line 2");assert.equal(T.texts(L,"",2)["lines.txt"],"Meerly full-song lesson\n-\nfrom line 2\n");
+  assert.equal(T.texts(L,"")["lines.txt"],undefined);
+  const lessons=[{name:"Song",count:20,from:11,total:30}],c=t=>T.checkPractice(t,lessons);
+  assert.equal(c("Song\nall").text,"Song\n11-20\n");assert.equal(T.showPractice("Song\n11-20\n",lessons),"Song\nall lines");
+  assert.match(c("Song\n5-15").warnings[0],/from line 11, so they get lines 11-15/);assert.match(c("Song\n1-5").warnings[0],/won.t see it. It has lines 11-20/);
+});
 test("a new class: owner only, empty, open to students, never over another one",async()=>{
   const s=await seed(),make=name=>s.call("POST","class",{name}),was=students(s);
   for(const bad of ["","abc","1234","nj gk!","nj--gk","../x","nj-gk/a","abcdefghijklmnop"]){assert.equal((await make(bad)).status,400,bad);assert.ok(T.classProblem(bad),bad)}

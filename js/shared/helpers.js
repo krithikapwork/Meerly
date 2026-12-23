@@ -201,7 +201,7 @@ window.MeerlyAssignment={
       return{lesson:lesson,index:idx,
         start:Math.max(1,+a.start||0),end:+a.end||0};
     if(!n)return null;
-    var start=Math.max(1,+a.start||0),
+    var start=Math.max(lesson.from||1,+a.start||0),
         end=Math.min(n,+a.end||0);
     if(start>n||end<1||start>end)return null;
     return{lesson:lesson,index:idx,start:start,end:end};

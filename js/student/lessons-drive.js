@@ -145,6 +145,9 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
   var caps=capsText==null?null:CAP.parse(capsText),
       capsDev=capsDevText==null?null:CAP.parse(capsDevText);
   function applyCaps(lesson){
+    /* A lesson can start later than line 1. Its lines keep their numbers. */
+    var from=/^from line (\d+)\s*$/m.exec(linesText||"");
+    if(from)lesson.from=Math.min(+from[1],lesson.lines.length)||1;
     if(caps){lesson.captionsFileId=capFile.id;
       lesson.extraCaptions=CAP.apply(lesson.lines,caps)}
     if(capsDev){lesson.captionsDevFileId=capDevFile.id;

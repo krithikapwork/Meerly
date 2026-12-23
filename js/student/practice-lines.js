@@ -360,7 +360,7 @@
   const endsSloka=line=>/(॥|।।|\|\|)\s*$/.test(line.captionDevanagari||line.caption||"");
   /* A longer lesson becomes parts, cut where a sloka ends if one is marked
      within reach, and otherwise into even sizes. */
-  M.lessonParts=function(lesson,start=1,end=lesson.lines.length){
+  M.lessonParts=function(lesson,start=lesson.from||1,end=lesson.lines.length){
     const parts=[];
     for(let from=start;from<=end;){
       const left=end-from+1;
@@ -376,7 +376,7 @@
   };
   M.firstPart=(lesson,range)=>{
     const parts=M.lessonParts(lesson,range?.start,range?.end);
-    return parts.length>1?{...parts[0],library:!range||range.library}:range;
+    return parts.length>1||!range&&lesson.from>1?{...parts[0],library:!range||range.library}:range;
   };
   /* The cards of Current Lessons, or of All Lessons. A lesson not read yet
      is one card; opening it starts at its first part. */
@@ -386,7 +386,7 @@
       M.lessons.map((lesson,index)=>({lesson,index}));
     return cards.flatMap(card=>{
       const parts=card.lesson.lines.length?M.lessonParts(card.lesson,card.start,card.end):[];
-      return parts.length>1?parts.map(p=>({...card,...p,library:!current})):[card];
+      return parts.length>1||!card.start&&card.lesson.from>1?parts.map(p=>({...card,...p,library:!current})):[card];
     });
   }
   const rangeOf=card=>card.start?{start:card.start,end:card.end,library:card.library}:undefined;

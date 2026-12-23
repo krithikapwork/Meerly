@@ -245,6 +245,8 @@ mode settings in the R2 student app. The teacher link is unchanged.
   changes it. On, the checked lines repeat. Off, they play once; in Play all
   the next lesson then follows. In All Lessons it stops after the last one;
   Current Lessons start again at the first, also when there is only one.
+- **A lesson can start later than line 1** (`from line 11` in `lines.txt`): earlier
+  lines are not shown, in practice ranges either, and the others keep their numbers.
 - **At most 12 lines on a card.** A longer lesson, or a longer assigned
   range, becomes parts. A part ends where a sloka ends (its caption finishes
   with `॥` or `||`), or else parts are of even size. In All Lessons,

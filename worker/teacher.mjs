@@ -123,13 +123,18 @@ async function lessons(bucket) {
     } else if (file === "about.json") l.change = await lessonAbout(bucket, name);
     found.set(name, l);
   }
+  const part = await shown(bucket);
   await each([...found.values()].filter(l => !l.count && l.lines), async l => {
     const t = await text(await bucket.get("lessons/" + l.name + "/lines.txt"));
     l.video = /youtu\.?be/i.test(t);
     l.count = rows(t).filter(r => /^[\d:.]+\s*[-–]\s*[\d:.]+/.test(r)).length;
   });
   return [...found.values()].filter(l => l.live || l.change)
-    .map(({ name, count, video, live, change }) => ({ name, count: change ? change.count : count, liveCount: live ? count : 0, video: change ? false : video, live, change }))
+    .map(({ name, count, video, live, change }) => {
+      const now = part[name] || {}, next = change || now, n = change ? change.count : count;
+      return { name, count: n, from: next.from || 1, total: Math.max(n, next.total || 0), liveCount: live ? count : 0, liveFrom: now.from || 1, liveTotal: Math.max(count, now.total || 0),
+        video: change ? false : video, live, change };
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 const bump = (bucket, code, stamp) => bucket.put("classes/" + code + "/version.txt", stamp);
@@ -194,8 +199,9 @@ async function replacing(bucket, id, name, from, files, to) {
 /* keep: {"002.wav": ["003.wav", tag]}: line 2 is line 3 of the version that is
    there now, and was not uploaded again. Kept clips join the upload first, so
    lines can change places. Takes keep their name for good and need no tag. */
-async function finish(bucket, { id, name, count, replace, keep = {} }) {
+async function finish(bucket, { id, name, count, replace, keep = {}, from: first = 1, total = count }) {
   if (!goodId(id) || !goodName(name) || !Number.isInteger(count) || count < 1 || count > MAX_LINES ||
+      !Number.isInteger(first) || first < 1 || first > count || !Number.isInteger(total) || total < count || total > 5000 ||
       Object.entries(keep).some(([f, k]) => !(/^\d{3}\.wav$/.test(f) || TAKE.test(f)) || !Array.isArray(k) ||
         !(TAKE.test(k[0]) || CLIP.test(k[0]) && k[1] && typeof k[1] === "string")))
     throw new Refused(400, "request");
@@ -215,7 +221,7 @@ async function finish(bucket, { id, name, count, replace, keep = {} }) {
       copies: [...kept.map(f => [place(keep[f][0]) + keep[f][0], from + f, TAKE.test(keep[f][0]) ? undefined : keep[f][1]]), ...copies] };
   }, async job => {
     // Written last: only now is this a change that can be seen or published.
-    await put(bucket, to + "about.json", JSON.stringify({ at: job.stamp, id, count }));
+    await put(bucket, to + "about.json", JSON.stringify({ at: job.stamp, id, count, from: first, total }));
     await bucket.delete(job.staged.map(f => from + f));
   });
 }
@@ -365,7 +371,8 @@ async function publishLesson(bucket, { id, name, at }) {
       if (c.list && sheet(list) === sheet(c.next.rows)) await drop(bucket, c.code, "list");
     }
     // A change saved while this was copying stays in the preview.
-    if ((await lessonAbout(bucket, name))?.at === at) await clear(bucket, name);
+    const about = await lessonAbout(bucket, name);
+    if (about?.at === at) { await saveShown(bucket, name, about); await clear(bucket, name); }
   });
 }
 /* A new class is empty and open at once, under the name students type. */
@@ -387,6 +394,14 @@ async function dropClass(bucket, { code }) {
   await bucket.delete(root + "lessons.txt");
   await bucket.delete(keys);
   return { more: false };
+}
+/* Live lessons that students get a part of: {lesson: {from, total}}. For the teacher
+   page only: students have the files, and "from line" in lines.txt. */
+async function shown(bucket) { return JSON.parse(await text(await bucket.get("shown.json")) || "{}"); }
+async function saveShown(bucket, name, { count, from = 1, total = count }) {
+  const now = await shown(bucket), was = JSON.stringify(now);
+  if (from > 1 || total > count) now[name] = { from, total }; else delete now[name];
+  if (JSON.stringify(now) !== was) await put(bucket, "shown.json", JSON.stringify(now, null, 1));
 }
 /* ---- tags, only seen by teachers: {lesson: [tags]}. In use at once. ---- */
 async function tags(bucket) { return JSON.parse(await text(await bucket.get("tags.json")) || "{}"); }

@@ -222,10 +222,10 @@ T.readModified=function(text,count){
 };
 /* The text files of a lesson, in the format the student app reads. A line
    recorded again has the length of its new take, which students see. */
-T.texts=function(L,source){
+T.texts=function(L,source,from=1){
   const C=window.MeerlyCaptions,file=k=>C.serialize(L.map(l=>l.w[k])),out={"captions.txt":file(0)};
   if(L.some(l=>l.w[1].trim()))out["captions-devanagari.txt"]=file(1);
-  if(source)out["lines.txt"]=["Meerly full-song lesson",source].concat(L.map(l=>window.MeerlyTime.fmt(l.s)+"-"+window.MeerlyTime.fmt(l.t?l.s+l.t.e-l.t.s:l.e))).join("\n")+"\n";
+  if(source||from>1)out["lines.txt"]=["Meerly full-song lesson",source||"-",...(from>1?["from line "+from]:[])].concat(!source?[]:L.map(l=>window.MeerlyTime.fmt(l.s)+"-"+window.MeerlyTime.fmt(l.t?l.s+l.t.e-l.t.s:l.e))).join("\n")+"\n";
   return out;
 };
 const RANGE=/^(?:lines?\s*)?(\d+)\s*(?:[-–—]\s*(\d+))?$/i;
@@ -288,6 +288,12 @@ T.findLessons=function(text,lessons,tags){
    exist is an error and nothing is saved. Line problems are warnings that say
    what students will get. The student app reads only ranges of numbers, so
    "all lines" is saved as 1 to the last line. */
+/* "11-20", "11" or "all" of so many lines, as [first, last]. */
+T.readRange=function(text,total){
+  const t=text.trim();if(!t||/^all/i.test(t))return[1,total];
+  const m=t.match(RANGE),a=m&&+m[1],b=m&&(m[2]==null?a:+m[2]);return m&&a>=1&&b>=a&&b<=total?[a,b]:null;
+};
+T.rangeText=(a,b,total)=>a===1&&b===total?"all "+total+" lines":(a===b?"line "+a:"lines "+a+"-"+b)+" of "+total;
 T.checkPractice=function(text,lessons){
   const rows=T.rows(text),items=[],errors=[],warnings=[],ALL=/^all(?:\s+(?:the\s+)?lines?)?$/i,isLines=r=>RANGE.test(r)||ALL.test(r);
   for(let i=0;i<rows.length;i++){
@@ -299,10 +305,11 @@ T.checkPractice=function(text,lessons){
       const near=closest(name,lessons);
       errors.push("There is no lesson called “"+name+"”"+(near?". Did you mean "+near+"?":""));continue;
     }
-    const n=lesson.count||999,m=said.match(RANGE),start=m?+m[1]:1,end=m?m[2]==null?start:+m[2]:n,some=(a,b)=>a===b?"line "+a:"lines "+a+"-"+b;
+    const n=lesson.count||999,f=lesson.from||1,m=said.match(RANGE),start=m?+m[1]:f,end=m?m[2]==null?start:+m[2]:n,some=(a,b)=>a===b?"line "+a:"lines "+a+"-"+b;
     if(!said)warnings.push(lesson.name+" has no lines below it, so students get all lines");
-    else if(start<1||end<start||start>n)warnings.push(lesson.name+" doesn’t have "+some(start,end)+", so students won’t see it. It has "+some(1,n));
+    else if(start<1||end<start||start>n||end<f)warnings.push(lesson.name+" doesn’t have "+some(start,end)+", so students won’t see it. It has "+some(f,n));
     else if(end>n)warnings.push(lesson.name+" has only "+n+(n===1?" line":" lines")+", so students get "+some(start,n));
+    else if(start<f)warnings.push("Students see "+lesson.name+" from line "+f+", so they get "+some(f,end));
     items.push({lessonName:lesson.name,start,end});
   }
   return{items,errors,warnings,text:items.length?window.MeerlyAssignment.serialize(items):""};
@@ -310,5 +317,5 @@ T.checkPractice=function(text,lessons){
 /* The saved text as a teacher would type it. */
 T.showPractice=(text,lessons)=>T.rows(text).map((r,i,all)=>{
   const l=i&&lessons.find(l=>l.name===all[i-1]),m=r.match(RANGE);
-  return!m?r:l&&+m[1]===1&&+m[2]===(l.count||999)?"all lines":m[2]===m[1]?m[1]:r}).join("\n");
+  return!m?r:l&&+m[1]===(l.from||1)&&+m[2]===(l.count||999)?"all lines":m[2]===m[1]?m[1]:r}).join("\n");
 })(window.MeerlyTeach);

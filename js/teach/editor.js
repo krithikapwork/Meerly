@@ -56,7 +56,8 @@ function status(){const n=wordRows(P,S.k),s=L().length,bad=n&&n!==s;$("say").cla
   $("say").textContent=s<2&&!n?"":s+(s===1?" line":" lines")+(bad?" of sound, "+n+" of words":"")}
 
 /* ---- cutting ---- */
-/* Students get the lines up to S.until, a time in the recording. The rest waits here. */
+/* Students get the lines from S.from up to S.until, times in the recording. The rest waits here. */
+const early=l=>S.from!=null&&(l.s+l.e)/2<S.from;
 const later=l=>S.until!=null&&(l.s+l.e)/2>S.until;
 const every=()=>S.parts.flatMap(p=>p.L);
 const at=t=>L().findIndex(l=>t>=l.s&&t<l.e);
@@ -106,7 +107,7 @@ function glue(j){
   const a=q[j-1],b=q[j],was=off(),t=[a,b].find(x=>x.i>=0&&x.o.t);if(t)return fixed(t.o);
   keep();P.moved=true;
   if(a.i>=0&&b.i>=0){
-    if(!later(a.o)&&later(b.o))S.until=b.e;
+    if(!later(a.o)&&later(b.o))S.until=b.e;if(early(a.o)&&!early(b.o))S.from=a.s;
     both(k=>T.joinWords(a.o,b.o,k));a.o.e=b.e;delete a.o.done;L().splice(b.i,1);rematch(was);
     if(loop>=b.i)loop--;if(!playing&&S.cur>=b.i)S.cur--;
   }else{
@@ -121,7 +122,7 @@ function glueUp(i){
   if(!mid.length)return glue(seq().findIndex(z=>z.i===i));
   const t=[a,b].find(x=>x.t);if(t)return fixed(t);
   const was=off();keep();P.moved=true;P.skip=P.skip.filter(x=>!mid.includes(x));
-  if(!later(a)&&later(b))S.until=b.e;
+  if(!later(a)&&later(b))S.until=b.e;if(early(a)&&!early(b))S.from=a.s;
   both(k=>T.joinWords(a,b,k));a.e=b.e;delete a.done;L().splice(i,1);rematch(was);
   if(loop>=i)loop--;if(!playing&&S.cur>=i)S.cur--;
   here(S.cur);follow();render(null,true);say("The part you took out between them is back in",true);
@@ -458,12 +459,11 @@ function mark(stay){
   draw();
 }
 function size(t){t.style.height="auto";t.style.height=t.scrollHeight+2+"px"}
-/* How many lines students see. */
+/* Which lines students see, as numbers of the whole lesson. */
+function range(){const all=every(),a=all.findIndex(l=>!early(l)),b=all.filter(l=>!later(l)).length;return{a:a<0?all.length:a+1,b,total:all.length}}
 function upTo(){
-  const all=every(),n=all.filter(l=>!later(l)).length,row=mk("label","upto","Students see"),s=mk("select");
-  s.append(...all.map((l,i)=>new Option(i===all.length-1?"all "+all.length+" lines":i?"lines 1 to "+(i+1):"line 1",i+1)));s.value=n||"";
-  s.onchange=()=>{keep();const v=+s.value;if(v===all.length)delete S.until;else S.until=all[v-1].e;render(null,true)};
-  row.append(s);return row;
+  const r=range();
+  return mk("button","upto","Students see "+T.rangeText(r.a,r.b,r.total),"",async()=>{stop();const v=await T.askLines(lesson.name,r);if(v)T.editor.show(...v)});
 }
 function render(focus,stay){
   S.cur=clamp(S.cur,0,L().length-1);parts();
@@ -472,7 +472,7 @@ function render(focus,stay){
   if(step===3){const t=$("text"),v=text(S.k),a=t.selectionStart;if(t.value!==v){t.value=v;if(document.activeElement===t)t.setSelectionRange(a,a)}t.lang=S.k?"sa":"en";paper();icons();mark(stay);return}
   const box=$("list"),top=box.scrollTop,k=S.k,n0=first();
   box.replaceChildren(...L().flatMap((l,i)=>{
-    const c=mk("div","c"+(i===S.cur?" on":"")+(T.plain(l.w[k]).length>1?" over":"")+(made.has(i)?" made":"")+(later(l)?" later":"")),b=mk("button","sq pl","","",()=>toggle(i)),x=mk("div","tx"),t=mk("textarea");
+    const c=mk("div","c"+(i===S.cur?" on":"")+(T.plain(l.w[k]).length>1?" over":"")+(made.has(i)?" made":"")+(later(l)||early(l)?" later":"")),b=mk("button","sq pl","","",()=>toggle(i)),x=mk("div","tx"),t=mk("textarea");
     b.dataset.i=i;c.onclick=()=>{if(i!==S.cur&&loop<0){S.cur=i;pos=l.s;mark()}};
     t.rows=1;t.id="w"+i;t.value=T.plain(l.w[k]).join("\n");t.placeholder=!i&&L().every(q=>!q.w[k])?"Paste all the words here":" ";
     t.lang=k?"sa":"en";t.spellcheck=false;t.setAttribute("autocapitalize","off");t.setAttribute("aria-label","Words for line "+(n0+i+1));
@@ -527,7 +527,7 @@ $("slow").onclick=()=>pace(speed-.25);$("fast").onclick=()=>pace(speed+.25);$("r
 $("zi").onclick=()=>zoom(.6);$("zo").onclick=()=>zoom(1/.6);
 $("undo").onclick=()=>{const on=step>1&&loop>=0;stop();typing=0;undo();if(on){again(S.cur);mark()}};
 $("over").onclick=()=>{
-  stop();if(L().length<2)return;keep();delete S.until;
+  stop();if(L().length<2)return;keep();delete S.until;delete S.from;
   const words=[0,1].map(k=>P.src[k]||L().flatMap(l=>T.chunks(l.w[k])));fresh();
   both(k=>{P.src[k]=words[k].length>1?words[k]:null;T.fill(L(),words[k],k)});whole();render();say("Cuts cleared. Undo brings them back.")};
 $("text").oninput=typed;$("text").onclick=$("text").onkeyup=caret;
@@ -601,6 +601,9 @@ T.editor={
     if(id){const [a,n]=takes.get(id),w=T.trim(quiet,a,a+n);l.t={id,s:w.s-a,e:w.e-a,at:date}}else delete l.t;delete l.done;
     S.cur=i;pos=l.s;held=null;render(null,true);say("");save();
   },
+  /* Students see lines a to b. */
+  show(a,b){
+    keep();const all=every();if(b<all.length)S.until=all[b-1].e;else delete S.until;if(a>1)S.from=all[a-1].s;else delete S.from;render(null,true);say("")},
   /* Line n of the whole lesson, in Lines. */
   visit(n){
     if(!lesson)return;
@@ -663,7 +666,7 @@ T.editor={
     const ok=p=>p.L.every(l=>later(l)||l.w.every(w=>T.plain(w).length<2))&&(!any||has(p)||p.L.every(later));
     let n=0;while(n<S.parts.length&&ok(S.parts[n]))n++;
     const mine=S.parts.slice(0,n).flatMap(p=>p.L),all=mine.filter(l=>!later(l)),rest=mine.filter(later);
-    return{parts:n,of:S.parts.length,later:rest,lines:all.map(l=>({...l,w:l.w.map(w=>T.plain(w).join(" "))})),
+    return{parts:n,of:S.parts.length,later:rest,from:all.findIndex(l=>!early(l))+1,lines:all.map(l=>({...l,w:l.w.map(w=>T.plain(w).join(" "))})),
       docs:T.docs(all,rest),notes:[0,1].reduce((s,k)=>s+T.notes(T.doc(all,k)).length,0)};
   }
 };

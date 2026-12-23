@@ -64,13 +64,13 @@ T.cloud={
   recording:(name,file,bytes)=>patient("PUT","recording"+q({name,file}),bytes),
   /* files: [[name, bytes or text]]. keep: clips that are already there, see
      finish in worker/teacher.mjs. The preview changes only when all are there. */
-  save:async function(id,name,count,files,replace,progress,keep){
+  save:async function(id,name,count,files,replace,progress,keep,shown){
     const queue=files.slice();let done=0;
     await Promise.all([0,1,2].map(async()=>{
       while(queue.length){const [file,make]=queue.shift();
         await patient("PUT","upload"+q({id,file}),make());progress(++done,files.length)}
     }));
-    while((await patient("POST","finish",{id,name,count,replace,keep})).more);
+    while((await patient("POST","finish",{id,name,count,replace,keep,...shown})).more);
   }
 };
 })(window.MeerlyTeach);
