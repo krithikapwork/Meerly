@@ -753,3 +753,16 @@ body{overflow-x:hidden}
 .lesson-folder[aria-expanded="true"] .chev svg{transform:rotate(90deg)}
 .folder-lessons{padding-left:18px;margin-left:6px;border-left:2px solid var(--marigold)}
 .folder-lessons[hidden]{display:none}
+
+/* A lesson that is not split into lines yet. */
+#wholeSong{display:none}
+.whole #wholeSong{display:grid;grid-template-columns:1fr 1fr;gap:4px 0;margin:auto 6px;color:#815848;font:600 14px/1.4 system-ui;font-variant-numeric:tabular-nums}
+#wholeSong span:last-child{text-align:right}
+#wholeSong input{grid-column:1/3;width:100%;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none;touch-action:none}
+#wholeSong input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,#721933 var(--at,0%),#eadcc4 var(--at,0%))}
+#wholeSong input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;border:0;background:#721933}
+#wholeSong input::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,#721933 var(--at,0%),#eadcc4 var(--at,0%))}
+#wholeSong input::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:#721933}
+.student #practiceScreen.whole :is(#practiceSetup,#scriptToggle,#checkAll,#clearPortions,#voiceBtn){display:none}
+.student #practiceScreen.whole #lines:not(:has(.line-error)){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.whole #lineTools{justify-content:center}.whole #repeatLesson{margin:0 auto}

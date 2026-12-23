@@ -19,6 +19,9 @@ const STAGED = /^(?:\d{3}\.wav|(?:lines|captions(?:-devanagari)?)\.txt|(?:notes|
 // Never in the folder that students read: these go to originals/<lesson>/.
 const OURS = f => f === "notes.json" || f === "modified.json" || TAKE.test(f);
 const SOURCE = /^[0-9a-f]{8}-recording\.(?:wav|mp3|m4a|aac|ogg|flac|mp4|webm)$/;
+// A lesson that is not split yet: this one file, copied from originals/.
+const FULL = /^000 - full\.(?:wav|mp3|m4a)$/, WHOLE = /^not split yet\s*$/m;
+const fullOf = source => "000 - full." + source.split(".").pop().replace("mp4", "m4a");
 const type = f => /\.wav$/.test(f) ? "audio/wav" : /\.txt$/.test(f) ? "text/plain; charset=utf-8" : "application/octet-stream";
 const rows = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
 const isFolder = r => r[0] === "#", goodFolder = r => typeof r === "string" && /^# [^\s#][^\u0000-\u001f]{0,39}$/.test(r) && r === r.trim();
@@ -127,13 +130,14 @@ async function lessons(bucket) {
   await each([...found.values()].filter(l => !l.count && l.lines), async l => {
     const t = await text(await bucket.get("lessons/" + l.name + "/lines.txt"));
     l.video = /youtu\.?be/i.test(t);
+    if (l.whole = WHOLE.test(t)) return l.count = 1;
     l.count = rows(t).filter(r => /^[\d:.]+\s*[-–]\s*[\d:.]+/.test(r)).length;
   });
   return [...found.values()].filter(l => l.live || l.change)
-    .map(({ name, count, video, live, change }) => {
+    .map(({ name, count, video, live, change, whole = false }) => {
       const now = part[name] || {}, next = change || now, n = change ? change.count : count;
       return { name, count: n, from: next.from || 1, total: Math.max(n, next.total || 0), liveCount: live ? count : 0, liveFrom: now.from || 1, liveTotal: Math.max(count, now.total || 0),
-        video: change ? false : video, live, change };
+        whole: change ? !!change.whole : whole, liveWhole: whole, video: change ? false : video, live, change };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -199,8 +203,9 @@ async function replacing(bucket, id, name, from, files, to) {
 /* keep: {"002.wav": ["003.wav", tag]}: line 2 is line 3 of the version that is
    there now, and was not uploaded again. Kept clips join the upload first, so
    lines can change places. Takes keep their name for good and need no tag. */
-async function finish(bucket, { id, name, count, replace, keep = {}, from: first = 1, total = count }) {
+async function finish(bucket, { id, name, count, replace, keep = {}, from: first = 1, total = count, whole = "" }) {
   if (!goodId(id) || !goodName(name) || !Number.isInteger(count) || count < 1 || count > MAX_LINES ||
+      whole && (!SOURCE.test(whole) || !FULL.test(fullOf(whole)) || count !== 1) ||
       !Number.isInteger(first) || first < 1 || first > count || !Number.isInteger(total) || total < count || total > 5000 ||
       Object.entries(keep).some(([f, k]) => !(/^\d{3}\.wav$/.test(f) || TAKE.test(f)) || !Array.isArray(k) ||
         !(TAKE.test(k[0]) || CLIP.test(k[0]) && k[1] && typeof k[1] === "string")))
@@ -212,16 +217,18 @@ async function finish(bucket, { id, name, count, replace, keep = {}, from: first
     const waiting = kept.length && await lessonAbout(bucket, name), now = (waiting ? PRE : "") + "lessons/" + name + "/";
     const place = f => TAKE.test(f) && !waiting ? "originals/" + name + "/" : now;
     const clips = staged.filter(f => CLIP.test(f)).sort();
-    if (!staged.includes("captions.txt") || clips.length !== count ||
+    if (!staged.includes("captions.txt") || clips.length !== (whole ? 0 : count) ||
+        whole && !(staged.includes("lines.txt") && await bucket.head("originals/" + name + "/" + whole)) ||
         clips.some((f, i) => f !== String(i + 1).padStart(3, "0") + ".wav")) throw new Refused(409, "incomplete");
     if (!replace && ((await all(bucket, to)).length || (await all(bucket, "lessons/" + name + "/")).length)) throw new Refused(409, "exists");
-    const { copies, extra } = await replacing(bucket, id, name, from, staged, to);
+    const { copies, extra } = await replacing(bucket, id, name, from, whole ? [...staged, fullOf(whole)] : staged, to);
+    if (whole) copies.find(c => c[1] === to + fullOf(whole))[0] = "originals/" + name + "/" + whole;
     // Until the new one is complete there is nothing here to publish: "clear".
     return { staged, extra, backups: kept.length, clear: to + "about.json",
       copies: [...kept.map(f => [place(keep[f][0]) + keep[f][0], from + f, TAKE.test(keep[f][0]) ? undefined : keep[f][1]]), ...copies] };
   }, async job => {
     // Written last: only now is this a change that can be seen or published.
-    await put(bucket, to + "about.json", JSON.stringify({ at: job.stamp, id, count, from: first, total }));
+    await put(bucket, to + "about.json", JSON.stringify({ at: job.stamp, id, count, from: first, total, ...(whole && { whole: true }) }));
     await bucket.delete(job.staged.map(f => from + f));
   });
 }
@@ -359,7 +366,7 @@ async function publishLesson(bucket, { id, name, at }) {
     // Students would be asked for lines that this change takes away.
     const asked = Math.max(0, ...(await classes(bucket)).map(c => reach(c.assignment).get(name) || 0));
     if (asked > about.count && asked <= (await lessons(bucket)).find(l => l.name === name).liveCount) throw new Refused(409, "practice");
-    const files = (await all(bucket, from)).map(o => o.key.slice(from.length)).filter(f => STAGED.test(f));
+    const files = (await all(bucket, from)).map(o => o.key.slice(from.length)).filter(f => STAGED.test(f) || FULL.test(f));
     return replacing(bucket, id, name, from, files, to);
   }, async job => {
     const stamp = job.stamp + " " + id;

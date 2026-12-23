@@ -143,7 +143,7 @@ M.playLine=function playLine(idx,fromTimer,turn){
     var wseg=M.seg;
     var to=setTimeout(function(){
       if(M.playing&&wseg===M.seg)
-        M.failStop(idx,{reason:"playback stalled"},waitLine.mediaEl)},20000);
+        M.failStop(idx,{reason:"playback stalled"},waitLine.mediaEl)},M.current.whole?300000:20000);
     waitLine._loadPromise.then(function(ok){
       clearTimeout(to);
       if(!M.playing||wseg!==M.seg)return;

@@ -135,6 +135,14 @@ them reaches students. Lines before the first one are published with the lesson,
 `from line 11` in `lines.txt` tells the student app where to start, so every line keeps
 its number. `shown.json` in the bucket holds `{lesson: {from, total}}` for this page.
 
+**Whole recording for now** (asked after Upload or Record, with the names) saves a
+lesson without lines or words: the recording under `originals/`, a copy of it as
+`000 - full.m4a` (mp3, wav) in the lesson, and `not split yet` in `lines.txt`.
+Other formats and recordings made on the page become wav. It says **Not split yet**
+in Edit; the pencil opens it as a new recording, and saving its lines replaces the
+copy. Its practice is saved as lines 1-200, which means all, so it stays right after
+the split.
+
 **+ Add recording** (under the last line) puts more sound behind the lesson: one or
 several files, or a new recording. Old and new become a new full recording, the old file
 is never touched, and unchanged lines keep their clips. The new lines are split at pauses

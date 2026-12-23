@@ -221,7 +221,7 @@ mode settings in the R2 student app. The teacher link is unchanged.
 - Checking never interrupts sound; clearing the last checked line stops it.
 - **Version numbers:** people see v1.0, then v1.1, v1.2 and so on, set in
   `config.js`, one number for the student app and the teacher page. Every deploy gets
-  the next one, notes in `docs/releases.md` and a GitHub release. The build number (91 for v1.0) is internal: it goes up with every
+  the next one, notes in `docs/releases.md`. The build number (91 for v1.0) is internal: it goes up with every
   release in `sw.js` and the `?v=` links, so phones fetch the new files.
 - **New releases** load by themselves: Meerly checks when it opens, comes back
   into view or returns to home, and reloads only on a quiet home page.
@@ -248,6 +248,9 @@ mode settings in the R2 student app. The teacher link is unchanged.
   Current Lessons start again at the first, also when there is only one.
 - **A lesson can start later than line 1** (`from line 11` in `lines.txt`): earlier
   lines are not shown, in practice ranges either, and the others keep their numbers.
+- **A lesson that is not split yet** (`not split yet` in `lines.txt`, sound in
+  `000 - full.m4a`, mp3 or wav) shows its name, a slider, Loop, speed and Play. There
+  are no lines and no learner's turn. Play all includes it.
 - **At most 12 lines on a card.** A longer lesson, or a longer assigned
   range, becomes parts. A part ends where a sloka ends (its caption finishes
   with `॥` or `||`), or else parts are of even size. In All Lessons,

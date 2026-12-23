@@ -1,8 +1,17 @@
 # Releases
 
 One number for the student app, the teacher page and the lesson service. Every
-deployment gets the next one, newest first. The same notes are on GitHub under
-Releases, where each number points to the exact code.
+deployment gets the next one, newest first.
+
+## v1.2 (23 Dec 2026)
+
+**Teachers**
+- Upload one or many recordings, or record, and choose "Whole recording for now":
+  no cutting and no words. It says "Not split yet" on the Edit page until the lines
+  are done.
+
+**Students**
+- A whole recording opens in a simple player: slider, play, loop and speed.
 
 ## v1.1 (23 Dec 2026)
 

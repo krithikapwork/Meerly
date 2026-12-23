@@ -293,7 +293,8 @@ T.readRange=function(text,total){
   const t=text.trim();if(!t||/^all/i.test(t))return[1,total];
   const m=t.match(RANGE),a=m&&+m[1],b=m&&(m[2]==null?a:+m[2]);return m&&a>=1&&b>=a&&b<=total?[a,b]:null;
 };
-T.rangeText=(a,b,total)=>a===1&&b===total?"all "+total+" lines":(a===b?"line "+a:"lines "+a+"-"+b)+" of "+total;
+T.rangeText=(a,b,total)=>total===1?"1 line":a===1&&b===total?"all "+total+" lines":(a===b?"line "+a:"lines "+a+"-"+b)+" of "+total;
+const MANY=200; // the most lines a lesson can have
 T.checkPractice=function(text,lessons){
   const rows=T.rows(text),items=[],errors=[],warnings=[],ALL=/^all(?:\s+(?:the\s+)?lines?)?$/i,isLines=r=>RANGE.test(r)||ALL.test(r);
   for(let i=0;i<rows.length;i++){
@@ -305,7 +306,13 @@ T.checkPractice=function(text,lessons){
       const near=closest(name,lessons);
       errors.push("There is no lesson called “"+name+"”"+(near?". Did you mean "+near+"?":""));continue;
     }
-    const n=lesson.count||999,f=lesson.from||1,m=said.match(RANGE),start=m?+m[1]:f,end=m?m[2]==null?start:+m[2]:n,some=(a,b)=>a===b?"line "+a:"lines "+a+"-"+b;
+    const n=lesson.count||999,f=lesson.from||1,m=said.match(RANGE);
+    /* Not split yet: 1 to MANY, which is still all of it once there are lines. */
+    if(lesson.whole){
+      if(m&&+m[2]!==MANY)warnings.push(lesson.name+" isn’t split yet, so students get the whole recording");
+      items.push({lessonName:lesson.name,start:1,end:MANY,whole:true});continue;
+    }
+    const start=m?+m[1]:f,end=m&&+m[2]!==MANY?m[2]==null?start:+m[2]:n,some=(a,b)=>a===b?"line "+a:"lines "+a+"-"+b;
     if(!said)warnings.push(lesson.name+" has no lines below it, so students get all lines");
     else if(start<1||end<start||start>n||end<f)warnings.push(lesson.name+" doesn’t have "+some(start,end)+", so students won’t see it. It has "+some(f,n));
     else if(end>n)warnings.push(lesson.name+" has only "+n+(n===1?" line":" lines")+", so students get "+some(start,n));
@@ -317,5 +324,5 @@ T.checkPractice=function(text,lessons){
 /* The saved text as a teacher would type it. */
 T.showPractice=(text,lessons)=>T.rows(text).map((r,i,all)=>{
   const l=i&&lessons.find(l=>l.name===all[i-1]),m=r.match(RANGE);
-  return!m?r:l&&+m[1]===(l.from||1)&&+m[2]===(l.count||999)?"all lines":m[2]===m[1]?m[1]:r}).join("\n");
+  return!m?r:l&&+m[1]===(l.from||1)&&(+m[2]===(l.count||999)||+m[2]===MANY)?"all lines":m[2]===m[1]?m[1]:r}).join("\n");
 })(window.MeerlyTeach);

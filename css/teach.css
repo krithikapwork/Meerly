@@ -141,3 +141,4 @@ dialog p{margin:0 0 12px}dialog input{width:100%;height:48px;font:17px Figtree,s
 }
 @media(max-width:380px){#editor .tools>button{padding:0 5px;font-size:14px}.tools>button svg{width:18px;height:18px}#m0,#m1{min-width:78px}#speed button{width:36px}#speed #rate{width:44px}#how{padding:0 7px}#editor .ends .sq{width:36px}.ends small{min-width:33px}}
 .build{margin:0;padding:8px 16px 20px;text-align:center;font-size:13px;color:var(--dim)}
+#howBox[open]{display:grid;gap:10px}#howBox h2,#howBox p,#howBox input{margin:0}#howBox button{min-height:52px;font-size:17px}#howNames{display:grid;gap:8px;max-height:44dvh;overflow:auto;padding:3px}#howError:empty{display:none}.lesson .todo{color:#7a5410;font-weight:600}

@@ -177,6 +177,12 @@ M.lessonFromFiles=async function lessonFromFiles(name,files,state){
   }
   var fullParsed=linesText&&FS.parseManifest?
       FS.parseManifest(linesText):null;
+  /* Not split into lines yet: one line, the whole file. */
+  if(fullFile&&/^not split yet\s*$/m.test(linesText||"")){
+    var one=M.parseLine(fullFile);
+    return Object.assign(fullBase(),{whole:true,
+      lines:[Object.assign(one,{num:1,caption:"",dur:0})]});
+  }
   // A missing clip would shift every following caption and assignment.
   if(M.useR2&&mediaLines.length&&(
       mediaLines.some(function(line,i){return line.num!==i+1})||
@@ -290,7 +296,7 @@ M.currentLessonCard=function currentLessonCard(list){
   var few=!M.allCurrent;
   rows.forEach(function(r,n){
     if(few&&n>=3)return;
-    var about=r.sections>1?r.sections+" parts":A.label(r.start,r.end);
+    var about=r.lesson.whole||r.end===200?"":r.sections>1?r.sections+" parts":A.label(r.start,r.end);
     var snippet=A.snippet(r.lesson,r.start);
     var row=document.createElement("div");
     row.className="current-row";
@@ -300,7 +306,7 @@ M.currentLessonCard=function currentLessonCard(list){
       (snippet?'<span class="current-snippet">'+esc(snippet)+'</span>':'')+
       CHEV+'</button>';
     var practice=row.querySelector(".current-practice");
-    practice.setAttribute("aria-label","Practice "+r.lesson.name+", "+about);
+    practice.setAttribute("aria-label","Practice "+r.lesson.name+(about?", "+about:""));
     practice.onclick=function(){
       if(M.startLesson)M.startLesson(true,r.lesson,r.start);
       else{M.picked=r.index;M.openLesson(r.index,{start:r.start,end:r.end})}};

@@ -251,6 +251,37 @@ test("lines for later stay with the notes, never in what students read",()=>{
   assert.equal(J(T.docs(L.slice(0,2),back)),J(docs));
   for(const bad of [null,["",""],["","",[],"x"],["","",[],[{s:1,e:3,w:["",""]}]],["","",[],[{s:3,e:9,w:["",""]}]]])assert.equal(T.readLater(bad,2,4).length,0);
 });
+test("a whole recording: saved without lines, published, then split",async()=>{
+  const s=await seed(),B=s.env.LESSONS,ID="31234567-89ab-cdef-0123-456789abcdef",src="0123abcd-recording.m4a",name="Song";
+  const lines="Meerly full-song lesson\n"+src+"\nnot split yet\n",finish=x=>s.call("POST","finish",{id:ID,name,count:1,replace:false,keep:{},whole:src,...x});
+  await B.put("uploads/"+ID+"/captions.txt","\n");await B.put("uploads/"+ID+"/lines.txt",lines);
+  assert.equal((await finish()).body.error,"incomplete"); // the recording is not there yet
+  await B.put("originals/Song/"+src,"SOUND");
+  for(const x of [{whole:"../x.m4a"},{whole:"0123abcd-recording.webm"},{count:2}])assert.equal((await finish(x)).status,400);
+  assert.equal((await finish()).status,200);
+  assert.equal(s.text("preview/lessons/Song/000 - full.m4a"),"SOUND");
+  const get=async()=>(await s.call("GET","home")).body.lessons.find(l=>l.name===name);
+  let l=await get();assert.deepEqual([l.whole,l.liveWhole,l.count,l.live],[true,false,1,false]);
+  assert.equal((await s.call("GET","lesson?name=Song")).body.source,src);
+  let c=await one(s);await s.call("POST","list",{code:CLASS,base:c.base.list,rows:["Old","Song"]});
+  await publish(s,{what:"lesson",name,at:await lessonAt(s,name)});
+  assert.equal(s.text("lessons/Song/000 - full.m4a"),"SOUND");l=await get();assert.deepEqual([l.whole,l.liveWhole,l.count,l.live,l.change],[true,true,1,true,null]);
+  const files=await (await worker.fetch(new Request("https://x.test/?class="+CLASS+"&folder=Song"),s.env)).json();
+  assert.deepEqual(files.map(f=>f.name).sort(),["000 - full.m4a","captions.txt","lines.txt"]);
+  // split later: the lines take its place, the full recording stays with the originals
+  const ID2="41234567-89ab-cdef-0123-456789abcdef";for(const f of ["001.wav","002.wav","captions.txt","lines.txt"])await B.put("uploads/"+ID2+"/"+f,f==="lines.txt"?"Meerly full-song lesson\n"+src+"\n0:00-0:01\n0:01-0:02\n":"x");
+  assert.equal((await s.call("POST","finish",{id:ID2,name,count:2,replace:true,keep:{}})).status,200);
+  l=await get();assert.deepEqual([l.whole,l.liveWhole,l.count],[false,true,2]);
+  await publish(s,{what:"lesson",id:"51234567-89ab-cdef-0123-456789abcdef",name,at:await lessonAt(s,name)});
+  assert.equal(s.text("lessons/Song/000 - full.m4a"),undefined);assert.equal(s.text("lessons/Song/002.wav"),"x");assert.equal(s.text("originals/Song/"+src),"SOUND");
+  l=await get();assert.deepEqual([l.whole,l.liveWhole,l.count],[false,false,2]);
+});
+test("practice of a whole recording is all of it, also once it is split",()=>{
+  const whole=[{name:"Song",count:1,whole:true}],split=[{name:"Song",count:20}],r=T.checkPractice("Song",whole);
+  assert.equal(r.text,"Song\n1-200\n");assert.equal(r.warnings.length,0);assert.equal(T.showPractice(r.text,whole),"Song\nall lines");
+  assert.match(T.checkPractice("Song\n5-9",whole).warnings[0],/isn.t split yet/);
+  const later=T.checkPractice(r.text,split);assert.equal(later.text,"Song\n1-20\n");assert.equal(later.warnings.length,0);assert.equal(T.showPractice(r.text,split),"Song\nall lines");
+});
 test("a range of lines: read, written for students, and checked in practice",()=>{
   const J=JSON.stringify,L=[0,1,2].map(i=>({...T.line(i,i+1),w:["w"+i,""]})),r=t=>J(T.readRange(t,20));
   assert.deepEqual(["11-20","5"," All lines ","","0-3","7-3","5-21","x"].map(r),["[11,20]","[5,5]","[1,20]","[1,20]","null","null","null","null"]);

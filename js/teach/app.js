@@ -151,7 +151,8 @@ function lessonRow(n){
   if(group){const h=icon("dots","Move "+n);h.classList.add("dots");d.append(h);drag(d,h)}
   words.append(mk("div","",n));
   if(l&&T.cloud.owner())words.append(mk("button","link tags",t.join(", ")||"Add tags","Tags for "+n,()=>tagLesson(n)));else if(t.length)words.append(mk("small","",t.join(", ")));
-  if(l&&!l.video&&l.count)words.append(mk("button","link tags sees","Students see "+T.rangeText(l.from,l.count,l.total),"Lines of "+n+" that students see",()=>showLines(l)));
+  if(l&&l.whole)words.append(mk("small","todo","Not split yet"));
+  else if(l&&!l.video&&l.count)words.append(mk("button","link tags sees","Students see "+T.rangeText(l.from,l.count,l.total),"Lines of "+n+" that students see",()=>showLines(l)));
   d.append(words);
   if(l&&!l.live)d.append(tag("New"));else if(l&&l.change)d.append(tag("Changed"));
   if(l)d.append(icon("edit","Edit "+n,()=>openPublished(l)));
@@ -302,7 +303,7 @@ const listRows=(c,d)=>rowsOf(c.rows,d.next).filter(([m,n])=>m!=="gone"||d.gone.i
   const f=isFolder(n),here=f?mk("b","",T.folderName(n)):n;
   return m==="gone"?[m,here,f?"Folder deleted":"Removed"]:m==="new"?d.came.includes(n)?[m,here,f?"New folder":"Added"]:["moved",here,"Moved"]:[m,here]});
 /* The practice and its note as rows, to set live and new side by side. */
-const said=(r,message)=>[...r.items.map(x=>x.lessonName+", "+(x.start===x.end?"line "+x.start:"lines "+x.start+"-"+x.end)),...(message?["Note: "+message]:[])];
+const said=(r,message)=>[...r.items.map(x=>x.lessonName+", "+(x.whole?"whole recording":x.start===x.end?"line "+x.start:"lines "+x.start+"-"+x.end)),...(message?["Note: "+message]:[])];
 const rowsOf=(a,b)=>T.diff(a,b).map(([m,i,j])=>[m,m==="gone"?a[i]:b[j]]);
 const SIGN={gone:"−",new:"+",moved:"↕",same:""},SAY={gone:"Removed",new:"Added",moved:"Moved",same:""};
 function diffRow([m,text,why]){
@@ -333,11 +334,12 @@ function hear(b,label,v){
    Kept, so opening Changes again is quick. */
 const compared=new Map();
 async function lessonDiff(l,box){
+  if(l.whole)return;const first=!l.live||l.liveWhole;
   const id=l.name+"\n"+l.change.at,status=mk("p","empty","Comparing…"),here=()=>box.isConnected&&$("changeBox").open;box.replaceChildren(status);let drawn=false;
   const draw=texts=>{if(!drawn)box.replaceChildren(...texts.map(t=>sideTable(t,n=>visit(l,n))),status);drawn=true};
   try{
     if(!compared.has(id)){
-      const r=await T.compare(l.name,home.classes,!l.live,decode,(n,of,texts)=>{if(!here())return false;draw(texts);status.textContent="Comparing the sound, "+n+" of "+of});
+      const r=await T.compare(l.name,home.classes,first,decode,(n,of,texts)=>{if(!here())return false;draw(texts);status.textContent="Comparing the sound, "+n+" of "+of});
       if(!here())return;
       compared.set(id,r);
     }
@@ -345,12 +347,12 @@ async function lessonDiff(l,box){
     if(!r)return status.textContent="This lesson isn’t in a class, so it can’t be compared";
     draw(r.texts);
     if(!r.sounds.length)return status.textContent=r.texts.length?"The sound is the same":l.live&&l.from!==l.liveFrom?"Only which lines students see":"Nothing changes for students";
-    status.remove();if(l.live)box.append(mk("h4","","Sound"));
+    status.remove();if(!first)box.append(mk("h4","","Sound"));
     box.append(...r.sounds.map(x=>{
       const d=mk("div","heard"),v=x.now||x.old,n=x.now?x.to:x.from,t=x.now?mk("button","link",null,"Edit line "+n,()=>visit(l,n-1)):mk("span","");
-      t.append(mk("b","",n+(!l.live||x.old&&x.now?"":x.now?" added":" removed")+(x.again?", recorded again":"")+" "),v.w[0]||v.w[1]);d.append(t);
+      t.append(mk("b","",n+(first||x.old&&x.now?"":x.now?" added":" removed")+(x.again?", recorded again":"")+" "),v.w[0]||v.w[1]);d.append(t);
       const button=(label,v)=>{const b=mk("button","",label,label+", line "+n,()=>hear(b,label,v));d.append(b)};
-      if(x.old)button("Play old",x.old);if(x.now)button(l.live?"Play new":"Play",x.now);return d}));
+      if(x.old)button("Play old",x.old);if(x.now)button(first?"Play":"Play new",x.now);return d}));
   }catch(e){status.textContent=e.message;status.className="bad";box.append(status)}
 }
 /* Lines that students are asked to practise now must stay until that has changed. */
@@ -360,7 +362,7 @@ function shrinks(l){
 }
 function waiting(){
   const many=home.classes.length>1,out=[],of=c=>many?className(c.code)+": ":"";
-  for(const l of home.lessons)if(l.change)out.push({title:l.name,tag:l.live?"Changed":"New",text:[l.from>1||l.total>l.count||l.live&&(l.liveFrom>1||l.liveTotal>l.liveCount)?"Students see "+T.rangeText(l.from,l.count,l.total)+(l.live?". Live now: "+T.rangeText(l.liveFrom,l.liveCount,l.liveTotal):""):lines(l.count)],lesson:l,wait:shrinks(l),undo:()=>undoLesson(l),x:{what:"lesson",name:l.name,at:l.change.at}});
+  for(const l of home.lessons)if(l.change)out.push({title:l.name,tag:l.live?"Changed":"New",text:[l.whole?"Whole recording, not split yet":l.liveWhole?lines(l.count)+". Live now: the whole recording":l.from>1||l.total>l.count||l.live&&(l.liveFrom>1||l.liveTotal>l.liveCount)?"Students see "+T.rangeText(l.from,l.count,l.total)+(l.live?". Live now: "+T.rangeText(l.liveFrom,l.liveCount,l.liveTotal):""):lines(l.count)],lesson:l,wait:shrinks(l),undo:()=>undoLesson(l),x:{what:"lesson",name:l.name,at:l.change.at}});
   for(const c of home.classes){
     if(c.practice){
       const r=T.checkPractice(c.next.assignment,home.lessons),first=r.items.filter(x=>{const l=find(x.lessonName);return!isLive(x.lessonName)||l.change&&x.end>l.liveCount&&x.end<=l.count}).map(x=>x.lessonName).filter((n,i,a)=>a.indexOf(n)===i);
@@ -419,6 +421,69 @@ async function decode(bytes,like){
   throw last;
 }
 const extension=f=>{const m=/\.(wav|mp3|m4a|aac|ogg|flac|mp4|webm)$/i.exec(f);return m?m[1].toLowerCase():""};
+/* ---- new lessons from files or a recording: whole for now, or split now ---- */
+const PLAYS={m4a:"m4a",mp4:"m4a",mp3:"mp3",wav:"wav"};
+/* Asks for the names and what to do. items: [{name}]. Resolves to "whole", "split" or "". */
+function askHow(items){
+  return new Promise(done=>{
+    const d=$("howBox");let out="";
+    $("howTitle").textContent=items.length>1?items.length+" new lessons":"New lesson";$("howError").textContent="";
+    $("howNames").replaceChildren(...items.map((x,i)=>{const f=mk("input","");f.value=x.name;f.setAttribute("aria-label",items.length>1?"Name "+(i+1):"Name");f.oninput=()=>x.name=f.value.trim();return f}));
+    const go=kind=>{
+      const bad=items.findIndex((x,i)=>T.nameProblem(x.name)||taken(x.name)||items.findIndex(y=>y.name.toLowerCase()===x.name.toLowerCase())!==i);
+      if(kind==="whole"&&bad>=0){const n=items[bad].name;$("howError").textContent=T.nameProblem(n)||(taken(n)?"There is already a lesson called "+n:"Two lessons are called "+n);$("howNames").children[bad].focus();return}
+      out=kind;d.close()};
+    $("howWhole").onclick=()=>go("whole");$("howSplit").onclick=()=>go("split");$("howNo").onclick=()=>d.close();
+    d.onclose=()=>done(out);d.showModal();
+  });
+}
+const taken=n=>!!home&&home.lessons.some(l=>l.name.toLowerCase()===n.toLowerCase());
+/* A file this device can't play is no lesson. No answer is no verdict. */
+const playable=bytes=>new Promise(yes=>{
+  const a=new Audio(),url=URL.createObjectURL(new Blob([bytes])),end=ok=>{clearTimeout(t);a.onloadedmetadata=a.onerror=null;a.removeAttribute("src");URL.revokeObjectURL(url);yes(ok)},t=setTimeout(()=>end(true),6000);
+  a.onloadedmetadata=()=>end(true);a.onerror=()=>end(false);a.preload="metadata";a.src=url;a.load();
+});
+/* items: [{name, ext, folder, bytes()}]. Each is saved by itself, so one that
+   fails doesn't stop the others. Resolves to the names that were saved. */
+async function saveWhole(items){
+  const saved=[],bad=[];let go=true,awake=null;
+  const tell=t=>{$("busyText").textContent=t};
+  $("busyStop").hidden=items.length<2;$("busyStop").onclick=()=>{go=false;$("busyStop").hidden=true;tell("Stopping after this one…")};
+  tell("Saving…");$("busy").showModal();
+  try{awake=await navigator.wakeLock.request("screen")}catch(e){}
+  try{
+    for(const x of items){
+      if(!go){bad.push([x.name,"stopped"]);continue}
+      tell("Saving "+(items.length>1?(saved.length+bad.length+1)+" of "+items.length+": ":"")+x.name);
+      try{
+        let bytes=await x.bytes(),ext=PLAYS[x.ext];
+        if(!ext||x.rec){const s=await decode(bytes).catch(()=>null);if(!s||!s.pcm.length)throw new Error("this file can’t be opened");bytes=T.wav(s.pcm,s.rate,0,s.pcm.length/s.rate);ext="wav"}
+        else if(!await playable(bytes))throw new Error("this file can’t be opened");
+        if(bytes.byteLength>ONLINE)throw new Error("too big, more than 95 MB");
+        const source=crypto.randomUUID().slice(0,8)+"-recording."+ext;
+        if(!await online(async()=>{
+          await T.cloud.recording(x.name,source,bytes);
+          await T.cloud.save(crypto.randomUUID(),x.name,1,[["captions.txt",()=>"\n"],["lines.txt",()=>"Meerly full-song lesson\n"+source+"\nnot split yet\n"]],false,()=>{},{},{whole:source});return true}))throw new Error("not signed in");
+        saved.push(x);
+      }catch(e){bad.push([x.name,e.message])}
+    }
+    if(saved.length){
+      tell("Saving…");take(await T.cloud.home());
+      for(let n=0;group;n++){
+        let rows=group.next.rows;const mine=saved.filter(x=>!group.next.lessons.includes(x.name));if(!mine.length)break;
+        for(const f of new Set(mine.map(x=>x.folder||"")))rows=T.placeIn(rows,f,mine.filter(x=>(x.folder||"")===f).map(x=>x.name));
+        try{took(await T.cloud.list({code:group.code,base:group.base.list,rows}));break}
+        catch(e){if(n>4||e.code!=="changed")throw e;take(await T.cloud.home())}
+      }
+      saved.forEach(x=>{if(x.folder)opened.add(keyOf(x.folder))});
+    }
+  }catch(e){bad.push(["The class list",e.message])}
+  $("busy").close();$("busyStop").hidden=true;if(awake)awake.release().catch(()=>{});
+  show3(view);
+  note([saved.length===1?saved[0].name+" is saved. See it in Preview":saved.length?saved.length+" lessons are saved. See them in Preview":"",...bad.map(([n,why])=>n+": "+why)].filter(Boolean).join(". "),!!bad.length);
+  if(items.length===1&&saved.length&&T.cloud.owner())tagLesson(saved[0].name);
+  return saved;
+}
 function begin(x,sound,again){
   const l=x.from&&home&&find(x.from);lesson=x;note("");told();$("undoAll").hidden=!(l&&l.live);
   forward("editor");T.editor.open(x,sound.pcm,sound.rate,again)}
@@ -430,11 +495,11 @@ async function busy(work,failed){
 const inOrder=files=>[...files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
 const titleOf=f=>f.name.replace(/\.[^.]+$/,"").trim()||"New lesson";
 /* Several files: each waits under On this device as a lesson of its own. */
-async function addMany(files){
+async function addMany(files,names){
   const bad=[],t=Date.now();let n=0;
-  for(const f of files){
+  for(const [i,f] of files.entries()){
     note("Adding "+(n+bad.length+1)+" of "+files.length+"…");
-    const x={id:crypto.randomUUID(),name:titleOf(f),folder:into,ext:extension(f.name),size:f.size,updated:t-n};
+    const x={id:crypto.randomUUID(),name:names[i]||titleOf(f),folder:into,ext:extension(f.name),size:f.size,updated:t-n};
     try{const bytes=await f.arrayBuffer();if(!(await decode(bytes)).pcm.length)throw new Error("empty");await T.store.saveSound(x.id,bytes);await T.store.save(x);n++}
     catch(e){await T.store.remove(x.id).catch(()=>{});bad.push(f.name)}
   }
@@ -442,13 +507,15 @@ async function addMany(files){
   await paintDrafts();if(n)$("draftBox").scrollIntoView({block:"center"});
   note((n?n+(n===1?" lesson is":" lessons are")+" under On this device. Open each one to finish it":"")+(bad.length?(n?". ":"")+"Couldn’t add "+bad.join(", "):""),!!bad.length);
 }
-$("file").onchange=e=>{
+$("file").onchange=async e=>{
   const all=inOrder(e.target.files),f=all[0];e.target.value="";if(!f)return;$("add").close();
-  if(all.length>1)return addMany(all);
+  const folder=into,items=all.map(f=>({name:titleOf(f),ext:extension(f.name),folder,bytes:()=>f.arrayBuffer()})),how=await askHow(items);
+  if(!how)return;if(how==="whole")return saveWhole(items);
+  if(all.length>1)return addMany(all,items.map(x=>x.name));
   busy(async()=>{
     const bytes=await f.arrayBuffer(),sound=await decode(bytes);
     if(!sound.pcm.length)throw new Error("empty");
-    const x={id:crypto.randomUUID(),name:titleOf(f),folder:into,ext:extension(f.name),size:bytes.byteLength,updated:Date.now()};
+    const x={id:crypto.randomUUID(),name:items[0].name||titleOf(f),folder,ext:extension(f.name),size:bytes.byteLength,updated:Date.now()};
     try{await T.store.saveSound(x.id,bytes)}catch(err){}
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
     begin(x,sound);
@@ -480,6 +547,12 @@ $("addRec").onclick=async()=>{
     sure:()=>ask({title:"Delete this recording?",button:"Delete"}),
     check:async(bytes,ext)=>{x.ext=ext;x.bytes=bytes;return true}});
   if(!ok&&!x.bytes){await T.store.remove(x.id).catch(()=>{});return}
+  /* Kept on this device whatever the answer is, until it is saved online. */
+  await T.store.save(x).catch(()=>{});
+  const all=x.bytes||await new Blob(await T.store.pieces(x.id+"/c")).arrayBuffer(),it={name:x.name,ext:x.ext,folder:x.folder,rec:true,bytes:async()=>all},how=await askHow([it]);
+  if(it.name)x.name=it.name;
+  if(how==="whole"){if((await saveWhole([it])).length)await T.store.remove(x.id).catch(()=>{});return paintDrafts()}
+  if(!how){delete x.bytes;await T.store.save(x).catch(()=>{});await paintDrafts();return note(x.name+" is under On this device")}
   busy(()=>made(x),"Couldn’t open this recording. It is still under On this device");
 };
 async function made(x){
@@ -552,6 +625,11 @@ async function openPublished(l,line){
     const d=await online(()=>T.cloud.lesson(l.name));if(!d)return;
     const C=window.MeerlyCaptions,words=[C.parse(d.captions),C.parse(d.devanagari)],times=d.lines.split(/\r?\n/).map(window.MeerlyTime.parseRow).filter(Boolean);
     const x={id:crypto.randomUUID(),name:l.name,from:l.name,at:l.change?l.change.at:"",clean:true,updated:Date.now()};let sound,L,bytes;
+    if(l.whole){
+      if(!d.source)throw new Error("empty");
+      bytes=await T.cloud.file(l.name,d.source);sound=await decode(bytes);x.ext=extension(d.source);x.size=bytes.byteLength;x.source=d.source;x.sourceName=l.name;
+      await T.store.saveSound(x.id,bytes).catch(()=>{});return begin(x,sound);
+    }
     const again=T.readModified(d.modified,d.source&&times.length?times.length:d.clips.length);
     if(d.source&&times.length){
       bytes=await T.cloud.file(l.name,d.source);sound=await decode(bytes);

@@ -12,7 +12,7 @@
   /* Where the sound is in the active line, from 0 to 1, and where a paused
      line carries on: its number, whose turn it was, and that place. */
   let readAt=0,held=null;
-  const repeats=()=>({along:0,repeat:1,twice:2})[M.mode()];
+  const repeats=()=>M.current?.whole?0:({along:0,repeat:1,twice:2})[M.mode()];
 
   const usable=()=>M.current.lines.flatMap((l,i)=>l.sel&&!l.error?[i]:[]);
   let checked=new Set();
@@ -218,7 +218,7 @@
   };
   M.showWave=async function(line){
     const wave=line.wave;
-    if(!wave||line.segment)return;
+    if(!wave||line.segment||M.current.whole)return;
     try{
       if(!line.waveBars)line.waveBars=M.wavBars(await (await fetch(line.url)).arrayBuffer());
       if(!line.waveBars||line.wave!==wave)return;
@@ -346,6 +346,22 @@
     return wave;
   }
 
+  /* A lesson that is not split into lines yet: its name, a slider and the time. */
+  const song=document.createElement("div"),slider=document.createElement("input"),now=document.createElement("span"),long=document.createElement("span");
+  const clock=s=>Number.isFinite(s)&&s>0?Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0"):"0:00";
+  let sliding=false;
+  song.id="wholeSong";slider.type="range";slider.min=0;slider.max=1000;slider.step=1;slider.setAttribute("aria-label","Place in the song");
+  song.append(slider,now,long);$("lines").before(song);
+  function paintSong(at){
+    const m=M.current.lines[0]?.mediaEl,all=m?.duration;
+    if(!sliding)slider.value=Math.round(at*1000);else at=slider.value/1000;
+    slider.style.setProperty("--at",at*100+"%");slider.disabled=!(all>0);
+    now.textContent=clock(at*all);long.textContent=all>0?clock(all):"";
+    slider.setAttribute("aria-valuetext",now.textContent+" of "+long.textContent);
+  }
+  slider.oninput=()=>{sliding=true;paintSong(0)};
+  slider.onchange=()=>{sliding=false;const line=M.current.lines[0];if(line?.wave)moveTo(line,0,Math.min(.999,slider.value/1000));M.refreshButtons()};
+
   /* Set by Play all on the home page: go on to the next lesson after the last
      checked line, unless Loop is on. */
   let playAll=false,oneLesson=false; // oneLesson: only the parts of this one
@@ -471,7 +487,7 @@
     for(const [id,step,word] of [["prevCard",-1,"Previous"],["nextCard",1,"Next"]]){
       const card=beside(step);
       $(id).style.visibility=card?"":"hidden";
-      if(card)$(id).setAttribute("aria-label",word+": "+card.lesson.name+(card.start?", "+window.MeerlyAssignment.label(card.start,card.end):""));
+      if(card)$(id).setAttribute("aria-label",word+": "+card.lesson.name+(card.start&&!card.lesson.whole?", "+window.MeerlyAssignment.label(card.start,card.end):""));
     }
   };
   function openCard(card){
@@ -523,6 +539,7 @@
   }
 
   M.openSetup=function(){
+    $("practiceScreen").classList.toggle("whole",!!M.current.whole);sliding=false;
     pos=-1;turnNow=0;wanted=dragging=held=null;
     checked=new Set(usable());
     M.current.lines.forEach((line,i)=>{
@@ -543,6 +560,7 @@
       line.el.append(line.go,line.wave);
       paintTrim(line);
       if(line.waveBars)M.showWave(line);
+      if(M.current.whole)line.mediaEl?.addEventListener("loadedmetadata",()=>{if(M.current.lines[0]===line&&!M.playing)M.refreshButtons()});
     });
     M.paintArrows();
     if(arriving===M.current&&M.current.type!=="youtube")setTimeout(()=>{
@@ -560,15 +578,17 @@
   };
 
   M.phaseText=function(){
+    if(M.playing&&M.current.whole)return "";
     if(M.playing)return !repeats()?"Recite along":!turnNow?"Listen":
       "Your turn"+(repeats()>1?" · "+turnNow+" of 2":"");
     if(wanted!==null&&M.current.lines[wanted]?.ready===false)
-      return "Line "+(wanted+1)+" is still loading";
+      return M.current.whole?"Still loading":"Line "+(wanted+1)+" is still loading";
     return "";
   };
   M.paintSetup=function(){
     paintWhole();
     paintPart();
+    if(M.current.whole&&!M.playing)paintSong(heldIdx()===0?held.at:0);
     if(!M.playing&&$("playLabel").textContent!=="Loading…")
       $("playLabel").textContent=heldIdx()<0?"Play":"Resume";
     const some=playable().length>0,every=some&&allChecked();
@@ -592,6 +612,7 @@
     readAt=line.start+clamp(fraction,0,1)*(line.end-line.start);
     if(dragging?.wave===line.wave&&dragging.at!==undefined)return;
     line.wave.style.setProperty("--read",100*readAt+"%");
+    if(M.current.whole)paintSong(readAt);
   };
 
   // The three choices sit on the practice screen instead of in settings.
