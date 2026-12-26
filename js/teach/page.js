@@ -93,4 +93,17 @@ M.tidy=function(text){
   return t.split(/\r?\n/).map(r=>r.replace(/[^\u0900-\u097f\s-]|[\u0964-\u0970]/g," ").split(/\s+/).filter(w=>/[\u0904-\u0939\u0950]/.test(w)).join(" ").replace(/^[\s-]+|[\s-]+$/g,""))
     .filter(r=>(r.match(/[\u0904-\u0939\u0950]/g)||[]).length>2||/ॐ/.test(r));
 };
+/* The same for words in English letters. Marks over and under them are left out. */
+M.tidyEnglish=function(text){
+  return String(text||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\u2018\u2019]/g,"'").split(/\r?\n/)
+    .map(r=>r.replace(/[^A-Za-z'\s-]/g," ").split(/\s+/).filter(w=>/[A-Za-z]/.test(w)).join(" ").replace(/^[\s-]+|[\s-]+$/g,""))
+    .filter(r=>(r.match(/[A-Za-z]/g)||[]).length>2);
+};
+/* A page can have both. like: 0 English, 1 Devanagari, for when neither is only a few letters. */
+M.choose=function(text,like){
+  const both=[M.tidyEnglish(text),M.tidy(text)],n=both.map(r=>r.join("").replace(/[\s-]/g,"").length),few=(n[0]+n[1])*.15;
+  return both[Math.min(...n)>few?like:n[1]>n[0]?1:0];
+};
+/* 1 when words are mostly in Devanagari. */
+M.script=t=>(String(t).match(/[\u0900-\u097f]/g)||[]).length>(String(t).match(/[A-Za-z]/g)||[]).length?1:0;
 })(typeof self!=="undefined"?self.MeerlyPage={}:globalThis.MeerlyPage={});

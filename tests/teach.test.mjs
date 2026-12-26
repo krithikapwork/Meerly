@@ -555,3 +555,12 @@ test("volume: lessons end up alike, once, and only the volume changes",()=>{
   assert.equal(T.sameSound(p,q),false);assert.equal(T.sameButVolume(p,q),true);
   assert.equal(T.sameButVolume(p,{pcm:Float32Array.from({length:rate},(_,i)=>Math.sin(i*.23)*.1),rate}),false);
 });
+
+test("a page is read in Devanagari or in English letters",()=>{
+  const P=globalThis.MeerlyPage;
+  const en="Shuklambaradharam vishnum\nśaśivarṇaṃ caturbhujam |\n|| 1 ||\n\nHari-om 'smi 12 u",dev="शशिवर्णं चतुर्भुजम् ।\nनमो नमः ॥";
+  assert.deepEqual(plain(P.choose(en,1)),["Shuklambaradharam vishnum","sasivarnam caturbhujam","Hari-om 'smi u"]);
+  assert.deepEqual(plain(P.choose(dev+"\nab",0)),["शशिवर्णं चतुर्भुजम्","नमो नमः"]);
+  assert.equal(P.choose(dev+"\n"+en,1).length,2);assert.equal(P.choose(dev+"\n"+en,0).length,3);
+  assert.deepEqual([P.script(en),P.script(dev),P.script("")],[0,1,0]);
+});

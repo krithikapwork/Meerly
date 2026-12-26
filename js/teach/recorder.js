@@ -4,7 +4,19 @@ const $=i=>document.getElementById(i);
 /* m4a where the browser can: every phone opens it. */
 const KINDS=[["audio/mp4;codecs=mp4a.40.2","m4a"],["audio/mp4","m4a"],["audio/webm;codecs=opus","webm"]];
 const kind=()=>KINDS.find(k=>window.MediaRecorder&&MediaRecorder.isTypeSupported(k[0]))||["","m4a"];
+const BLOCKED=/iPhone|iPad|Macintosh/.test(navigator.userAgent)&&/Safari/.test(navigator.userAgent)&&!/Chrome|CriOS|FxiOS/.test(navigator.userAgent)?
+  "Safari is blocking the microphone. Open the page menu beside the address, then the settings for this website, and allow the microphone":"Allow the microphone for this page in your browser’s settings, then try again";
 const HUSH=URL.createObjectURL(new Blob([T.wav(new Float32Array(240),24000,0,.01)],{type:"audio/wav"}));
+/* Safari keeps one setting for all sound of the page, and the student app in the
+   preview sets it to playing only: then the microphone is refused. */
+function sound(use){
+  for(const w of [...[...document.querySelectorAll("iframe")].map(f=>f.contentWindow),window])try{if(w.navigator.audioSession)w.navigator.audioSession.type=use}catch(e){}
+}
+/* Without the phone's own clean-up, which is made for calls and spoils singing. */
+async function listen(){
+  try{return await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  catch(e){if(e.name==="NotAllowedError"||e.name==="NotFoundError")throw e;return navigator.mediaDevices.getUserMedia({audio:true})}
+}
 /* Resolves to what check made of the recording, or null.
    o: {title, text, now: start at once, chunk(bytes,n,ext): each few seconds,
    check(bytes,ext): may refuse with an error, hear: play it and ask to keep it, sure(): cancel?}
@@ -19,19 +31,18 @@ T.record=function(o){
       d.classList.toggle("still",s!=="on");$("recPlay").hidden=s!=="heard";
       const [a,b]=LABEL[s];$("recSide").hidden=!a;$("recSide").textContent=a;$("recMain").textContent=b;$("recMain").disabled=s==="wait"||s==="busy";
     }
-    function quietly(){if(stream)stream.getTracks().forEach(t=>{t.onmute=t.onended=null;t.stop()});if(ctx)ctx.close().catch(()=>{});if(lock)lock.release().catch(()=>{});stream=ctx=ear=lock=null}
+    function quietly(){if(stream)stream.getTracks().forEach(t=>{t.onmute=t.onended=null;t.stop()});if(ctx)ctx.close().catch(()=>{});if(lock)lock.release().catch(()=>{});if(stream)sound("auto");stream=ctx=ear=lock=null}
     function finish(v){if(!open)return;open=false;if(mr&&mr.state!=="inactive"){mr.onstop=null;mr.stop()}quietly();au.pause();d.close();saved.then(()=>done(v))}
     async function start(){
       $("recError").textContent="";sec=0;parts=[];to("wait");au.pause();
       try{ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
       try{
         if(!navigator.mediaDevices||!window.MediaRecorder)throw new Error("none");
-        /* The phone's own clean-up is made for calls and spoils singing. */
-        stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+        sound("play-and-record");stream=await listen();
         if(!open)return quietly();
         mr=new MediaRecorder(stream,{...(type?{mimeType:type}:{}),audioBitsPerSecond:128000});
-      }catch(e){quietly();to("idle");
-        return $("recError").textContent=e.name==="NotAllowedError"?"Allow the microphone for this page in your browser’s settings, then try again":e.name==="NotFoundError"?"No microphone found":"This browser can’t record. Upload a recording"}
+      }catch(e){quietly();sound("auto");to("idle");
+        return $("recError").textContent=e.name==="NotAllowedError"?BLOCKED:e.name==="NotFoundError"?"No microphone found":"This browser can’t record. Upload a recording"+(e.message==="none"?"":" ("+(e.name||"error")+")")}
       let n=0;
       mr.ondataavailable=e=>{if(!e.data.size)return;parts.push(e.data);if(o.chunk){const k=++n;saved=saved.then(()=>e.data.arrayBuffer()).then(b=>o.chunk(b,k,ext)).catch(()=>{})}};
       mr.onstop=heard;

@@ -61,7 +61,8 @@ letters), Use these words. More pages can be added. `page.js` removes
 shade, levels the rows of a bent page and scales the letters; `reader-worker.js` runs
 Tesseract with its Devanagari letters (Apache 2.0), all on the device. On two real
 photos of a book 2 to 4 letters in 100 were wrong, mostly under the shine of a lamp.
-It reads Devanagari only and writes the English from it. The first time it downloads
+It reads Devanagari, and writes the English from it, or English letters, and leaves the
+Devanagari as it is. On a page with both it takes the script of the Text tab. The first time it downloads
 about 22 MB. Not yet tried on a real iPhone.
 
 After Auto generate replaces words, those lines are green and say what they were,

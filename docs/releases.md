@@ -3,6 +3,12 @@
 One number for the student app, the teacher page and the lesson service. Every
 deployment gets the next one, newest first.
 
+## v1.8 (Dec 26, 2026)
+
+- Teacher page: words in English letters can be read from a photo, screenshot or PDF.
+- Teacher page: recording in Safari no longer fails after looking at Live or Preview
+  (to be confirmed on an iPhone), and a refused microphone says what to do.
+
 ## v1.7 (Dec 26, 2026)
 
 - Teacher page: lessons are saved at about the same volume. Recordings are kept as they are.

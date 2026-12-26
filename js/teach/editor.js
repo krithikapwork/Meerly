@@ -627,9 +627,9 @@ T.editor={
     const add=L().length-n;say("Added "+add+(add===1?" line":" lines")+". Students don’t see "+(add===1?"it":"them")+" yet",true);
   },
   auto(){split();if(L().length>1)tab(2)},
-  where:()=>({n0:first(),count:L().length,cur:S.cur}),
+  where:()=>({n0:first(),count:L().length,cur:S.cur,k:S.k}),
   /* How many of these lines have words, in this script or in either. */
-  worded:(list,any)=>list.filter(i=>(any?[0,1]:[S.k]).some(k=>T.plain(L()[i].w[k]).length)).length,
+  worded:(list,any,only)=>list.filter(i=>(only!=null?[only]:any?[0,1]:[S.k]).some(k=>T.plain(L()[i].w[k]).length)).length,
   hush:()=>{stop();save()},
   /* New words for some lines, in the script on the screen. One Undo. */
   redo(found){
@@ -639,10 +639,10 @@ T.editor={
     say(n===1?(news.length?"New words on line ":"It heard the same words on line ")+(first()+found[0][0]+1):news.length?"New words on "+news.length+" of "+n+" lines":"It heard the same words on every line",true)},
   /* All the words of this part, in both scripts. One Undo. */
   put(texts){
-    keep();const c=texts.map(T.chunks);
+    keep();const c=texts.map(t=>t==null?null:T.chunks(t));
     if(L().length>1&&!P.moved&&c[0].length>1&&!L().some(l=>l.w.some(Boolean))){P.L=T.atPauses(quiet,P.a,P.b,c[0].length);S.cur=0}
-    both(k=>{P.src[k]=c[k].length>1?c[k]:null;P.txt[k]=texts[k];T.fill(L(),c[k],k)});
-    S.k=1;render();say("");
+    both(k=>{if(!c[k])return;P.src[k]=c[k].length>1?c[k]:null;P.txt[k]=texts[k];T.fill(L(),c[k],k)});
+    S.k=c[1]?1:0;render();say("");
   },
   draft(found){
     if(!found.length)return;

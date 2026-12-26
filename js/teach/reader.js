@@ -12,16 +12,16 @@ function talk(w,message,move,progress){
 }
 async function ready(){
   if(worker)return worker;
-  const engine=await T.modelFile(ENGINE),letters=await T.modelFile(LETTERS),w=new Worker("js/teach/reader-worker.js");
+  const engine=await T.modelFile(ENGINE),letters=await T.modelFile(LETTERS),w=new Worker("js/teach/reader-worker.js?v="+encodeURIComponent(window.MEERLY_BUILD||""));
   try{await talk(w,{engine,letters})}catch(e){w.terminate();throw e}
   return worker=w;
 }
 T.canRead=()=>worker?Promise.resolve(true):T.store.has(LETTERS).catch(()=>false);
 const end=()=>{if(worker){worker.terminate();worker=null}};
-async function read(canvas,progress){
+async function read(canvas,like,progress){
   const w=await ready(),g=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data,grey=new Uint8Array(canvas.width*canvas.height);
   for(let i=0;i<grey.length;i++)grey[i]=g[i*4]*.3+g[i*4+1]*.59+g[i*4+2]*.11;
-  try{return(await talk(w,{grey,w:canvas.width,h:canvas.height},[grey.buffer],progress)).rows}catch(e){end();throw e}
+  try{return(await talk(w,{grey,like,w:canvas.width,h:canvas.height},[grey.buffer],progress)).rows}catch(e){end();throw e}
 }
 
 /* ---- the picture: {w, h, draw(ctx, w, h)}, one for each page ---- */
@@ -98,14 +98,16 @@ $("photoRead").onclick=async()=>{
   if(!page||working)return;
   const me=++run,c=document.createElement("canvas"),w=(box[2]-box[0])*page.width,h=(box[3]-box[1])*page.height;c.width=Math.max(1,w);c.height=Math.max(1,h);
   c.getContext("2d").drawImage(page,box[0]*page.width,box[1]*page.height,w,h,0,0,c.width,c.height);
+  /* A page with both scripts: the one read so far, or the one on the Text tab. */
+  const had=$("photoWords").value.trim(),like=had?MeerlyPage.script(had):T.editor.where().k;
   working=true;for(const b of ["photoRead","photoBack","photoNext"])$(b).disabled=true;
   say(await T.canRead()?"Reading…":"Getting ready. The first time, it downloads about 22 MB");
   try{
-    const rows=await T.online(()=>read(c,n=>{if(me===run)say("Reading… "+Math.round(n)+"%")}));
+    const rows=await T.online(()=>read(c,like,n=>{if(me===run)say("Reading… "+Math.round(n)+"%")}));
     if(me!==run)return;
     if(!rows)return say("");
-    if(!rows.length)return say("No Devanagari words found. Move the frame, or try a sharper photo",true);
-    const t=$("photoWords"),more=!!t.value.trim();t.value=[t.value.trim(),rows.join("\n")].filter(Boolean).join("\n");step(2);
+    if(!rows.length)return say("No words found. Move the frame, or try a sharper photo",true);
+    const t=$("photoWords"),more=!!t.value.trim();t.value=[t.value.trim(),rows.join("\n")].filter(Boolean).join("\n");t.lang=MeerlyPage.script(t.value)?"sa":"en";step(2);
     /* The page stays above its words, to compare. */
     if(!more)seen.replaceChildren();seen.append(c);seen.className="p2";
     t.scrollTop=more?t.scrollHeight:0;seen.scrollTop=more?c.offsetTop-seen.offsetTop:0;
@@ -129,9 +131,10 @@ function fit(){const up=vv&&d.open&&vv.height<innerHeight*.8&&vv.scale<1.05;d.st
 if(vv){vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit)}
 $("photoUse").onclick=async()=>{
   const rows=T.rows($("photoWords").value);if(!rows.length)return say("There are no words",true);
-  const lost=T.editor.worded(Array.from({length:T.editor.where().count},(_,i)=>i),true);
+  /* English words leave the Devanagari ones as they are. */
+  const k=MeerlyPage.script(rows.join(" ")),lost=T.editor.worded(Array.from({length:T.editor.where().count},(_,i)=>i),true,k?null:0);
   if(lost&&!await T.ask({title:"Use these words?",text:"This replaces the words on "+lost+(lost===1?" line":" lines")+".",button:"Replace"}))return;
-  d.close();T.editor.put([rows.map(T.english).join("\n"),rows.join("\n")]);
+  d.close();T.editor.put(k?[rows.map(T.english).join("\n"),rows.join("\n")]:[rows.join("\n"),null]);
 };
 addEventListener("resize",()=>{if(d.open)paint()});
 })(window.MeerlyTeach);
