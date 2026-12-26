@@ -48,11 +48,17 @@ T.sideBySide=function(a,b){
 };
 /* Two recordings of a line are the same when they are as long and sound alike:
    saving again changes the samples a little, never by this much. */
-T.sameSound=function(a,b){
+T.sameSound=function(a,b,near=.1){
   if(Math.abs(a.pcm.length/a.rate-b.pcm.length/b.rate)>.03||a.rate!==b.rate)return false;
   const n=Math.min(a.pcm.length,b.pcm.length);let off=0,all=0;
   for(let i=0;i<n;i++){off+=Math.abs(a.pcm[i]-b.pcm[i]);all+=Math.abs(a.pcm[i])}
-  return off<=all*.1+n*1e-4;
+  return off<=all*near+n*1e-4;
+};
+/* The same recording, only louder or softer. */
+T.sameButVolume=function(a,b){
+  const n=Math.min(a.pcm.length,b.pcm.length);let ab=0,aa=0;
+  for(let i=0;i<n;i++){ab+=a.pcm[i]*b.pcm[i];aa+=a.pcm[i]*a.pcm[i]}
+  const by=aa?ab/aa:0;return by>0&&T.sameSound({pcm:a.pcm.map(x=>x*by),rate:a.rate},b,.25);
 };
 const get=async(url,kind)=>{
   const r=await fetch(url,{cache:"no-store"}).catch(()=>null);
@@ -67,7 +73,7 @@ async function version(preview,code,name){
   const clips=files.filter(f=>/^\d{3,}\.wav$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name)),w=[C.parse(en),C.parse(dev)];
   const times=rows.split(/\r?\n/).map(window.MeerlyTime.parseRow).filter(Boolean),source=T.rows(rows)[1]||"";
   return clips.map((f,i)=>{let bytes;return{
-    w:w.map(x=>(x[i]||"").trim()),time:times.length===clips.length?times[i]:null,source,
+    v:f.id.split("&v=")[1],w:w.map(x=>(x[i]||"").trim()),time:times.length===clips.length?times[i]:null,source,
     bytes:()=>bytes||(bytes=get(base+f.id+q,"arrayBuffer").catch(e=>{bytes=null;throw e}))}});
 }
 /* {texts: [side by side, for English and Devanagari where they differ],
@@ -84,8 +90,9 @@ T.compare=async function(name,classes,isNew,decode,tell){
   await Promise.all([0,1,2,3].map(async()=>{
     while(queue.length){
       const x=queue.shift(),s=x.old.time,t=x.now.time;
-      if(s&&t&&!x.again&&x.old.source===x.now.source)x.sound=Math.abs(s.start-t.start)>.02||Math.abs(s.end-t.end)>.02;
-      else{const [p,q]=await Promise.all([x.old,x.now].map(async v=>decode(await v.bytes())));x.sound=!T.sameSound(p,q)}
+      if(x.old.v&&x.old.v===x.now.v)x.sound=false;
+      else if(s&&t&&!x.again&&x.old.source===x.now.source&&(Math.abs(s.start-t.start)>.02||Math.abs(s.end-t.end)>.02))x.sound=true;
+      else{const [p,q]=await Promise.all([x.old,x.now].map(async v=>decode(await v.bytes())));x.sound=!T.sameSound(p,q);x.volume=x.sound&&T.sameButVolume(p,q)}
       if(tell(++done,of,texts)===false)return;
     }
   }));

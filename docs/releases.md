@@ -3,6 +3,11 @@
 One number for the student app, the teacher page and the lesson service. Every
 deployment gets the next one, newest first.
 
+## v1.7 (Dec 26, 2026)
+
+- Teacher page: lessons are saved at about the same volume. Recordings are kept as they are.
+- Changes says when only the volume of a lesson changed.
+
 ## v1.6 (Dec 23, 2026)
 
 - The student app: removed the unused Google Drive screens and code. The app looks

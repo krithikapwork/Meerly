@@ -115,6 +115,12 @@ preview.
   not cut or glued until it is back to the original.
 - Clips are cut from the recording at publishing time: 24 kHz mono WAV.
 - A lesson without its full recording online opens from its clips instead.
+- **Volume:** iPhone ignores volume set by a page, so it is in the clips. `T.volumes` in
+  core.js turns a lesson up or down as one; a line more than 3 dB from the others is
+  brought closer. `T.louder` eases peaks. Recordings and takes in `originals/` stay as
+  they are; `notes.json` (fifth item) has the dB of each clip. A clip is sent again when
+  its volume is more than 1 dB off. A whole recording is sent as an evened wav, up to
+  about 8 minutes; a longer one keeps its volume until it is split.
 - Video lessons cannot be changed here yet.
 
 ## Left for later

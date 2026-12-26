@@ -18,8 +18,8 @@
 fetch("teach.html",{cache:"no-cache"}).then(r=>r.ok?r.text():"").then(t=>{
   const v=x=>(/teach\.css\?v=(\w+)/.exec(x)||[])[1],now=v(document.head.innerHTML),next=v(t);
   if(next&&next!==now&&sessionStorage.meerlyTeachPage!==next){sessionStorage.meerlyTeachPage=next;if(!document.querySelector("#editor:not([hidden]),dialog[open]"))location.reload()}}).catch(()=>{});</script>
-<link rel="stylesheet" href="css/colors.css?v=f4669a5a">
-<link rel="stylesheet" href="css/teach.css?v=f4669a5a">
+<link rel="stylesheet" href="css/colors.css?v=8b9ecd2e">
+<link rel="stylesheet" href="css/teach.css?v=8b9ecd2e">
 </head>
 <body>
 <div id="home">
@@ -94,18 +94,18 @@ fetch("teach.html",{cache:"no-cache"}).then(r=>r.ok?r.text():"").then(t=>{
 <dialog id="busy"><p id="busyText" role="status"></p><button id="busyStop" hidden>Stop</button></dialog>
 <dialog id="changeBox" aria-labelledby="changeTitle"><div class="top"><h2 id="changeTitle">Changes</h2><button id="changeNo">Close</button></div><p id="changeNote" role="status"></p><div id="changeList"></div></dialog>
 
-<script src="config.js?v=f4669a5a"></script>
-<script src="worker/rules.js?v=f4669a5a"></script>
-<script src="js/shared/ui.js?v=f4669a5a"></script>
-<script src="js/shared/helpers.js?v=f4669a5a"></script>
-<script src="js/teach/core.js?v=f4669a5a"></script>
-<script src="js/teach/store.js?v=f4669a5a"></script>
-<script src="js/teach/cloud.js?v=f4669a5a"></script>
-<script src="js/teach/writer.js?v=f4669a5a"></script>
-<script src="js/teach/editor.js?v=f4669a5a"></script>
-<script src="js/teach/recorder.js?v=f4669a5a"></script>
-<script src="js/teach/compare.js?v=f4669a5a"></script>
-<script src="js/teach/app.js?v=f4669a5a"></script>
-<script src="js/teach/reader.js?v=f4669a5a"></script>
+<script src="config.js?v=8b9ecd2e"></script>
+<script src="worker/rules.js?v=8b9ecd2e"></script>
+<script src="js/shared/ui.js?v=8b9ecd2e"></script>
+<script src="js/shared/helpers.js?v=8b9ecd2e"></script>
+<script src="js/teach/core.js?v=8b9ecd2e"></script>
+<script src="js/teach/store.js?v=8b9ecd2e"></script>
+<script src="js/teach/cloud.js?v=8b9ecd2e"></script>
+<script src="js/teach/writer.js?v=8b9ecd2e"></script>
+<script src="js/teach/editor.js?v=8b9ecd2e"></script>
+<script src="js/teach/recorder.js?v=8b9ecd2e"></script>
+<script src="js/teach/compare.js?v=8b9ecd2e"></script>
+<script src="js/teach/app.js?v=8b9ecd2e"></script>
+<script src="js/teach/reader.js?v=8b9ecd2e"></script>
 </body>
 </html>

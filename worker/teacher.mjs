@@ -212,7 +212,7 @@ async function finish(bucket, { id, name, count, replace, keep = {}, from: first
     throw new Refused(400, "request");
   const from = "uploads/" + id + "/", to = PRE + "lessons/" + name + "/";
   return run(bucket, from, name, async () => {
-    const sent = (await all(bucket, from)).map(o => o.key.slice(from.length)).filter(f => STAGED.test(f));
+    const sent = (await all(bucket, from)).map(o => o.key.slice(from.length)).filter(f => STAGED.test(f) || whole && FULL.test(f));
     const kept = Object.keys(keep).filter(f => !sent.includes(f)), staged = sent.concat(kept);
     const waiting = kept.length && await lessonAbout(bucket, name), now = (waiting ? PRE : "") + "lessons/" + name + "/";
     const place = f => TAKE.test(f) && !waiting ? "originals/" + name + "/" : now;
@@ -221,8 +221,10 @@ async function finish(bucket, { id, name, count, replace, keep = {}, from: first
         whole && !(staged.includes("lines.txt") && await bucket.head("originals/" + name + "/" + whole)) ||
         clips.some((f, i) => f !== String(i + 1).padStart(3, "0") + ".wav")) throw new Refused(409, "incomplete");
     if (!replace && ((await all(bucket, to)).length || (await all(bucket, "lessons/" + name + "/")).length)) throw new Refused(409, "exists");
-    const { copies, extra } = await replacing(bucket, id, name, from, whole ? [...staged, fullOf(whole)] : staged, to);
-    if (whole) copies.find(c => c[1] === to + fullOf(whole))[0] = "originals/" + name + "/" + whole;
+    // The page may send its own copy, at the usual volume.
+    const asIs = whole && !staged.some(f => FULL.test(f));
+    const { copies, extra } = await replacing(bucket, id, name, from, asIs ? [...staged, fullOf(whole)] : staged, to);
+    if (asIs) copies.find(c => c[1] === to + fullOf(whole))[0] = "originals/" + name + "/" + whole;
     // Until the new one is complete there is nothing here to publish: "clear".
     return { staged, extra, backups: kept.length, clear: to + "about.json",
       copies: [...kept.map(f => [place(keep[f][0]) + keep[f][0], from + f, TAKE.test(keep[f][0]) ? undefined : keep[f][1]]), ...copies] };
@@ -504,7 +506,7 @@ export async function teacher(request, env) {
     }
     if (route === "PUT upload") {
       const id = q.get("id"), file = q.get("file") || "";
-      if (!goodId(id) || !STAGED.test(file)) throw new Refused(400, "file");
+      if (!goodId(id) || !(STAGED.test(file) || FULL.test(file))) throw new Refused(400, "file");
       await bucket.put("uploads/" + id + "/" + file, await upload(request, file.endsWith(".wav") ? MAX_CLIP : MAX_TEXT));
       return json({ ok: true });
     }

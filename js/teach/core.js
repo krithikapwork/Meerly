@@ -205,6 +205,30 @@ T.level=function(pcm,rate,like){
   let top=0;for(const x of pcm)top=Math.max(top,Math.abs(x));
   const by=Math.min(8,Math.max(.1,like/own),.97/top);return pcm.map(x=>x*by);
 };
+/* Every lesson gets the same loudness. L: the stretches [{s,e,t}] of a lesson.
+   Gives how much to turn each up, in dB. The lesson moves as one, so its soft
+   and loud lines stay; only a line more than 3 dB from the others is brought
+   closer (but not a near silence), and one recorded again (t) goes to the middle. 0 is close enough. */
+const EVEN=.17,NEAR=1;
+T.volumes=function(pcm,rate,L){
+  const own=L.map(l=>T.loud(pcm,rate,l.s,l.e)),heard=own.filter(x=>x>5e-4).sort((a,b)=>a-b),mid=heard[heard.length>>1];
+  return own.map((x,i)=>{
+    if(!(x>5e-4))return 0;
+    const far=20*Math.log10(x/mid),off=L[i].t?0:far<-15?far:Math.max(-3,Math.min(3,far)),by=Math.max(-20,Math.min(18,20*Math.log10(EVEN/x)+off));
+    return Math.abs(by)<NEAR?0:Math.round(by*10)/10;
+  });
+};
+/* Whether a clip that was turned up by a is right for b. */
+T.nearVolume=(a,b)=>Math.abs(a-b)<NEAR;
+/* Turned up by db. Peaks that would be cut off are eased down over 10 ms. */
+T.louder=function(pcm,rate,db){
+  const by=10**(db/20),out=pcm.map(x=>x*by),n=Math.max(1,Math.round(rate*.002)),top=.89,m=Math.ceil(out.length/n)+1,need=new Float32Array(m).fill(1);
+  for(let i=0;i<out.length;i++){const a=Math.abs(out[i]);if(a>top)need[i/n|0]=Math.min(need[i/n|0],top/a)}
+  if(need.every(x=>x===1))return out;
+  const low=need.map((_,i)=>Math.min(...need.subarray(Math.max(0,i-3),i+4))),ease=low.map((_,i)=>{const w=low.subarray(Math.max(0,i-2),i+3);return w.reduce((a,b)=>a+b,0)/w.length});
+  for(let i=0;i<out.length;i++){const j=i/n|0,f=i/n-j;out[i]*=ease[j]*(1-f)+ease[Math.min(m-1,j+1)]*f}
+  return out;
+};
 /* modified.json: which lines were recorded again. A line is then
    {..., t:{id,s,e,at}}: s and e of the line stay its place in the original, and
    t.s and t.e are what is used of take-<id>.wav. Without a full recording the

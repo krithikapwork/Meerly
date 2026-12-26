@@ -344,7 +344,9 @@ async function lessonDiff(l,box){
     draw(r.texts);
     if(!r.sounds.length)return status.textContent=r.texts.length?"The sound is the same":l.live&&l.from!==l.liveFrom?"Only which lines students see":"Nothing changes for students";
     status.remove();if(!first)box.append(mk("h4","","Sound"));
-    box.append(...r.sounds.map(x=>{
+    /* One line is enough to hear a new volume. */
+    const even=r.sounds.filter(x=>x.volume);if(even.length)box.append(mk("p","","Only the volume changed on "+lines(even.length)));
+    box.append(...r.sounds.filter(x=>!x.volume||x===even[0]).map(x=>{
       const d=mk("div","heard"),v=x.now||x.old,n=x.now?x.to:x.from,t=x.now?mk("button","link",null,"Edit line "+n,()=>visit(l,n-1)):mk("span","");
       t.append(mk("b","",n+(first||x.old&&x.now?"":x.now?" added":" removed")+(x.again?", recorded again":"")+" "),v.w[0]||v.w[1]);d.append(t);
       const button=(label,v)=>{const b=mk("button","",label,label+", line "+n,()=>hear(b,label,v));d.append(b)};
@@ -456,10 +458,17 @@ async function saveWhole(items){
         if(!ext||x.rec){const s=await decode(bytes).catch(()=>null);if(!s||!s.pcm.length)throw new Error("this file can’t be opened");bytes=T.wav(s.pcm,s.rate,0,s.pcm.length/s.rate);ext="wav"}
         else if(!await playable(bytes))throw new Error("this file can’t be opened");
         if(bytes.byteLength>ONLINE)throw new Error("too big, more than 95 MB");
+        /* Students get it at the usual volume; the recording itself is kept as it is.
+           A long one stays as it is until it is split. */
+        let even=null;
+        if(bytes.byteLength<(ext==="wav"?25e6:12e6))try{
+          const s=await decode(bytes),all=s.pcm.length/s.rate,[by]=T.volumes(s.pcm,s.rate,[{s:0,e:all}]);
+          if(by&&s.pcm.length*2<24e6)even=T.wav(T.louder(s.pcm,s.rate,by),s.rate,0,all);
+        }catch(e){}
         const source=crypto.randomUUID().slice(0,8)+"-recording."+ext;
         if(!await online(async()=>{
           await T.cloud.recording(x.name,source,bytes);
-          await T.cloud.save(crypto.randomUUID(),x.name,1,[["captions.txt",()=>"\n"],["lines.txt",()=>MeerlyRules.linesFile(source,{whole:true})]],false,()=>{},{},{whole:source});return true}))throw new Error("not signed in");
+          await T.cloud.save(crypto.randomUUID(),x.name,1,[["captions.txt",()=>"\n"],["lines.txt",()=>MeerlyRules.linesFile(source,{whole:true})],...(even?[["000 - full.wav",()=>even]]:[])],false,()=>{},{},{whole:source});return true}))throw new Error("not signed in");
         saved.push(x);
       }catch(e){bad.push([x.name,e.message])}
     }
@@ -606,10 +615,13 @@ T.recordLine=async function(i,n,again){
 /* What is online, to save only what differs: each line's place in the sound
    with its clip, all the words and notes, and the takes. */
 const takeOf=l=>l.t?[l.t.id,Math.round(l.t.s*1000),Math.round(l.t.e*1000)].join():"";
-const online0=(at,said,L,d,rest=[])=>{const m=T.readModified(d.modified,L.length);
-  return{at,said,clips:L.map((l,i)=>[l.s,l.e,d.clips[i],(d.tags||[])[i],takeOf(l),(m.get(i)||{}).clip]),takes:[...m.values()].flatMap(x=>[x.take,x.clip]).concat(rest.map(l=>l.t&&"take-"+l.t.id+".wav")).filter(Boolean)}};
+/* The volume of each clip that is online, from notes.json. A lesson opened from
+   its clips has them as they sound, so there it is 0, but for a take. */
+const volumesOf=(d,L,joined)=>{let v=[];try{v=JSON.parse(d.notes)[4]||[]}catch(e){}return L.map((l,i)=>joined&&!l.t?0:+v[i]||0)};
+const online0=(at,said,L,d,rest=[],joined)=>{const m=T.readModified(d.modified,L.length),v=volumesOf(d,L,joined);
+  return{at,said,clips:L.map((l,i)=>[l.s,l.e,d.clips[i],(d.tags||[])[i],takeOf(l),(m.get(i)||{}).clip,v[i]]),takes:[...m.values()].flatMap(x=>[x.take,x.clip]).concat(rest.map(l=>l.t&&"take-"+l.t.id+".wav")).filter(Boolean)}};
 const allSaid=(L,rest,from)=>JSON.stringify([L.map(l=>l.w.map(w=>T.plain(w).join(" "))),T.docs(L,rest),from]);
-function remember(x,L,d,rest,from){x.base=online0(x.at,allSaid(L,rest,from),L,d,rest)}
+function remember(x,L,d,rest,from){x.base=online0(x.at,allSaid(L,rest,from),L,d,rest,x.joined)}
 /* A published lesson opens from its full recording when that was kept,
    otherwise from its clips joined with short silences. */
 async function openPublished(l,line){
@@ -729,17 +741,20 @@ T.save=async function(){
         }
       }
       const {pcm,rate}=T.editor.sound(),texts=T.texts(r.lines,source,r.from);
+      const volume=T.volumes(pcm,rate,r.lines.map(l=>({...T.editor.snd(l),t:l.t})));
       const keep={},clip=i=>String(i+1).padStart(3,"0")+".wav",now=same&&same.change?same.change.at:"";
       if(base&&same&&now===base.at){
         r.lines.forEach((l,i)=>{const c=base.clips[clipOf(l)],o=base.clips[spot(l)];
-          if(c&&c[2]&&c[3])keep[clip(i)]=[c[2],c[3]];else if(!l.t&&o&&o[5])keep[clip(i)]=[o[5]];
+          if(c&&c[2]&&c[3]&&T.nearVolume(c[6]||0,volume[i])){keep[clip(i)]=[c[2],c[3]];volume[i]=c[6]||0}else if(!l.t&&o&&o[5]&&!volume[i])keep[clip(i)]=[o[5]];
           /* Without a full recording the live clip itself becomes the original. */
           if(l.t&&!source&&o&&!o[4]&&o[2]&&o[3])keep["original-"+l.t.id+".wav"]=[o[2],o[3]];else if(l.t&&!source&&o&&o[5])keep["original-"+l.t.id+".wav"]=[o[5]]});
         base.takes.forEach(f=>{keep[f]=[f]});
       }
       const list=T.modified(r.lines,source),whole=id=>{const a=T.editor.take(id);return T.wav(pcm,rate,a.s,a.e)};
-      const cut=l=>{const a=T.editor.snd(l);return T.wav(pcm,rate,a.s,a.e)};
-      const sounds=r.lines.map((l,i)=>[clip(i),()=>cut(l)]),words=Object.keys(texts).map(f=>[f,()=>texts[f]]).concat([["notes.json",()=>JSON.stringify(r.docs)]]);
+      const cut=(l,by)=>{const a=T.editor.snd(l);if(!by)return T.wav(pcm,rate,a.s,a.e);
+        const s=T.louder(pcm.slice(Math.max(0,Math.round(a.s*rate)),Math.round(a.e*rate)),rate,by);return T.wav(s,rate,0,s.length/rate)};
+      const docs=()=>{const d=r.docs.slice();d[3]=d[3]||[];d[4]=volume;return JSON.stringify(d)};
+      const sounds=r.lines.map((l,i)=>[clip(i),()=>cut(l,volume[i])]),words=Object.keys(texts).map(f=>[f,()=>texts[f]]).concat([["notes.json",docs]]);
       const sent=new Set(sounds.map(s=>s[0]));
       const add=(f,make)=>{if(!sent.has(f)){sent.add(f);sounds.push([f,make])}};
       r.lines.forEach(l=>{if(!l.t)return;add("take-"+l.t.id+".wav",()=>whole(l.t.id));if(!source)add("original-"+l.t.id+".wav",()=>T.wav(pcm,rate,l.s,l.e))});

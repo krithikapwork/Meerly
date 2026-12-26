@@ -538,3 +538,20 @@ test("the word model needs a pass, and only its own files can be read",async()=>
   assert.equal((await s.call("GET","model?file=a-1.onnx")).status,200);
   for(const f of ["../lessons/Old/captions.txt","b.onnx","a-1.txt"])assert.equal((await s.call("GET","model?file="+encodeURIComponent(f))).status,404);
 });
+
+test("volume: lessons end up alike, once, and only the volume changes",()=>{
+  const rate=24000,tone=(by,n=rate)=>Float32Array.from({length:n},(_,i)=>Math.sin(i*.1)*by*(i%4000<3000?1:.2)),glue=a=>{const o=new Float32Array(a.length*rate);a.forEach((x,i)=>o.set(x,i*rate));return o};
+  const L=n=>Array.from({length:n},(_,i)=>({s:i,e:i+1})),loud=x=>T.loud(x,rate,0,1);
+  const run=a=>{const v=T.volumes(glue(a),rate,L(a.length));return[v,a.map((x,i)=>v[i]?T.louder(x,rate,v[i]):x)]};
+  const [v,soft]=run([.05,.06,.05].map(x=>tone(x))),[,high]=run([.7,.8,.7].map(x=>tone(x)));
+  assert.ok(Math.abs(20*Math.log10(loud(soft[0])/loud(high[0])))<1);
+  assert.equal(v[0],v[1],"the lesson moves as one, so a louder line stays louder");
+  assert.deepEqual([...run(soft)[0]],[0,0,0],"saving again changes nothing");
+  const [w]=run([.05,.05,.01,.0008].map(x=>tone(x)));assert.equal(w[2],18,"up to a limit");assert.ok(Math.abs(w[3]-w[0])<.2,"a near silence is not pulled up");
+  assert.deepEqual([...T.volumes(new Float32Array(rate),rate,L(1))],[0]);
+  const spiky=tone(.1);for(let i=5000;i<5040;i++)spiky[i]*=9;const up=T.louder(spiky,rate,12);
+  assert.ok(Math.max(...up.map(Math.abs))<.9);assert.ok(Math.abs(up[15]/spiky[15]-10**(12/20))<.01);
+  const p={pcm:tone(.1),rate},q={pcm:T.louder(tone(.1),rate,6),rate};
+  assert.equal(T.sameSound(p,q),false);assert.equal(T.sameButVolume(p,q),true);
+  assert.equal(T.sameButVolume(p,{pcm:Float32Array.from({length:rate},(_,i)=>Math.sin(i*.23)*.1),rate}),false);
+});
