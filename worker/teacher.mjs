@@ -215,7 +215,6 @@ async function finish(bucket, { id, name, count, replace, keep = {}, from: first
     const sent = (await all(bucket, from)).map(o => o.key.slice(from.length)).filter(f => STAGED.test(f) || whole && FULL.test(f));
     const kept = Object.keys(keep).filter(f => !sent.includes(f)), staged = sent.concat(kept);
     const waiting = kept.length && await lessonAbout(bucket, name), now = (waiting ? PRE : "") + "lessons/" + name + "/";
-    const place = f => TAKE.test(f) && !waiting ? "originals/" + name + "/" : now;
     const clips = staged.filter(f => CLIP.test(f)).sort();
     if (!staged.includes("captions.txt") || clips.length !== (whole ? 0 : count) ||
         whole && !(staged.includes("lines.txt") && await bucket.head("originals/" + name + "/" + whole)) ||
@@ -223,11 +222,25 @@ async function finish(bucket, { id, name, count, replace, keep = {}, from: first
     if (!replace && ((await all(bucket, to)).length || (await all(bucket, "lessons/" + name + "/")).length)) throw new Refused(409, "exists");
     // The page may send its own copy, at the usual volume.
     const asIs = whole && !staged.some(f => FULL.test(f));
-    const { copies, extra } = await replacing(bucket, id, name, from, asIs ? [...staged, fullOf(whole)] : staged, to);
+    // A kept clip that is in its place already stays there. Another comes from the
+    // live lesson when it is the same there. Only the rest goes through the upload,
+    // because its place in the preview may be written over before it is read.
+    const has = new Map(waiting ? (await all(bucket, to)).map(o => [o.key.slice(to.length), o.etag]) : []);
+    const same = new Map(waiting && kept.length ? (await all(bucket, "lessons/" + name + "/")).map(o => [o.etag, o.key]) : []);
+    const direct = [], hop = [];
+    for (const f of kept) {
+      const [k, tag] = keep[f], take = TAKE.test(k);
+      if (!waiting) direct.push([(take ? "originals/" + name + "/" : now) + k, to + f, take ? undefined : tag]);
+      else if (!has.has(k)) throw new Refused(409, take ? "missing" : "stale");
+      else if (!take && has.get(k) !== tag) throw new Refused(409, "stale");
+      else if (k !== f) { const key = same.get(has.get(k)); key ? direct.push([key, to + f, has.get(k)]) : hop.push(f) }
+    }
+    const { copies: every, extra } = await replacing(bucket, id, name, from, asIs ? [...staged, fullOf(whole)] : staged, to);
+    const copies = every.filter(([a]) => !kept.includes(a.slice(from.length)) || hop.includes(a.slice(from.length))).concat(direct);
     if (asIs) copies.find(c => c[1] === to + fullOf(whole))[0] = "originals/" + name + "/" + whole;
     // Until the new one is complete there is nothing here to publish: "clear".
-    return { staged, extra, backups: kept.length, clear: to + "about.json",
-      copies: [...kept.map(f => [place(keep[f][0]) + keep[f][0], from + f, TAKE.test(keep[f][0]) ? undefined : keep[f][1]]), ...copies] };
+    return { staged, extra, backups: hop.length, clear: to + "about.json",
+      copies: [...hop.map(f => [now + keep[f][0], from + f, has.get(keep[f][0])]), ...copies] };
   }, async job => {
     // Written last: only now is this a change that can be seen or published.
     await put(bucket, to + "about.json", JSON.stringify({ at: job.stamp, id, count, from: first, total, ...(whole && { whole: true }) }));

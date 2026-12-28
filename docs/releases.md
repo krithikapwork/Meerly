@@ -3,6 +3,11 @@
 One number for the student app, the teacher page and the lesson service. Every
 deployment gets the next one, newest first.
 
+## v1.9 (Dec 28, 2026)
+
+- Teacher page: saving is quicker. Lines that did not change are no longer copied again.
+- Teacher page: a lesson opens on Text, and the tabs are Text, Lines, Wave.
+
 ## v1.8 (Dec 26, 2026)
 
 - Teacher page: words in English letters can be read from a photo, screenshot or PDF.

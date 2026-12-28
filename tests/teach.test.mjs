@@ -388,6 +388,11 @@ test("only changed clips are uploaded, and kept ones may change places",async()=
   l=(await s.call("GET","lesson?name=Old")).body;await up(ids[1],"captions.txt","y\nn\nx\n");
   await finish({id:ids[1],count:3,keep:{"001.wav":[l.clips[2],l.tags[2]],"002.wav":[l.clips[0],l.tags[0]],"003.wav":[l.clips[1],l.tags[1]]}});
   assert.deepEqual(clips(),["o2","new","o1"]);assert.equal([...s.m.keys()].filter(k=>/^uploads.*wav$/.test(k)).length,0);
+  // only words changed: no sound is copied again
+  const q=(await s.call("GET","lesson?name=Old")).body,uid="0123abcd-0000-4000-8000-00000000beef",wavs=[],was=s.env.LESSONS.put;
+  s.env.LESSONS.put=function(k,...a){if(/wav$/.test(k))wavs.push(k);return was.call(this,k,...a)};
+  await up(uid,"captions.txt","q\nn\nx\n");assert.equal((await finish({id:uid,count:3,keep:Object.fromEntries([1,2,3].map((n,i)=>["00"+n+".wav",[q.clips[i],q.tags[i]]]))})).status,200);
+  s.env.LESSONS.put=was;assert.deepEqual(wavs,[]);assert.deepEqual(clips(),["o2","new","o1"]);assert.equal(s.text("preview/lessons/Old/captions.txt"),"q\nn\nx\n");
   // a clip that is no longer the one that was opened is refused, and the preview stays
   await up(ids[2],"captions.txt","a\n");
   const bad=await finish({id:ids[2],count:1,keep:{"001.wav":["001.wav",l.tags[0]]}});assert.deepEqual([bad.status,bad.body.error],[409,"stale"]);

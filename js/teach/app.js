@@ -761,7 +761,7 @@ T.save=async function(){
       if(source)r.later.forEach(l=>{if(l.t)add("take-"+l.t.id+".wav",()=>whole(l.t.id))});
       if(list.length)words.push(["modified.json",()=>JSON.stringify(list,null,1)]);
       Object.keys(keep).forEach(f=>{if(!sent.has(f))delete keep[f]});
-      const send=keep=>T.cloud.save(crypto.randomUUID(),name,r.lines.length,sounds.filter(([f])=>!keep[f]).concat(words),!!same,(n,of)=>tell("Saving "+n+" of "+of),keep,{from:r.from,total});
+      const send=keep=>T.cloud.save(crypto.randomUUID(),name,r.lines.length,sounds.filter(([f])=>!keep[f]).concat(words),!!same,(n,of)=>tell(n<of?"Saving "+n+" of "+of:"Finishing…"),keep,{from:r.from,total});
       /* A clip changed since this was opened: send every line. */
       try{await send(keep)}catch(e){if(e.code!=="stale"&&e.code!=="missing")throw e;await send({})}
       done=!!(source||x.joined)&&r.parts===r.of;

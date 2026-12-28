@@ -106,7 +106,7 @@ preview.
   Changing the passcode in Cloudflare ends it everywhere.
 - Unfinished work is kept in this browser only (IndexedDB `meerlyTeach`).
 - Save uploads only clips that differ from what was opened (`x.base` in app.js).
-  The Worker copies the rest from the version that is there, by its etag; if one
+  The Worker leaves the rest in place, or copies what moved, by its etag; if one
   changed meanwhile, everything is sent. A save without changes does nothing.
 - A line recorded again keeps its place in the original (`s`, `e`) and gets `t`, the
   part of `take-<id>.wav` it uses; see `T.modified` in core.js. The full recording

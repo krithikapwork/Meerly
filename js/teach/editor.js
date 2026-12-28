@@ -580,7 +580,7 @@ T.editor={
     hist=[];held=null;addTakes(again||[]);
     if(x.state)S=JSON.parse(JSON.stringify(x.state));
     else{S={parts:[{a:0,b:dur,L:[],src:[null,null],txt:["",""],moved:false}],p:0,cur:0,k:0};P=S.parts[0];fresh()}
-    S.parts.forEach(p=>{p.skip=p.skip||[];p.txt=p.txt||["",""]});P=S.parts[S.p];$("name").textContent=x.name;whole();tab(1);if(!x.state)save();
+    S.parts.forEach(p=>{p.skip=p.skip||[];p.txt=p.txt||["",""]});P=S.parts[S.p];$("name").textContent=x.name;whole();tab(3);if(!x.state)save();
   },
   close(){stop();save();lesson=null;pcm=null;P=null;if(url){URL.revokeObjectURL(url);url=null;au.removeAttribute("src")}},
   save(){if(saveT)save()},
@@ -626,7 +626,7 @@ T.editor={
     S.cur=n;held=null;whole();pos=L()[n].s;tab(2);save();
     const add=L().length-n;say("Added "+add+(add===1?" line":" lines")+". Students don’t see "+(add===1?"it":"them")+" yet",true);
   },
-  auto(){split();if(L().length>1)tab(2)},
+  auto(){split()},
   where:()=>({n0:first(),count:L().length,cur:S.cur,k:S.k}),
   /* How many of these lines have words, in this script or in either. */
   worded:(list,any,only)=>list.filter(i=>(only!=null?[only]:any?[0,1]:[S.k]).some(k=>T.plain(L()[i].w[k]).length)).length,
