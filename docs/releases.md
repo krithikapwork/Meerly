@@ -3,6 +3,10 @@
 One number for the student app, the teacher page and the lesson service. Every
 deployment gets the next one, newest first.
 
+## v1.10 (Dec 28, 2026)
+
+- Teacher page: after Save the lesson stays open, to go on with it.
+
 ## v1.9 (Dec 28, 2026)
 
 - Teacher page: saving is quicker. Lines that did not change are no longer copied again.

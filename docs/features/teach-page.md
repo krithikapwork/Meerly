@@ -81,7 +81,7 @@ Only what the lines hold is heard; pauses and pieces that are left out are
 skipped, and grey in Wave. Loop line, or the button on a line, repeats one line.
 Changing one line does not stop another from playing. Work is saved
 on the device after every change; Save sends the lesson to the
-preview.
+preview and keeps it open.
 
 ## Rules worth knowing
 

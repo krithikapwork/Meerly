@@ -767,17 +767,18 @@ T.save=async function(){
       done=!!(source||x.joined)&&r.parts===r.of;
     });
     take(await T.cloud.home());x.name=x.from=name;const now=find(name);x.at=now&&now.change?now.change.at:"";
-    x.base=null;if(!done)try{const d=await T.cloud.lesson(name);if(d.clips.length===r.lines.length)x.base=online0(x.at,JSON.stringify([r.lines.map(l=>l.w),r.docs,r.from]),r.lines,d,r.later)}catch(e){}
+    x.base=null;try{const d=await T.cloud.lesson(name);if(d.clips.length===r.lines.length)x.base=online0(x.at,JSON.stringify([r.lines.map(l=>l.w),r.docs,r.from]),r.lines,d,r.later)}catch(e){}
     /* Someone else may change the class list at this moment: add to theirs. */
     for(let n=0;!same&&group&&!group.next.lessons.includes(name);n++)
       try{took(await T.cloud.list({code:group.code,base:group.base.list,rows:T.placeIn(group.next.rows,x.folder||"",[name])}))}
       catch(e){if(n>4||e.code!=="changed")throw e;take(await T.cloud.home())}
   }catch(e){$("busy").close();return T.editor.say(e.message)}
   $("busy").close();
-  T.editor.close();lesson=null;
-  /* Nothing left to finish here, and it can be opened again from the list. */
-  if(done)await T.store.remove(x.id).catch(()=>{});else await T.store.save(x).catch(()=>{});
-  history.back();note(name+" is saved. See it in Preview"+(part?". Students see "+T.rangeText(r.from,r.lines.length,total):"")+(blank?". "+lines(blank)+(blank===1?" has":" have")+" no words":""));
+  /* The lesson stays open. When nothing is left to finish, it is only looked at
+     from here on: closing it takes it off this device, unless it is changed. */
+  T.editor.save();if(done)x.clean=true;await T.store.save(x).catch(()=>{});
+  $("name").textContent=name;$("undoAll").hidden=!(find(name)||{}).live;
+  T.editor.say("Saved. See it in Preview"+(part?". Students see "+T.rangeText(r.from,r.lines.length,total):"")+(blank?". "+lines(blank)+(blank===1?" has":" have")+" no words":""),true);
   if(fresh&&x.folder)opened.add(keyOf(x.folder));
   if(fresh&&T.cloud.owner())tagLesson(name);
 };
